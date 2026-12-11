@@ -23,6 +23,7 @@ for (let pass = 0; pass < 2; pass++) {
 const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222";
 await db.exec(`insert into auth.users values ('${A}','a@x.com'),('${B}','b@x.com');`);
 let fail = 0;
+const skipLead = async (g) => { await db.exec("reset role"); await db.query("update live_games set question_started_at = clock_timestamp() where id=$1", [g]); };
 const ok = (n, c, x) => { console.log((c ? "  ok   " : "  FAIL ") + n, c ? "" : x ?? ""); if (!c) fail++; };
 const as = async (uid, sql, params) => {
   await db.exec(`reset role; select set_config('request.uid', '${uid ?? ""}', false); set role ${uid ? "authenticated" : "anon"};`);
@@ -102,6 +103,8 @@ r = await as(null, "select submit_answer($1,$2,0,1) as s", [p1.player_id, p1.tok
 r = await as(B, "select host_next($1, -1)", [gid]); ok("B cannot advance", !!r.error, r);
 await as(A, "select host_next($1, -1)", [gid]);
 await as(A, "select host_next($1, -1)", [gid]); // duplicate click is a no-op
+r = await as(null, "select submit_answer($1,$2,0,1) as s", [p1.player_id, p1.token]); ok("answer during lead-in rejected", r.rows?.[0]?.s?.reason === "early", r);
+await skipLead(gid);
 r = await as(A, "select status, current_index from live_games where id=$1", [gid]);
 ok("question 0 started once", r.rows[0].status === "question" && r.rows[0].current_index === 0, r);
 r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
@@ -130,6 +133,7 @@ ok("slow answer fewer pts", r.rows[0].s.my_answer.points >= 600 && r.rows[0].s.m
 ok("rank 2 of 3", r.rows[0].s.rank === 2 && r.rows[0].s.player_count === 3, r.rows[0].s);
 
 await as(A, "select host_next($1, 0)", [gid]);
+await skipLead(gid);
 await as(null, "select submit_answer($1,$2,1,1)", [p1.player_id, p1.token]); // correct (False), streak 2
 await as(null, "select submit_answer($1,$2,1,0)", [p2.player_id, p2.token]); // wrong
 await as(A, "select host_reveal($1, 1)", [gid]);
@@ -168,5 +172,90 @@ r = await as(B, "select duplicate_quiz($1)", [lq]); ok("B cannot duplicate A's q
 r = await as(A, "delete from quizzes where id=$1", [lq]);
 r = await as(A, "select quiz_id from live_games where id=$1", [gid]); ok("game survives quiz deletion", r.rows?.length === 1 && r.rows[0].quiz_id === null, r);
 
+// ---------------- question settings, lobby options, challenges ----------------
+console.log("game features");
+r = await as(A, "select save_quiz(null, 'Feature quiz', '', $1::jsonb) as id", [JSON.stringify([
+  { question_text: "F1", question_type: "multiple_choice", options: ["a","b","c","d"], correct_answer: "a", time_limit: 60, points: 2, image_url: "https://example.com/cat.png" },
+  { question_text: "F2", question_type: "true_false", options: ["True","False"], correct_answer: "True", points: 0 },
+])]);
+ok("save with time/points/image", !!r.rows?.[0]?.id, r);
+const fq = r.rows[0].id;
+r = await as(A, "select time_limit, points, image_url from questions where quiz_id=$1 order by position", [fq]);
+ok("settings stored", r.rows?.[0]?.time_limit === 60 && r.rows[0].points === 2 && r.rows[0].image_url === "https://example.com/cat.png" && r.rows[1].time_limit === null && r.rows[1].points === 0, r);
+r = await as(A, "select save_quiz(null, 'x', '', $1::jsonb)", [JSON.stringify([{ question_text: "x", question_type: "true_false", options: ["True","False"], correct_answer: "True", image_url: "javascript:alert(1)" }])]);
+ok("non-http image rejected", !!r.error, r);
+r = await as(A, "select save_quiz(null, 'x', '', $1::jsonb)", [JSON.stringify([{ question_text: "x", question_type: "true_false", options: ["True","False"], correct_answer: "True", points: 5 }])]);
+ok("bad points rejected", !!r.error, r);
+r = await as(A, "select duplicate_quiz($1) as id", [fq]);
+r = await as(A, "select points, image_url from questions where quiz_id=$1 order by position", [r.rows[0].id]);
+ok("duplicate copies settings", r.rows?.[0]?.points === 2 && r.rows[0].image_url === "https://example.com/cat.png", r);
+
+r = await as(A, "select host_create_game($1, 20) as id", [fq]); const g2 = r.rows[0].id;
+r = await as(A, "select code from live_games where id=$1", [g2]); const code2 = r.rows[0].code;
+r = await as(null, "select find_game($1) as g", [code2]); ok("find_game by code", r.rows?.[0]?.g?.game_id === g2 && r.rows[0].g.mode === "live", r);
+r = await as(null, "select find_game('999999x')"); ok("find_game unknown code", /no game/i.test(r.error ?? ""), r);
+r = await as(B, "select host_set_options($1, null, true)", [g2]); ok("B cannot lock A's game", !!r.error, r);
+await as(A, "select host_set_options($1, null, true)", [g2]);
+r = await as(null, "select join_game($1, 'Zed')", [code2]); ok("locked game refuses joins", /locked/i.test(r.error ?? ""), r);
+await as(A, "select host_set_options($1, null, false)", [g2]);
+r = await as(A, "select time_limit from live_games where id=$1", [g2]); ok("lock keeps time limit", r.rows?.[0]?.time_limit === 20, r);
+await as(A, "select host_set_options($1, 300)", [g2]);
+r = await as(A, "select time_limit from live_games where id=$1", [g2]); ok("time limit clamped", r.rows?.[0]?.time_limit === 120, r);
+await as(A, "select host_set_options($1, 20)", [g2]);
+r = await as(null, "select join_game($1, 'Zed') as j", [code2]); const z = r.rows[0]?.j; ok("unlocked game accepts joins", !!z?.token, r);
+r = await as(null, "select join_game($1, 'Yan') as j", [code2]); const y = r.rows[0]?.j;
+await as(A, "select host_next($1, -1)", [g2]);
+r = await as(A, "select host_set_options($1, 30)", [g2]); ok("time limit locked after start", /before the game starts/i.test(r.error ?? ""), r);
+r = await as(null, "select player_state($1, $2) as s", [z.player_id, z.token]);
+ok("per-question limit + image in state", r.rows[0].s.time_limit === 60 && r.rows[0].s.question.image_url === "https://example.com/cat.png" && r.rows[0].s.question.points === 2, r.rows[0].s);
+await skipLead(g2);
+await as(null, "select submit_answer($1,$2,0,0)", [z.player_id, z.token]);
+await as(null, "select submit_answer($1,$2,0,1)", [y.player_id, y.token]);
+await as(A, "select host_reveal($1, 0)", [g2]);
+r = await as(null, "select player_state($1, $2) as s", [z.player_id, z.token]);
+ok("double points", r.rows[0].s.my_answer.points >= 1980, r.rows[0].s.my_answer);
+r = await as(null, "select player_state($1, $2) as s", [y.player_id, y.token]);
+ok("ahead shows leader and gap", r.rows[0].s.ahead?.nickname === "Zed" && r.rows[0].s.ahead.gap >= 1980, r.rows[0].s);
+await as(A, "select host_next($1, 0)", [g2]); await skipLead(g2);
+await as(null, "select submit_answer($1,$2,1,0)", [y.player_id, y.token]);
+await as(A, "select host_reveal($1, 1)", [g2]);
+r = await as(null, "select player_state($1, $2) as s", [y.player_id, y.token]);
+ok("no-points question gives 0", r.rows[0].s.my_answer.is_correct === true && r.rows[0].s.my_answer.points === 0, r.rows[0].s.my_answer);
+
+// challenge mode
+r = await as(A, "select host_create_game($1, 20, 'challenge', now() + interval '1 minute') as id", [fq]); ok("deadline too soon rejected", /deadline/i.test(r.error ?? ""), r);
+r = await as(A, "select host_create_game($1, 20, 'challenge', now() + interval '2 days', true, true) as id", [fq]); const cg = r.rows?.[0]?.id; ok("A creates challenge", !!cg, r);
+r = await as(A, "select code, status, mode from live_games where id=$1", [cg]); const ccode = r.rows[0].code;
+ok("challenge is open", r.rows[0].status === "open" && r.rows[0].mode === "challenge", r);
+r = await as(null, "select join_game($1, 'Solo') as j", [ccode]); const so = r.rows[0].j;
+r = await as(null, "select join_game($1, 'Duo') as j", [ccode]); const du = r.rows[0].j;
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]); ok("challenge lobby", r.rows[0].s.status === "lobby" && r.rows[0].s.mode === "challenge", r.rows[0].s);
+await as(null, "select challenge_next($1, $2)", [so.player_id, so.token]);
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]);
+const cs = r.rows[0].s;
+ok("challenge question open, no answer leaked", cs.status === "question" && cs.current_index === 0 && !JSON.stringify(cs).includes('"correct'), cs);
+await as(null, "select challenge_next($1, $2)", [so.player_id, so.token]);
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]); ok("cannot skip unanswered question", r.rows[0].s.current_index === 0, r.rows[0].s);
+r = await as(A, "select questions from live_games where id=$1", [cg]); const cqs = r.rows[0].questions;
+const right = cqs[0].options.indexOf(cqs[0].correct);
+r = await as(null, "select submit_answer($1,$2,0,$3) as s", [so.player_id, so.token, right]); ok("challenge answer accepted", r.rows?.[0]?.s?.accepted === true, r);
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]);
+ok("instant feedback in challenge", r.rows[0].s.status === "reveal" && r.rows[0].s.my_answer.is_correct === true && r.rows[0].s.correct_index === right && r.rows[0].s.score === r.rows[0].s.my_answer.points, r.rows[0].s);
+r = await as(null, "select submit_answer($1,$2,0,0) as s", [du.player_id, du.token]); ok("other player not started yet", r.rows?.[0]?.s?.accepted === false, r);
+await as(null, "select challenge_next($1, $2)", [so.player_id, so.token]);
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]); ok("moves to question 2", r.rows[0].s.current_index === 1 && r.rows[0].s.status === "question", r.rows[0].s);
+// let question 2 time out
+await db.exec("reset role"); await db.query("update live_players set question_started_at = clock_timestamp() - interval '10 minutes' where id=$1", [so.player_id]);
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]); ok("timed out shows reveal", r.rows[0].s.status === "reveal" && r.rows[0].s.my_answer === null, r.rows[0].s);
+await as(null, "select challenge_next($1, $2)", [so.player_id, so.token]);
+r = await as(null, "select player_state($1, $2) as s", [so.player_id, so.token]);
+ok("player finished, challenge still open", r.rows[0].s.status === "finished" && r.rows[0].s.game_over === false && r.rows[0].s.leaderboard?.length === 2, r.rows[0].s);
+r = await as(A, "select nickname, current_index, finished_at is not null as done from live_players where game_id=$1 order by nickname", [cg]);
+ok("host sees challenge progress", r.rows?.length === 2 && r.rows[1].done === true, r);
+r = await as(A, "select host_game_report($1) as rep", [cg]); ok("challenge report", r.rows?.[0]?.rep?.game?.mode === "challenge" && r.rows[0].rep.answers.length === 1, r);
+r = await as(A, "select host_next($1, -1)", [cg]); r = await as(A, "select status from live_games where id=$1", [cg]); ok("host_next ignores challenges", r.rows[0].status === "open", r);
+await as(A, "select host_end_game($1)", [cg]);
+r = await as(null, "select join_game($1, 'Late')", [ccode]); ok("ended challenge refuses joins", /no game/i.test(r.error ?? ""), r);
+r = await as(null, "select player_state($1, $2) as s", [du.player_id, du.token]); ok("ended challenge shows game over", r.rows[0].s.status === "finished" && r.rows[0].s.game_over === true, r.rows[0].s);
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

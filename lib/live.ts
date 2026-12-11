@@ -4,13 +4,24 @@ import { useEffect, useRef, useState } from "react";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "./supabase/client";
 
-export type LiveStatus = "lobby" | "question" | "reveal" | "finished";
+export type LiveStatus = "lobby" | "question" | "reveal" | "finished" | "open";
+export type GameMode = "live" | "challenge";
 
 export interface LiveQuestion {
   text: string;
   type: "multiple_choice" | "true_false";
   options: string[];
   correct?: string;
+  time_limit?: number | null;
+  points?: number | null;
+  image_url?: string | null;
+}
+
+export { HOST_GAME_COLUMNS } from "./live-columns";
+
+/** Seconds allowed for a question: its own limit, or the game default. */
+export function questionLimit(game: { time_limit: number; questions: LiveQuestion[] }, index: number) {
+  return game.questions[index]?.time_limit ?? game.time_limit;
 }
 
 /** Row of public.live_games as the host reads it. */
@@ -24,6 +35,11 @@ export interface HostGame {
   question_started_at: string | null;
   time_limit: number;
   questions: LiveQuestion[];
+  mode: GameMode;
+  ends_at: string | null;
+  locked: boolean;
+  shuffle_questions: boolean;
+  shuffle_answers: boolean;
 }
 
 export interface LivePlayer {
@@ -32,6 +48,8 @@ export interface LivePlayer {
   score: number;
   streak: number;
   joined_at: string;
+  current_index: number;
+  finished_at: string | null;
 }
 
 export interface LiveAnswer {
@@ -44,6 +62,8 @@ export interface LiveAnswer {
 /** Result of the player_state() database function. */
 export interface PlayerState {
   game_id: string;
+  mode: GameMode;
+  ends_at: string | null;
   quiz_title: string;
   status: LiveStatus;
   current_index: number;
@@ -57,7 +77,11 @@ export interface PlayerState {
   streak: number | null;
   rank: number;
   player_count: number;
-  question?: { text: string; type: LiveQuestion["type"]; options: string[] };
+  question?: { text: string; type: LiveQuestion["type"]; options: string[]; points: number; image_url: string | null };
+  /** The player just ahead in the ranking and the points gap. */
+  ahead?: { nickname: string; gap: number } | null;
+  /** In a challenge: true once the whole challenge has closed. */
+  game_over?: boolean;
   my_answer?: { option_index: number; is_correct: boolean | null; points: number | null } | null;
   correct_index?: number | null;
   leaderboard?: { nickname: string; score: number; rank: number }[];
@@ -139,8 +163,12 @@ export function useLiveSync(gameId: string, refresh: () => void, pollMs: number)
   };
 }
 
-/** Seconds left on the current question, using a server clock offset. */
-export function useCountdown(startedAt: string | null, timeLimit: number, active: boolean, clockOffsetMs: number) {
+/**
+ * Clock for the current question, using a server clock offset.
+ * `leadIn` counts down the "get ready" seconds before answers open;
+ * `remaining` is the seconds left to answer.
+ */
+export function useQuestionClock(startedAt: string | null, timeLimit: number, active: boolean, clockOffsetMs: number) {
   // null until mounted, so server and client render the same first frame.
   const [now, setNow] = useState<number | null>(null);
 
@@ -151,9 +179,21 @@ export function useCountdown(startedAt: string | null, timeLimit: number, active
     return () => window.clearInterval(id);
   }, [active, startedAt]);
 
-  if (!startedAt || now === null) return timeLimit;
+  if (!startedAt || now === null) return { remaining: timeLimit, leadIn: 0, ready: false };
   const elapsed = now + clockOffsetMs - new Date(startedAt).getTime();
-  return Math.min(timeLimit, Math.max(0, Math.ceil(timeLimit - elapsed / 1000)));
+  return {
+    remaining: Math.min(timeLimit, Math.max(0, Math.ceil(timeLimit - elapsed / 1000))),
+    leadIn: elapsed < 0 ? Math.ceil(-elapsed / 1000) : 0,
+    ready: true,
+  };
+}
+
+const NICK_A = ["Swift", "Brave", "Clever", "Sunny", "Cosmic", "Lucky", "Mighty", "Happy", "Zippy", "Bold", "Witty", "Jolly"];
+const NICK_B = ["Panda", "Falcon", "Otter", "Tiger", "Comet", "Rocket", "Koala", "Fox", "Dolphin", "Owl", "Lynx", "Gecko"];
+/** A friendly random nickname such as "CosmicOtter". */
+export function randomNickname() {
+  const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
+  return `${pick(NICK_A)}${pick(NICK_B)}`;
 }
 
 /** Measures (server time − local time) once. */

@@ -4,6 +4,10 @@ export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
 export const TRUE_FALSE_OPTIONS = ["True", "False"] as const;
 
+/** 0 = no points, 1 = standard, 2 = double points. */
+export type QuestionPoints = 0 | 1 | 2;
+export const QUESTION_TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120, 240] as const;
+
 /** Row shapes as stored in Supabase. */
 export interface QuizRow {
   id: string;
@@ -22,6 +26,9 @@ export interface QuestionRow {
   options: string[];
   correct_answer: string;
   position: number;
+  time_limit: number | null;
+  points: QuestionPoints;
+  image_url: string | null;
   created_at: string;
 }
 
@@ -58,6 +65,10 @@ export interface QuestionDraft {
   type: QuestionType;
   options: string[];
   correctIndex: number | null;
+  /** Seconds; null uses the game's default time. */
+  timeLimit: number | null;
+  points: QuestionPoints;
+  imageUrl: string;
 }
 
 export interface QuizDraft {
@@ -72,4 +83,7 @@ export interface QuestionPayload {
   question_type: QuestionType;
   options: string[];
   correct_answer: string;
+  time_limit: number | null;
+  points: QuestionPoints;
+  image_url: string | null;
 }

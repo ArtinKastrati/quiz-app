@@ -158,7 +158,7 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden /> Play
                 </Link>
-                <HostLiveButton quizId={quiz.id} disabled={quiz.question_count === 0} onError={setError} />
+                <HostLiveButton quizId={quiz.id} disabled={quiz.question_count === 0} />
                 <div className="ml-auto flex items-center gap-0.5">
                   <Link
                     href={`/quizzes/${quiz.id}/edit`}

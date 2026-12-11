@@ -15,7 +15,9 @@ A simple, responsive web app for creating, importing, editing and playing quizze
 - **Home page:** at `/`, players can type a game code directly, and teachers can sign in or create an account.
 - **Reports:** every live game is saved. You get a leaderboard, a per-question breakdown, each player's answers, and export to Excel or CSV.
 - **Duplicate:** copy any quiz from the ⋯ menu on its card.
-- **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. There is a leaderboard after every question and a podium at the end. See [Live games](#live-games).
+- **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. Each question opens with a 3-second "get ready", then shows an answer chart and a scoreboard, and the game ends on a podium. The host can lock the lobby and shuffle questions or answers. Sound effects and lobby music are generated in the browser and can be muted. See [Live games](#live-games).
+- **Challenges (homework mode):** assign a quiz with a deadline. Players join with the code and play at their own pace, with instant feedback after each answer. You watch their progress live, and the results appear in Reports.
+- **Question settings:** each question can have its own time limit (5–240 seconds), standard, double or no points, and an image (a web link).
 - Light and dark themes.
 
 ## Project structure
@@ -45,7 +47,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -67,6 +69,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 1. [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql): quizzes, questions, results, auth
 2. [`supabase/migrations/0002_live_games.sql`](supabase/migrations/0002_live_games.sql): live games
 3. [`supabase/migrations/0003_reports_and_duplicate.sql`](supabase/migrations/0003_reports_and_duplicate.sql): live game reports and duplicating quizzes
+4. [`supabase/migrations/0004_game_features.sql`](supabase/migrations/0004_game_features.sql): per-question time, points and images, lobby lock, shuffle, rejoin and self-paced challenges
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 
@@ -79,7 +82,7 @@ This creates:
 | `questions`    | Text, type, `options` (JSONB), correct answer, position   |
 | `quiz_results` | Score, total, percentage per attempt (`user_id` nullable) |
 
-It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Both scripts can be run more than once safely.
+It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges. Every script can be run more than once safely, but run them in order: re-running an older file after 0004 would undo its changes, so run 0004 again afterwards.
 
 If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
 
@@ -130,15 +133,17 @@ You can also deploy from the CLI with `npx vercel` and add the variables with `v
 
 ## Live games
 
-1. On any quiz card, click **Host live**. This opens the host page with a 6-digit code and a QR code. Put it on a projector or shared screen, and click **Full screen** (or press **F**) to hide the browser bars.
-2. Players scan the QR code, or open your site (or `/join`) on their phones or laptops, enter the code and a nickname, and they're in. No account is needed. The host can remove a player by clicking the × next to their name.
-3. Pick the time per question (5–120 seconds) and click **Start game**.
-4. Each question is shown on the host screen and on every player's device. The answer is revealed automatically when time runs out or everyone has answered, or when the host clicks **Show answer now**.
-5. After each question, players see whether they were right, their points, streak and rank. The host sees how many people chose each answer and the top 5.
+1. On any quiz card, click **Host**, choose **Live game** and click **Open lobby**. This opens the host page with a 6-digit code and a QR code. Put it on a projector or shared screen, and click **Full screen** (or press **F**) to hide the browser bars.
+2. Players scan the QR code, or open your site (or `/join`) on their phones or laptops, enter the code and a nickname (the dice button picks a random one), and they're in. No account is needed. The host can remove a player by clicking the × next to their name, and **Lock** stops new players joining. A player who closes the tab can enter the same code again on the same device to get back in.
+3. Pick the default time per question (used by questions without their own time limit), optionally turn on **Shuffle questions** or **Shuffle answers**, and click **Start game**.
+4. Each question is shown for 3 seconds before the answers open, so everyone can read it. The answer is revealed automatically when time runs out or everyone has answered, or when the host clicks **Show answer now**.
+5. After each question, players see whether they were right, their points, streak and rank, and how far behind the next player they are. The host sees a chart of how many people chose each answer, then the scoreboard. Press **Space** or **→** to move on, **F** for full screen and **M** to mute.
 6. The final screen shows a podium. Players see their final place and the top 10.
 7. Open **Reports** in the sidebar, or click **View report** on the final screen, to see the full results and export them to Excel or CSV.
 
-**Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Each answer in a row after the first adds +100, up to +500. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
+**Challenges:** click **Host → Assign challenge**, pick a deadline (and shuffling if you like), and share the code or link. Players start whenever they want and see right away whether each answer was right. The challenge page shows each player's progress and score, and **Close challenge** ends it early.
+
+**Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Each answer in a row after the first adds +100, up to +500. Double-points questions score twice that, and no-points questions score 0. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
 
 **How it works:** the host must be signed in and can only host their own quizzes. Players never get direct access to the tables. Every player action goes through a database function that checks the player's secret token, and correct answers (and the player's own score) are only sent after a question is revealed. Screens stay in sync with Supabase Realtime broadcast messages, with polling every 2 seconds as a fallback, so nothing needs to be configured in Supabase. Games that are inactive for 12 hours can no longer be joined.
 
@@ -184,6 +189,7 @@ The first row is a header row. Column names ignore case, spaces and underscores.
 - `correct_answer` can be the option text, a letter (A–F) or a 1-based number.
 - `type` is optional. Rows with no options, or only True/False, are treated as true/false.
 - Optional `quiz_title` and `quiz_description` columns set the quiz details. Otherwise the file name is used as the title.
+- Optional `time_limit` (seconds), `points` (`standard`, `double` or `none`) and `image_url` columns set per-question options. In JSON, use the same keys on each question.
 - For Excel, the first sheet that has data is used. CSV files can use commas or semicolons.
 
 Files that are unreadable, or missing the required columns, are rejected with an explanation. Problems in individual questions, such as a correct answer that matches no option, are listed as warnings and highlighted in the preview so you can fix them before saving.

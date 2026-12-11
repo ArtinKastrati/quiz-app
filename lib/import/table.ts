@@ -6,6 +6,9 @@ const QUESTION_KEYS = ["question", "questiontext", "text", "prompt"];
 const TYPE_KEYS = ["type", "questiontype"];
 const CORRECT_KEYS = ["correctanswer", "correct", "answer", "correctoption", "solution"];
 const OPTIONS_LIST_KEYS = ["options", "answers", "choices"];
+const TIME_KEYS = ["timelimit", "time", "seconds", "timeseconds"];
+const POINTS_KEYS = ["points", "pointtype"];
+const IMAGE_KEYS = ["imageurl", "image", "img", "picture"];
 const TITLE_KEYS = ["quiztitle", "title"];
 const DESCRIPTION_KEYS = ["quizdescription", "description"];
 
@@ -25,7 +28,8 @@ function optionColumnOrder(header: string): number | null {
  *   question | type | option_1 … option_6 | correct_answer
  *
  * `options` may also be a single column with values separated by "|".
- * Optional quiz_title / quiz_description columns set the quiz details.
+ * Optional quiz_title / quiz_description columns set the quiz details, and
+ * optional time_limit / points / image_url columns set per-question options.
  */
 export function parseTable(rows: unknown[][]): { title?: string; description?: string; raw: RawQuestion[] } {
   const nonEmpty = (r: unknown[]) => r.some((c) => cellToString(c) !== "");
@@ -46,6 +50,9 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
   const listCol = find(OPTIONS_LIST_KEYS);
   const titleCol = find(TITLE_KEYS);
   const descCol = find(DESCRIPTION_KEYS);
+  const timeCol = find(TIME_KEYS);
+  const pointsCol = find(POINTS_KEYS);
+  const imageCol = find(IMAGE_KEYS);
 
   const optionCols = header
     .map((h, i) => ({ i, order: i === correctCol || i === qCol ? null : optionColumnOrder(h) }))
@@ -84,6 +91,9 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
       type: typeCol >= 0 ? row[typeCol] : undefined,
       options,
       correct: row[correctCol],
+      timeLimit: timeCol >= 0 ? row[timeCol] : undefined,
+      points: pointsCol >= 0 ? row[pointsCol] : undefined,
+      image: imageCol >= 0 ? row[imageCol] : undefined,
     });
   }
 

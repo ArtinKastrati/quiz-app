@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState } from "react";
-import { Check, Crown, Flame, Hourglass, Loader2, PartyPopper, X } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowRight, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Trophy, X } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { Button } from "@/components/ui/button";
 import { Stage } from "./stage";
+import { SoundToggle } from "./sound-toggle";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import {
@@ -12,11 +14,13 @@ import {
   OPTION_STYLES,
   clearCredentials,
   loadCredentials,
-  useCountdown,
   useLiveSync,
+  useQuestionClock,
   type PlayerCredentials,
   type PlayerState,
 } from "@/lib/live";
+import { formatDateTime } from "@/lib/quiz";
+import { sounds } from "@/lib/sound";
 import { createClient } from "@/lib/supabase/client";
 
 function ordinal(n: number) {
@@ -30,14 +34,17 @@ function Shell({ children, state }: { children: React.ReactNode; state?: PlayerS
     <Stage>
       <header className="flex h-14 items-center justify-between border-b border-white/[0.06] px-4">
         <Brand href="/join" />
-        {state && (
-          <div className="flex items-center gap-3 text-sm">
-            <span className="max-w-32 truncate font-medium">{state.nickname}</span>
-            <span className="rounded-full bg-indigo-500/20 px-2.5 py-1 font-semibold tabular-nums text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
-              {state.score}
-            </span>
-          </div>
-        )}
+        <div className="flex items-center gap-2 text-sm">
+          {state && (
+            <>
+              <span className="max-w-32 truncate font-medium">{state.nickname}</span>
+              <span className="rounded-full bg-indigo-500/20 px-2.5 py-1 font-semibold tabular-nums text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
+                {state.score}
+              </span>
+            </>
+          )}
+          <SoundToggle />
+        </div>
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6">{children}</main>
     </Stage>
@@ -93,11 +100,47 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     setSubmitting(null);
   }, [questionKey]);
 
-  const remaining = useCountdown(state?.question_started_at ?? null, state?.time_limit ?? 20, state?.status === "question", offset);
+  const { remaining, leadIn, ready } = useQuestionClock(
+    state?.question_started_at ?? null,
+    state?.time_limit ?? 20,
+    state?.status === "question",
+    offset,
+  );
+
+  // Sounds for the result of each question and the end of the game.
+  const soundKey = state ? `${state.status}:${state.current_index}` : "";
+  const lastSound = useRef("");
+  useEffect(() => {
+    if (!state || soundKey === lastSound.current) return;
+    lastSound.current = soundKey;
+    if (state.status === "reveal") {
+      if (state.my_answer?.is_correct) sounds.correct();
+      else sounds.wrong();
+    } else if (state.status === "finished" && state.rank <= 3) {
+      sounds.fanfare();
+    }
+  }, [soundKey, state]);
+
+  const [advancing, setAdvancing] = useState(false);
+  async function challengeNext() {
+    if (!creds) return;
+    setAdvancing(true);
+    try {
+      const { error } = await createClient().rpc("challenge_next", { p_player_id: creds.player_id, p_token: creds.token });
+      if (error) throw error;
+      ping();
+      await refresh();
+    } catch (e) {
+      setNotice(friendlyError(e));
+    } finally {
+      setAdvancing(false);
+    }
+  }
 
   async function answer(optionIndex: number) {
     if (!creds || !state || submitting !== null || state.my_answer) return;
     setSubmitting(optionIndex);
+    sounds.lock();
     try {
       const { data, error } = await createClient().rpc("submit_answer", {
         p_player_id: creds.player_id,
@@ -154,7 +197,31 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     );
   }
 
+  const challenge = state.mode === "challenge";
+
   // ---------------- Lobby ----------------
+  if (state.status === "lobby" && challenge) {
+    return (
+      <Shell state={state}>
+        <Centered>
+          <div className="rounded-full bg-indigo-500/15 p-4 text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
+            <CalendarClock className="h-10 w-10" aria-hidden />
+          </div>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight text-white">Hi {state.nickname}!</h1>
+          <p className="mt-1 text-lg text-white/90">{state.quiz_title}</p>
+          <p className="mt-3 max-w-sm text-muted">
+            {state.total_questions} questions at your own pace. Answer fast for more points!
+            {state.ends_at && <> Open until {formatDateTime(state.ends_at)}.</>}
+          </p>
+          {notice && <p className="mt-4 text-sm text-red-300">{notice}</p>}
+          <Button size="lg" className="mt-8 h-14 px-8 text-lg" onClick={challengeNext} loading={advancing}>
+            {!advancing && <Play className="h-5 w-5" aria-hidden />} Start
+          </Button>
+        </Centered>
+      </Shell>
+    );
+  }
+
   if (state.status === "lobby") {
     return (
       <Shell state={state}>
@@ -178,11 +245,21 @@ export function PlayerGame({ gameId }: { gameId: string }) {
       <Shell state={state}>
         <div className="text-center">
           <PartyPopper className="mx-auto h-10 w-10 text-indigo-600 dark:text-indigo-400" aria-hidden />
-          <h1 className="mt-3 text-2xl font-semibold">Game over!</h1>
+          <h1 className="mt-3 text-2xl font-semibold">{challenge && !state.game_over ? "All done!" : "Game over!"}</h1>
           <p className="mt-2 text-lg">
-            You finished <span className="font-semibold">{ordinal(state.rank)}</span> of {state.player_count} with{" "}
-            <span className="font-semibold tabular-nums">{state.score}</span> points.
+            {challenge && !state.game_over ? "You're" : "You finished"} <span className="font-semibold">{ordinal(state.rank)}</span> of{" "}
+            {state.player_count} with <span className="font-semibold tabular-nums">{state.score}</span> points.
           </p>
+          {state.ahead && (
+            <p className="mt-1 text-sm text-muted">
+              {state.ahead.gap} points behind {state.ahead.nickname}
+            </p>
+          )}
+          {challenge && !state.game_over && (
+            <p className="mx-auto mt-3 max-w-sm text-sm text-muted">
+              The challenge is still open, so the ranking can change as others play.
+            </p>
+          )}
         </div>
         {state.leaderboard && state.leaderboard.length > 0 && (
           <ol className="mt-8 space-y-2">
@@ -216,7 +293,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
       <span className="font-medium text-muted">
         Question {state.current_index + 1} of {state.total_questions}
       </span>
-      {state.status === "question" && (
+      {state.status === "question" && ready && leadIn === 0 && (
         <span
           className={cn(
             "flex h-10 w-10 items-center justify-center rounded-full border-[3px] font-bold tabular-nums",
@@ -247,7 +324,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           >
             {correct ? <Check className="mx-auto h-12 w-12" aria-hidden /> : mine ? <X className="mx-auto h-12 w-12" aria-hidden /> : <Hourglass className="mx-auto h-12 w-12" aria-hidden />}
             <p className="mt-3 text-3xl font-bold">{correct ? "Correct!" : mine ? "Not quite" : "No answer"}</p>
-            {correct && <p className="mt-1 text-xl font-semibold">+{mine?.points} points</p>}
+            {correct && <p className="mt-1 text-xl font-semibold">{mine?.points ? `+${mine.points} points` : "No points on this one"}</p>}
             {!correct && correctText && (
               <p className="mt-2 text-white/90">
                 The answer was <span className="font-semibold">{correctText}</span>
@@ -263,9 +340,47 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             You&apos;re in <span className="font-semibold">{ordinal(state.rank)}</span> place with{" "}
             <span className="font-semibold tabular-nums">{state.score}</span> points
           </p>
-          <p className="mt-6 inline-flex items-center gap-2 text-sm text-muted">
-            <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Waiting for the next question…
+          <p className="mt-1 text-sm text-muted">
+            {state.ahead ? (
+              <>
+                {state.ahead.gap} points behind <span className="font-medium text-white">{state.ahead.nickname}</span>
+              </>
+            ) : state.player_count > 1 && state.score > 0 ? (
+              <span className="inline-flex items-center gap-1 font-medium text-amber-300">
+                <Trophy className="h-4 w-4" aria-hidden /> You&apos;re in the lead!
+              </span>
+            ) : null}
           </p>
+          {challenge ? (
+            <Button size="lg" className="mt-8 h-14 px-8 text-lg" onClick={challengeNext} loading={advancing}>
+              {state.current_index + 1 >= state.total_questions ? "See results" : "Next question"}
+              {!advancing && <ArrowRight className="h-5 w-5" aria-hidden />}
+            </Button>
+          ) : (
+            <p className="mt-6 inline-flex items-center gap-2 text-sm text-muted">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Waiting for the next question…
+            </p>
+          )}
+        </Centered>
+      </Shell>
+    );
+  }
+
+  // ---------------- Get ready ----------------
+  if (!mine && (!ready || leadIn > 0)) {
+    return (
+      <Shell state={state}>
+        {header}
+        <Centered>
+          <p className="text-sm font-semibold uppercase tracking-[0.25em] text-muted">Get ready</p>
+          {q.points === 2 && <p className="mt-2 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-semibold text-amber-300">Double points!</p>}
+          <p className="mt-4 text-xl font-semibold text-white">{q.text}</p>
+          <div
+            key={leadIn}
+            className="mt-8 flex h-24 w-24 animate-[pop_0.35s_ease-out] items-center justify-center rounded-full bg-indigo-600 text-5xl font-bold tabular-nums text-white"
+          >
+            {ready ? leadIn : ""}
+          </div>
         </Centered>
       </Shell>
     );
@@ -300,6 +415,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     <Shell state={state}>
       {header}
       <h1 className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-center text-xl font-semibold leading-snug text-white">{q.text}</h1>
+      {q.image_url && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={q.image_url}
+          alt=""
+          referrerPolicy="no-referrer"
+          className="mx-auto mt-3 max-h-44 w-full rounded-xl object-contain"
+        />
+      )}
       <div className={cn("mt-4 grid flex-1 gap-3", q.options.length > 2 ? "grid-cols-2" : "grid-cols-1")}>
         {q.options.map((option, i) => (
           <button

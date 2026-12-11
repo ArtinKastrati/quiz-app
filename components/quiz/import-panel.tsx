@@ -178,6 +178,11 @@ export function ImportPanel() {
               (options not needed).
             </li>
             <li>
+              <span className="font-medium text-fg">Optional:</span> <code>time_limit</code> (5–240 seconds),{" "}
+              <code>points</code> (<code>standard</code>, <code>double</code> or <code>none</code>) and <code>image_url</code> (a web
+              link to a picture).
+            </li>
+            <li>
               <span className="font-medium text-fg">Correct answer:</span> the option text, a letter (A–F) or a number (1–6). For
               true/false use True or False.
             </li>

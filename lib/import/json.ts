@@ -24,6 +24,9 @@ function pick(obj: Obj, keys: string[]): unknown {
  * Also accepted: question_text / text, question_type, answers / choices,
  * correct / answer, correct_index (0-based), and options given as
  * objects like { "text": "A", "correct": true }.
+ *
+ * Optional per question: "time_limit" (seconds), "points" (0, 1, 2 or
+ * "none" / "standard" / "double") and "image_url".
  */
 export function parseJsonQuiz(text: string): { title?: string; description?: string; raw: RawQuestion[] } {
   let data: unknown;
@@ -87,6 +90,9 @@ export function parseJsonQuiz(text: string): { title?: string; description?: str
       options,
       correct,
       correctIndex,
+      timeLimit: pick(item, ["time_limit", "timeLimit", "time", "seconds"]),
+      points: pick(item, ["points", "point_type", "pointType"]),
+      image: pick(item, ["image_url", "imageUrl", "image", "img"]),
     };
   });
 

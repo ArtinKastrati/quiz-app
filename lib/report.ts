@@ -1,4 +1,4 @@
-import type { LiveStatus } from "./live";
+import type { GameMode, LiveStatus } from "./live";
 
 export interface GameHistoryRow {
   id: string;
@@ -6,6 +6,8 @@ export interface GameHistoryRow {
   quiz_title: string;
   code: string;
   status: LiveStatus;
+  mode?: GameMode;
+  ends_at?: string | null;
   created_at: string;
   finished_at: string | null;
   question_count: number;
@@ -21,6 +23,8 @@ export interface GameReport {
     quiz_title: string;
     code: string;
     status: LiveStatus;
+    mode?: GameMode;
+    ends_at?: string | null;
     time_limit: number;
     created_at: string;
     finished_at: string | null;

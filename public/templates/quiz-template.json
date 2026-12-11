@@ -5,19 +5,36 @@
     {
       "question": "What is the capital of France?",
       "type": "multiple_choice",
-      "options": ["Berlin", "Madrid", "Paris", "Rome"],
-      "correct_answer": "Paris"
+      "options": [
+        "Berlin",
+        "Madrid",
+        "Paris",
+        "Rome"
+      ],
+      "correct_answer": "Paris",
+      "time_limit": 20
     },
     {
       "question": "Which planet is known as the Red Planet?",
       "type": "multiple_choice",
-      "options": ["Venus", "Mars", "Jupiter"],
-      "correct_answer": "Mars"
+      "options": [
+        "Venus",
+        "Mars",
+        "Jupiter"
+      ],
+      "correct_answer": "Mars",
+      "time_limit": 30,
+      "points": "double"
     },
     {
       "question": "How many continents are there?",
       "type": "multiple_choice",
-      "options": ["5", "6", "7", "8"],
+      "options": [
+        "5",
+        "6",
+        "7",
+        "8"
+      ],
       "correct_answer": "7"
     },
     {

@@ -132,6 +132,15 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
           {question.question_type === "true_false" ? "True or false" : "Multiple choice"}
         </p>
         <h1 className="mt-2 whitespace-pre-wrap text-lg font-semibold leading-snug sm:text-xl">{question.question_text}</h1>
+        {question.image_url && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={question.image_url}
+            alt=""
+            referrerPolicy="no-referrer"
+            className="mt-4 max-h-72 w-full rounded-xl border border-border bg-surface-2 object-contain"
+          />
+        )}
 
         <div className="mt-6 space-y-2.5" role="radiogroup" aria-label="Answer options">
           {question.options.map((option, i) => {

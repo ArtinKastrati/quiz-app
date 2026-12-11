@@ -50,6 +50,21 @@ check("unmatched answer warns", v.draft.questions[3].correctIndex === null && v.
 check("invalid draft blocked", !validateDraft(v.draft).valid);
 
 console.log("JSON errors");
+
+console.log("question settings");
+const st = importCsv(readFileSync("public/templates/quiz-template.csv", "utf8"), "S");
+check("csv time_limit", st.draft.questions[0].timeLimit === 20 && st.draft.questions[2].timeLimit === null, st.draft.questions.map((q) => q.timeLimit));
+check("csv points words", st.draft.questions[1].points === 2 && st.draft.questions[4].points === 0 && st.draft.questions[0].points === 1);
+check("csv template no warnings", st.warnings.length === 0, st.warnings);
+const sj = importJson(JSON.stringify({ questions: [
+  { question: "I?", type: "true_false", correct: true, time_limit: "300", points: "triple", image_url: "ftp://x" },
+  { question: "J?", type: "true_false", correct: true, timeLimit: 15, points: 2, image: "https://example.com/a.png" },
+] }), "x");
+check("json clamps time", sj.draft.questions[0].timeLimit === 240 && sj.warnings.some((w) => /240/.test(w)), sj.warnings);
+check("json bad points warns", sj.draft.questions[0].points === 1 && sj.warnings.some((w) => /triple/.test(w)));
+check("json bad image skipped", sj.draft.questions[0].imageUrl === "" && sj.warnings.some((w) => /image/.test(w)));
+check("json aliases", sj.draft.questions[1].timeLimit === 15 && sj.draft.questions[1].points === 2 && sj.draft.questions[1].imageUrl === "https://example.com/a.png");
+
 expectError("bad json", () => importJson("{oops", "x"), /not valid JSON/);
 expectError("no questions key", () => importJson('{"title":"t"}', "x"), /questions/);
 expectError("empty questions", () => importJson('{"questions":[]}', "x"), /No questions/);

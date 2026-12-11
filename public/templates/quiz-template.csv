@@ -1,6 +1,6 @@
-question,type,option_1,option_2,option_3,option_4,correct_answer
-What is the capital of France?,multiple_choice,Berlin,Madrid,Paris,Rome,Paris
-Which planet is known as the Red Planet?,multiple_choice,Venus,Mars,Jupiter,,B
-"How many continents are there?",multiple_choice,5,6,7,8,7
-The Pacific is the largest ocean on Earth.,true_false,,,,,True
-Lightning never strikes the same place twice.,true_false,,,,,False
+question,type,option_1,option_2,option_3,option_4,correct_answer,time_limit,points,image_url
+What is the capital of France?,multiple_choice,Berlin,Madrid,Paris,Rome,Paris,20,standard,
+Which planet is known as the Red Planet?,multiple_choice,Venus,Mars,Jupiter,,B,30,double,
+"How many continents are there?",multiple_choice,5,6,7,8,7,,,
+The Pacific is the largest ocean on Earth.,true_false,,,,,True,10,,
+Lightning never strikes the same place twice.,true_false,,,,,False,,none,

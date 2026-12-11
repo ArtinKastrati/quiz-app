@@ -22,6 +22,9 @@ export function emptyQuestion(type: QuestionType = "multiple_choice"): QuestionD
     type,
     options: type === "true_false" ? [...TRUE_FALSE_OPTIONS] : ["", "", "", ""],
     correctIndex: null,
+    timeLimit: null,
+    points: 1,
+    imageUrl: "",
   };
 }
 
@@ -47,6 +50,9 @@ export function rowsToDraft(
           type: q.question_type,
           options,
           correctIndex: idx >= 0 ? idx : null,
+          timeLimit: q.time_limit ?? null,
+          points: q.points ?? 1,
+          imageUrl: q.image_url ?? "",
         };
       }),
   };
@@ -97,6 +103,10 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
       if (new Set(normalized).size !== normalized.length) errs.push("Answer options must be unique.");
     }
 
+    const image = q.imageUrl.trim();
+    if (image && !isImageUrl(image)) errs.push("Image link must start with http:// or https://.");
+    if (q.timeLimit !== null && (q.timeLimit < 5 || q.timeLimit > 240)) errs.push("Time limit must be 5–240 seconds.");
+
     if (q.correctIndex === null || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
       errs.push("Mark the correct answer.");
     }
@@ -119,8 +129,15 @@ export function draftToPayload(draft: QuizDraft): QuestionPayload[] {
       question_type: q.type,
       options,
       correct_answer: options[q.correctIndex ?? 0],
+      time_limit: q.timeLimit,
+      points: q.points,
+      image_url: q.imageUrl.trim() || null,
     };
   });
+}
+
+export function isImageUrl(value: string) {
+  return /^https?:\/\/\S+$/i.test(value) && value.length <= 2000;
 }
 
 export function formatDate(iso: string) {

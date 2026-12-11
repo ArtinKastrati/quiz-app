@@ -19,7 +19,9 @@ export interface Attempt {
   saved: boolean;
 }
 
-export type PlayableQuestion = Pick<QuestionRow, "id" | "question_text" | "question_type" | "options" | "correct_answer">;
+export type PlayableQuestion = Pick<QuestionRow, "id" | "question_text" | "question_type" | "options" | "correct_answer"> & {
+  image_url?: string | null;
+};
 
 /** Score a finished quiz. `answers[i]` is the selected option index or null. */
 export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answers: (number | null)[]): Attempt {

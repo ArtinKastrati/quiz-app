@@ -1,9 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Check, Crown, FileSpreadsheet, FileText, Timer, Users, X } from "lucide-react";
+import { Check, Crown, FileSpreadsheet, FileText, Radio, Timer, Users, X } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
-import { Button } from "@/components/ui/button";
+import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
@@ -52,11 +52,22 @@ export function ReportView({ report }: { report: GameReport }) {
             <span>{formatDateTime(report.game.created_at)}</span>
             <span className="text-border-strong">·</span>
             <span>Code {report.game.code}</span>
+            {report.game.mode === "challenge" && report.game.ends_at && (
+              <>
+                <span className="text-border-strong">·</span>
+                <span>Challenge until {formatDateTime(report.game.ends_at)}</span>
+              </>
+            )}
             <StatusBadge status={report.game.status} />
           </span>
         }
         actions={
           <>
+            {report.game.status !== "finished" && (
+              <LinkButton href={`/live/host/${report.game.id}`} variant="secondary">
+                <Radio className="h-4 w-4" aria-hidden /> Open game
+              </LinkButton>
+            )}
             <Button variant="secondary" onClick={() => exportReportCsv(report)} disabled={players.length === 0}>
               <FileText className="h-4 w-4" aria-hidden /> CSV
             </Button>

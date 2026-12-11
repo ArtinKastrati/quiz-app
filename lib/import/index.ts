@@ -88,13 +88,13 @@ export async function importQuizFile(file: File): Promise<ImportResult> {
 export async function downloadXlsxTemplate() {
   const XLSX = await import("xlsx");
   const rows = [
-    ["question", "type", "option_1", "option_2", "option_3", "option_4", "correct_answer"],
-    ["What is the capital of France?", "multiple_choice", "Berlin", "Madrid", "Paris", "Rome", "Paris"],
-    ["Which planet is known as the Red Planet?", "multiple_choice", "Venus", "Mars", "Jupiter", "", "B"],
-    ["The Pacific is the largest ocean on Earth.", "true_false", "", "", "", "", "True"],
+    ["question", "type", "option_1", "option_2", "option_3", "option_4", "correct_answer", "time_limit", "points", "image_url"],
+    ["What is the capital of France?", "multiple_choice", "Berlin", "Madrid", "Paris", "Rome", "Paris", 20, "standard", ""],
+    ["Which planet is known as the Red Planet?", "multiple_choice", "Venus", "Mars", "Jupiter", "", "B", 30, "double", ""],
+    ["The Pacific is the largest ocean on Earth.", "true_false", "", "", "", "", "True", "", "", ""],
   ];
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 45 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }];
+  ws["!cols"] = [{ wch: 45 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 11 }, { wch: 10 }, { wch: 30 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Questions");
   XLSX.writeFile(wb, "quiz-template.xlsx");
