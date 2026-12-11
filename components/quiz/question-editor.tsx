@@ -1,0 +1,178 @@
+"use client";
+
+import { ArrowDown, ArrowUp, Check, Plus, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/form";
+import { cn } from "@/lib/cn";
+import { changeQuestionType } from "@/lib/quiz";
+import { MAX_OPTIONS, MIN_OPTIONS, type QuestionDraft, type QuestionType } from "@/lib/types";
+
+const LETTERS = "ABCDEF";
+
+interface Props {
+  question: QuestionDraft;
+  index: number;
+  total: number;
+  errors?: string[];
+  onChange: (q: QuestionDraft) => void;
+  onRemove: () => void;
+  onMove: (dir: -1 | 1) => void;
+}
+
+export function QuestionEditor({ question: q, index, total, errors, onChange, onRemove, onMove }: Props) {
+  const hasErrors = !!errors?.length;
+
+  function setOption(i: number, value: string) {
+    const options = [...q.options];
+    options[i] = value;
+    onChange({ ...q, options });
+  }
+
+  function removeOption(i: number) {
+    const options = q.options.filter((_, idx) => idx !== i);
+    let correctIndex = q.correctIndex;
+    if (correctIndex === i) correctIndex = null;
+    else if (correctIndex !== null && correctIndex > i) correctIndex -= 1;
+    onChange({ ...q, options, correctIndex });
+  }
+
+  function addOption() {
+    if (q.options.length >= MAX_OPTIONS) return;
+    onChange({ ...q, options: [...q.options, ""] });
+  }
+
+  const typeButton = (type: QuestionType, label: string) => (
+    <button
+      type="button"
+      onClick={() => onChange(changeQuestionType(q, type))}
+      aria-pressed={q.type === type}
+      className={cn(
+        "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
+        q.type === type ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
+      )}
+    >
+      {label}
+    </button>
+  );
+
+  return (
+    <Card id={`question-${index}`} className={cn("scroll-mt-24 p-4 sm:p-5", hasErrors && "border-red-300 dark:border-red-900")}>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-3">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            {index + 1}
+          </span>
+          <div className="inline-flex rounded-lg bg-surface-2 p-1" role="group" aria-label="Question type">
+            {typeButton("multiple_choice", "Multiple choice")}
+            {typeButton("true_false", "True / False")}
+          </div>
+        </div>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" onClick={() => onMove(-1)} disabled={index === 0} aria-label="Move question up">
+            <ArrowUp className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" onClick={() => onMove(1)} disabled={index === total - 1} aria-label="Move question down">
+            <ArrowDown className="h-4 w-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onRemove}
+            disabled={total === 1}
+            aria-label="Remove question"
+            className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+          >
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
+      </div>
+
+      <Textarea
+        value={q.text}
+        onChange={(e) => onChange({ ...q, text: e.target.value })}
+        placeholder="Type your question…"
+        aria-label={`Question ${index + 1} text`}
+        rows={2}
+        maxLength={1000}
+        invalid={hasErrors && !q.text.trim()}
+      />
+
+      <fieldset className="mt-4">
+        <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
+          Answers <span className="normal-case tracking-normal">— click the circle to mark the correct one</span>
+        </legend>
+        <div className="space-y-2">
+          {q.options.map((option, i) => {
+            const correct = q.correctIndex === i;
+            return (
+              <div key={i} className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onChange({ ...q, correctIndex: i })}
+                  aria-pressed={correct}
+                  aria-label={`Mark option ${LETTERS[i]} as correct`}
+                  className={cn(
+                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                    correct
+                      ? "border-emerald-500 bg-emerald-500 text-white"
+                      : "border-border text-transparent hover:border-emerald-400",
+                  )}
+                >
+                  <Check className="h-4 w-4" />
+                </button>
+                {q.type === "true_false" ? (
+                  <div
+                    className={cn(
+                      "flex h-10 flex-1 items-center rounded-lg border px-3",
+                      correct ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30" : "border-border bg-surface-2/50",
+                    )}
+                  >
+                    {option}
+                  </div>
+                ) : (
+                  <>
+                    <input
+                      value={option}
+                      onChange={(e) => setOption(i, e.target.value)}
+                      placeholder={`Option ${LETTERS[i]}`}
+                      aria-label={`Option ${LETTERS[i]}`}
+                      maxLength={500}
+                      className={cn(
+                        "h-10 min-w-0 flex-1 rounded-lg border bg-surface px-3 text-fg shadow-sm placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20",
+                        correct ? "border-emerald-400 focus:border-emerald-500" : "border-border focus:border-indigo-500",
+                        hasErrors && !option.trim() && "border-red-400",
+                      )}
+                    />
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeOption(i)}
+                      disabled={q.options.length <= MIN_OPTIONS}
+                      aria-label={`Remove option ${LETTERS[i]}`}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        {q.type === "multiple_choice" && q.options.length < MAX_OPTIONS && (
+          <Button variant="ghost" size="sm" onClick={addOption} className="mt-2">
+            <Plus className="h-4 w-4" aria-hidden /> Add option
+          </Button>
+        )}
+      </fieldset>
+
+      {hasErrors && (
+        <ul className="mt-3 list-inside list-disc space-y-0.5 text-sm text-red-600 dark:text-red-400">
+          {errors!.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  );
+}

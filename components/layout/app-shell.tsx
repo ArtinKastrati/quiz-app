@@ -1,0 +1,141 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, PlusCircle, X } from "lucide-react";
+import { Brand } from "@/components/brand";
+import { cn } from "@/lib/cn";
+import { createClient } from "@/lib/supabase/client";
+import { ThemeToggle } from "./theme-toggle";
+
+const NAV = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/quizzes", label: "My quizzes", icon: Library },
+  { href: "/quizzes/create", label: "Create quiz", icon: PlusCircle },
+  { href: "/quizzes/import", label: "Import quiz", icon: FileUp },
+];
+
+function isActive(pathname: string, href: string) {
+  if (href === "/quizzes") {
+    return pathname === "/quizzes" || /^\/quizzes\/[0-9a-f-]{36}/i.test(pathname);
+  }
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () => void }) {
+  const pathname = usePathname();
+  const router = useRouter();
+  const [signingOut, setSigningOut] = useState(false);
+
+  async function signOut() {
+    setSigningOut(true);
+    await createClient().auth.signOut();
+    router.replace("/login");
+    router.refresh();
+  }
+
+  return (
+    <div className="flex h-full flex-col">
+      <div className="flex h-16 items-center px-5">
+        <Brand />
+      </div>
+      <nav className="flex-1 space-y-1 px-3 py-2" aria-label="Main">
+        {NAV.map(({ href, label, icon: Icon }) => {
+          const active = isActive(pathname, href);
+          return (
+            <Link
+              key={href}
+              href={href}
+              onClick={onNavigate}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                active
+                  ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300"
+                  : "text-muted hover:bg-surface-2 hover:text-fg",
+              )}
+            >
+              <Icon className="h-4 w-4" aria-hidden />
+              {label}
+            </Link>
+          );
+        })}
+      </nav>
+      <div className="space-y-1 border-t border-border p-3">
+        <ThemeToggle />
+        <button
+          type="button"
+          onClick={signOut}
+          disabled={signingOut}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-60"
+        >
+          {signingOut ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <LogOut className="h-4 w-4" aria-hidden />}
+          Sign out
+        </button>
+        <p className="truncate px-3 pt-2 text-xs text-muted" title={email}>
+          {email}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function AppShell({ email, children }: { email: string; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const pathname = usePathname();
+
+  useEffect(() => setOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  return (
+    <div className="min-h-screen">
+      {/* Desktop sidebar */}
+      <aside className="fixed inset-y-0 left-0 hidden w-64 border-r border-border bg-surface lg:block">
+        <SidebarContent email={email} />
+      </aside>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/95 px-4 backdrop-blur lg:hidden">
+        <Brand />
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
+          aria-label="Open menu"
+          aria-expanded={open}
+        >
+          <Menu className="h-5 w-5" />
+        </button>
+      </header>
+
+      {/* Mobile drawer */}
+      {open && (
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
+          <div className="absolute inset-0 bg-slate-900/40" onClick={() => setOpen(false)} />
+          <div className="absolute inset-y-0 left-0 w-72 max-w-[85%] border-r border-border bg-surface shadow-xl">
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              className="absolute right-3 top-3.5 rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
+              aria-label="Close menu"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <SidebarContent email={email} onNavigate={() => setOpen(false)} />
+          </div>
+        </div>
+      )}
+
+      <main className="lg:pl-64">
+        <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-10">{children}</div>
+      </main>
+    </div>
+  );
+}

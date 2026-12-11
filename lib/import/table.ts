@@ -1,0 +1,91 @@
+import { ImportError, cellToString, type RawQuestion } from "./normalize";
+
+const norm = (h: unknown) => cellToString(h).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const QUESTION_KEYS = ["question", "questiontext", "text", "prompt"];
+const TYPE_KEYS = ["type", "questiontype"];
+const CORRECT_KEYS = ["correctanswer", "correct", "answer", "correctoption", "solution"];
+const OPTIONS_LIST_KEYS = ["options", "answers", "choices"];
+const TITLE_KEYS = ["quiztitle", "title"];
+const DESCRIPTION_KEYS = ["quizdescription", "description"];
+
+function optionColumnOrder(header: string): number | null {
+  // option1, option_a, choice2, answer3, a, b ...
+  let m = header.match(/^(?:option|choice|answer|opt)([1-6])$/);
+  if (m) return Number(m[1]);
+  m = header.match(/^(?:option|choice|answer|opt)?([a-f])$/);
+  if (m) return m[1].charCodeAt(0) - 96;
+  return null;
+}
+
+/**
+ * Parse a table (CSV or a spreadsheet's first sheet) into raw questions.
+ *
+ * Expected header row (case and spacing are ignored):
+ *   question | type | option_1 … option_6 | correct_answer
+ *
+ * `options` may also be a single column with values separated by "|".
+ * Optional quiz_title / quiz_description columns set the quiz details.
+ */
+export function parseTable(rows: unknown[][]): { title?: string; description?: string; raw: RawQuestion[] } {
+  const nonEmpty = (r: unknown[]) => r.some((c) => cellToString(c) !== "");
+  const headerIndex = rows.findIndex(nonEmpty);
+  if (headerIndex < 0) throw new ImportError("The file is empty.");
+
+  const header = rows[headerIndex].map(norm);
+  const find = (keys: string[]) => header.findIndex((h) => keys.includes(h));
+
+  const qCol = find(QUESTION_KEYS);
+  if (qCol < 0) {
+    throw new ImportError(
+      'Missing a "question" column. The first row must be a header row such as: question, type, option_1, option_2, option_3, option_4, correct_answer.',
+    );
+  }
+  const typeCol = find(TYPE_KEYS);
+  const correctCol = find(CORRECT_KEYS);
+  const listCol = find(OPTIONS_LIST_KEYS);
+  const titleCol = find(TITLE_KEYS);
+  const descCol = find(DESCRIPTION_KEYS);
+
+  const optionCols = header
+    .map((h, i) => ({ i, order: i === correctCol || i === qCol ? null : optionColumnOrder(h) }))
+    .filter((c): c is { i: number; order: number } => c.order !== null)
+    .sort((a, b) => a.order - b.order)
+    .map((c) => c.i);
+
+  if (optionCols.length === 0 && listCol < 0 && typeCol < 0) {
+    throw new ImportError(
+      'No answer option columns found. Add columns named option_1, option_2, … (or a single "options" column separated by "|").',
+    );
+  }
+  if (correctCol < 0) {
+    throw new ImportError('Missing a "correct_answer" column.');
+  }
+
+  let title: string | undefined;
+  let description: string | undefined;
+  const raw: RawQuestion[] = [];
+
+  for (let r = headerIndex + 1; r < rows.length; r++) {
+    const row = rows[r];
+    if (!row || !nonEmpty(row)) continue;
+
+    if (titleCol >= 0 && !title && cellToString(row[titleCol])) title = cellToString(row[titleCol]);
+    if (descCol >= 0 && !description && cellToString(row[descCol])) description = cellToString(row[descCol]);
+
+    let options: unknown[] = optionCols.map((c) => row[c]);
+    if (listCol >= 0 && cellToString(row[listCol])) {
+      options = [...cellToString(row[listCol]).split("|"), ...options];
+    }
+
+    raw.push({
+      label: `Row ${r + 1}`,
+      text: row[qCol],
+      type: typeCol >= 0 ? row[typeCol] : undefined,
+      options,
+      correct: row[correctCol],
+    });
+  }
+
+  return { title, description, raw };
+}
