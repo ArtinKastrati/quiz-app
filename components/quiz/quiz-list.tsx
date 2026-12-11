@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CalendarDays, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
+import { HostLiveButton } from "@/components/live/host-live-button";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -125,7 +126,7 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                   {formatDate(quiz.created_at)}
                 </span>
               </div>
-              <div className="mt-5 flex items-center gap-2 border-t border-border pt-4">
+              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
                 <Link
                   href={`/quizzes/${quiz.id}/play`}
                   className={buttonClasses("primary", "sm", quiz.question_count === 0 ? "pointer-events-none opacity-50" : "")}
@@ -136,13 +137,15 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                 <Link href={`/quizzes/${quiz.id}/edit`} className={buttonClasses("secondary", "sm")}>
                   <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
                 </Link>
+                <HostLiveButton quizId={quiz.id} disabled={quiz.question_count === 0} onError={setError} />
                 <button
                   type="button"
                   onClick={() => setPendingDelete(quiz)}
-                  className={buttonClasses("ghost", "sm", "ml-auto text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40")}
+                  className={buttonClasses("ghost", "icon", "ml-auto h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40")}
                   aria-label={`Delete ${quiz.title}`}
+                  title="Delete quiz"
                 >
-                  <Trash2 className="h-3.5 w-3.5" aria-hidden /> Delete
+                  <Trash2 className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             </Card>

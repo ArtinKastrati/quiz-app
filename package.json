@@ -8,7 +8,7 @@
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test:import": "tsx scripts/test-import.ts",
-    "test:sql": "node scripts/test-sql.mjs supabase/migrations/0001_initial_schema.sql",
+    "test:sql": "node scripts/test-sql.mjs supabase/migrations",
     "test": "npm run test:import && npm run test:sql"
   },
   "dependencies": {

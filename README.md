@@ -12,6 +12,7 @@ A simple, responsive web app for creating, importing, editing and playing quizze
 - **Import:** JSON, CSV and Excel (`.xlsx`). The file is read and validated in the browser and converted to one internal format. You get an editable preview with any problems highlighted, and you save when ready. Templates for all three formats can be downloaded.
 - **Play:** one question at a time, with a progress bar, Previous/Next buttons and keyboard shortcuts (1–6 / A–F to answer, Enter to continue).
 - **Results:** total, correct, incorrect, score and percentage, a per-question review, and a history of previous attempts. Includes Restart Quiz and Back to Dashboard buttons.
+- **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. There is a leaderboard after every question and a podium at the end. See [Live games](#live-games).
 - Light and dark themes.
 
 ## Project structure
@@ -24,18 +25,22 @@ app/
   (app)/quizzes/create              New quiz
   (app)/quizzes/import              Import from file
   (app)/quizzes/[id]/edit|play|results
+  live/host/[gameId]                Host screen for a live game (signed in)
+  live/play/[gameId]                Player screen (no account)
+  join                              Enter game code + nickname (no account)
   auth/callback                     Email-confirmation handler
 components/
   ui/        Buttons, inputs, cards, alerts, dialogs
   layout/    Sidebar / mobile navigation, theme toggle
   quiz/      Editor, import panel, player, results, quiz list
+  live/      Host screen, join form, player screen
 lib/
   supabase/  Browser, server and proxy (session refresh) clients
   import/    JSON / CSV / XLSX parsers → shared QuizDraft structure
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/0001_initial_schema.sql
+supabase/migrations/   0001 core schema, 0002 live games
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -50,10 +55,14 @@ scripts/            Tests for importers and SQL/RLS
 
 Never put the `service_role` / secret key in this app. It isn't needed, and anything prefixed `NEXT_PUBLIC_` is sent to the browser.
 
-## 2. Run the database migration
+## 2. Run the database migrations
 
-1. In the Supabase dashboard, open **SQL Editor → New query**.
-2. Paste the full contents of [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql) and click **Run**.
+In the Supabase dashboard, open **SQL Editor → New query** and run each file in order, pasting its full contents and clicking **Run**:
+
+1. [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql): quizzes, questions, results, auth
+2. [`supabase/migrations/0002_live_games.sql`](supabase/migrations/0002_live_games.sql): live games
+
+If you already ran 0001 earlier, just run 0002.
 
 This creates:
 
@@ -64,7 +73,7 @@ This creates:
 | `questions`    | Text, type, `options` (JSONB), correct answer, position   |
 | `quiz_results` | Score, total, percentage per attempt (`user_id` nullable) |
 
-It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. The script can be run more than once safely.
+It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Both scripts can be run more than once safely.
 
 If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
 
@@ -100,7 +109,7 @@ Other scripts:
 ```bash
 npm run build      # production build
 npm run typecheck  # TypeScript only
-npm test           # importer tests + SQL/RLS tests (in-memory Postgres, no Supabase needed)
+npm test           # importer tests + SQL/RLS/live-game tests (in-memory Postgres, no Supabase needed)
 ```
 
 ## 5. Deploy to Vercel
@@ -112,6 +121,19 @@ npm test           # importer tests + SQL/RLS tests (in-memory Postgres, no Supa
 5. In Supabase, go to **Authentication → URL Configuration**. Set **Site URL** to your Vercel URL and add `https://your-app.vercel.app/**` to the redirect URLs, so the confirmation emails link to your deployment.
 
 You can also deploy from the CLI with `npx vercel` and add the variables with `vercel env add`.
+
+## Live games
+
+1. On any quiz card, click **Host live**. This opens a full-screen host page with a 6-digit code. Put it on a projector or shared screen.
+2. Players open `https://your-app.vercel.app/join` on their phones or laptops, enter the code and a nickname, and they're in. No account is needed. The host can remove a player by clicking the × next to their name.
+3. Pick the time per question (5–120 seconds) and click **Start game**.
+4. Each question is shown on the host screen and on every player's device. The answer is revealed automatically when time runs out or everyone has answered, or when the host clicks **Show answer now**.
+5. After each question, players see whether they were right, their points, streak and rank. The host sees how many people chose each answer and the top 5.
+6. The final screen shows a podium. Players see their final place and the top 10.
+
+**Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Each answer in a row after the first adds +100, up to +500. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
+
+**How it works:** the host must be signed in and can only host their own quizzes. Players never get direct access to the tables. Every player action goes through a database function that checks the player's secret token, and correct answers (and the player's own score) are only sent after a question is revealed. Screens stay in sync with Supabase Realtime broadcast messages, with polling every 2 seconds as a fallback, so nothing needs to be configured in Supabase. Games that are inactive for 12 hours can no longer be joined.
 
 ## Import file formats
 

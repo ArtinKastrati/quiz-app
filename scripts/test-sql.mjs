@@ -2,7 +2,8 @@
 // and checks the save_quiz function, constraints and Row Level Security.
 // Usage: npm run test:sql
 import { PGlite } from "@electric-sql/pglite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
 const db = new PGlite();
 await db.exec(`
 create role anon; create role authenticated;
@@ -12,8 +13,13 @@ create function auth.uid() returns uuid language sql stable as $$ select nullif(
 grant usage on schema auth to authenticated, anon; grant usage on schema public to authenticated, anon;
 grant execute on function auth.uid() to authenticated, anon;
 `);
-await db.exec(readFileSync(process.argv[2], "utf8"));
-await db.exec(readFileSync(process.argv[2], "utf8")); // re-run must succeed
+// Usage: node scripts/test-sql.mjs [migrations-dir]
+const dir = process.argv[2] ?? "supabase/migrations";
+const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
+for (let pass = 0; pass < 2; pass++) {
+  // second pass: every migration must be safe to re-run
+  for (const f of files) await db.exec(readFileSync(join(dir, f), "utf8"));
+}
 const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222";
 await db.exec(`insert into auth.users values ('${A}','a@x.com'),('${B}','b@x.com');`);
 let fail = 0;
@@ -61,5 +67,86 @@ r = await as(A, "select updated_at > created_at as bumped from quizzes where id=
 r = await as(A, "delete from quizzes where id=$1 returning id", [qid]); ok("A deletes quiz", r.rows?.length === 1, r);
 r = await as(A, "select count(*)::int n from questions"); ok("questions cascade", r.rows?.[0]?.n === 0, r);
 r = await as(A, "select count(*)::int n from quiz_results"); ok("results cascade", r.rows?.[0]?.n === 0, r);
+
+// ---------------- live games ----------------
+console.log("live games");
+r = await as(A, "select save_quiz(null, 'Live quiz', '', $1::jsonb) as id", [JSON.stringify([
+  { question_text: "Q1", question_type: "multiple_choice", options: ["a","b","c"], correct_answer: "b" },
+  { question_text: "Q2", question_type: "true_false", options: ["True","False"], correct_answer: "False" },
+])]);
+const lq = r.rows[0].id;
+r = await as(null, "select host_create_game($1, 20) as id", [lq]); ok("anon cannot host", !!r.error, r);
+r = await as(B, "select host_create_game($1, 20) as id", [lq]); ok("B cannot host A's quiz", /not found/i.test(r.error ?? ""), r);
+r = await as(A, "select host_create_game($1, 20) as id", [lq]); ok("A hosts game", !!r.rows?.[0]?.id, r);
+const gid = r.rows[0].id;
+r = await as(A, "select code, status, current_index from live_games where id=$1", [gid]);
+const code = r.rows[0].code;
+ok("6-digit code, lobby", /^\d{6}$/.test(code) && r.rows[0].status === "lobby" && r.rows[0].current_index === -1, r);
+r = await as(B, "select * from live_games"); ok("B cannot see A's game", r.rows?.length === 0, r);
+r = await as(null, "select * from live_games"); ok("anon cannot read games table", !!r.error, r);
+
+r = await as(null, "select join_game('000000x', 'Kid')"); ok("bad code rejected", /no game/i.test(r.error ?? ""), r);
+r = await as(null, "select join_game($1, '   ')", [code]); ok("empty nickname rejected", /nickname/i.test(r.error ?? ""), r);
+r = await as(null, "select join_game($1, 'Ana') as j", [code]); ok("guest joins", !!r.rows?.[0]?.j?.token, r);
+const p1 = r.rows[0].j;
+r = await as(null, "select join_game($1, 'ana')", [code]); ok("duplicate nickname (case-insensitive)", /taken/i.test(r.error ?? ""), r);
+r = await as(null, "select join_game($1, 'Ben') as j", [code]); const p2 = r.rows[0].j;
+r = await as(null, "select join_game($1, 'Cy') as j", [code]); const p3 = r.rows[0].j;
+r = await as(A, "select * from live_players where game_id=$1", [gid]); ok("host cannot read tokens", !!r.error, r);
+r = await as(A, "select nickname from live_players where game_id=$1 order by nickname", [gid]); ok("host sees players", r.rows?.length === 3, r);
+r = await as(null, "select player_state($1, gen_random_uuid())", [p1.player_id]); ok("wrong token rejected", /no longer/i.test(r.error ?? ""), r);
+r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
+ok("lobby state, no question", r.rows?.[0]?.s?.status === "lobby" && !r.rows[0].s.question, r);
+
+r = await as(null, "select submit_answer($1,$2,0,1) as s", [p1.player_id, p1.token]); ok("answer before start rejected", r.rows?.[0]?.s?.accepted === false, r);
+r = await as(B, "select host_next($1, -1)", [gid]); ok("B cannot advance", !!r.error, r);
+await as(A, "select host_next($1, -1)", [gid]);
+await as(A, "select host_next($1, -1)", [gid]); // duplicate click is a no-op
+r = await as(A, "select status, current_index from live_games where id=$1", [gid]);
+ok("question 0 started once", r.rows[0].status === "question" && r.rows[0].current_index === 0, r);
+r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
+ok("question shown without correct answer", r.rows[0].s.question?.text === "Q1" && !JSON.stringify(r.rows[0].s).includes('"correct'), r.rows[0].s);
+
+r = await as(null, "select submit_answer($1,$2,0,1) as s", [p1.player_id, p1.token]); ok("Ana answers correctly", r.rows?.[0]?.s?.accepted === true, r);
+r = await as(null, "select submit_answer($1,$2,0,0) as s", [p1.player_id, p1.token]); ok("second answer rejected", r.rows?.[0]?.s?.accepted === false, r);
+r = await as(null, "select submit_answer($1,$2,0,9)", [p2.player_id, p2.token]); ok("out-of-range option rejected", !!r.error, r);
+// Make Ben's answer slow: pretend the question started 15 s ago.
+await db.exec("reset role"); await db.query("update live_games set question_started_at = clock_timestamp() - interval '15 seconds' where id=$1", [gid]);
+r = await as(null, "select submit_answer($1,$2,0,1) as s", [p2.player_id, p2.token]); ok("Ben answers slowly", r.rows?.[0]?.s?.accepted === true, r);
+await db.exec("reset role"); await db.query("update live_games set question_started_at = clock_timestamp() - interval '30 seconds' where id=$1", [gid]);
+r = await as(null, "select submit_answer($1,$2,0,1) as s", [p3.player_id, p3.token]); ok("late answer rejected", r.rows?.[0]?.s?.reason === "late", r);
+r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
+ok("points hidden before reveal", r.rows[0].s.my_answer?.points == null && r.rows[0].s.my_answer?.option_index === 1, r.rows[0].s);
+ok("score/streak not leaked before reveal", r.rows[0].s.score === 0 && r.rows[0].s.streak === null, r.rows[0].s);
+
+await as(A, "select host_reveal($1, 0)", [gid]);
+r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
+const s1 = r.rows[0].s;
+ok("reveal shows correct index", s1.correct_index === 1 && s1.my_answer.is_correct === true, s1);
+ok("score shown after reveal", s1.score === s1.my_answer.points && s1.rank === 1, s1);
+ok("fast answer ~1000 pts", s1.my_answer.points >= 990 && s1.my_answer.points <= 1000, s1.my_answer);
+r = await as(null, "select player_state($1, $2) as s", [p2.player_id, p2.token]);
+ok("slow answer fewer pts", r.rows[0].s.my_answer.points >= 600 && r.rows[0].s.my_answer.points <= 650, r.rows[0].s.my_answer);
+ok("rank 2 of 3", r.rows[0].s.rank === 2 && r.rows[0].s.player_count === 3, r.rows[0].s);
+
+await as(A, "select host_next($1, 0)", [gid]);
+await as(null, "select submit_answer($1,$2,1,1)", [p1.player_id, p1.token]); // correct (False), streak 2
+await as(null, "select submit_answer($1,$2,1,0)", [p2.player_id, p2.token]); // wrong
+await as(A, "select host_reveal($1, 1)", [gid]);
+r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
+ok("streak bonus applied", r.rows[0].s.streak === 2 && r.rows[0].s.my_answer.points >= 1090, r.rows[0].s);
+r = await as(null, "select player_state($1, $2) as s", [p2.player_id, p2.token]);
+ok("wrong answer: 0 pts, streak reset", r.rows[0].s.my_answer.points === 0 && r.rows[0].s.streak === 0, r.rows[0].s);
+
+r = await as(A, "select host_kick_player($1)", [p3.player_id]); ok("host kicks player", !r.error, r);
+r = await as(null, "select player_state($1, $2)", [p3.player_id, p3.token]); ok("kicked player removed", /no longer/i.test(r.error ?? ""), r);
+
+await as(A, "select host_next($1, 1)", [gid]);
+r = await as(null, "select player_state($1, $2) as s", [p2.player_id, p2.token]);
+ok("finished with leaderboard", r.rows[0].s.status === "finished" && r.rows[0].s.leaderboard?.[0]?.nickname === "Ana", r.rows[0].s);
+r = await as(null, "select join_game($1, 'Late')", [code]); ok("cannot join finished game", /no game/i.test(r.error ?? ""), r);
+r = await as(A, "delete from quizzes where id=$1", [lq]);
+r = await as(A, "select quiz_id from live_games where id=$1", [gid]); ok("game survives quiz deletion", r.rows?.length === 1 && r.rows[0].quiz_id === null, r);
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

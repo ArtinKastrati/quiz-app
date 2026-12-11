@@ -3,7 +3,8 @@ import { createServerClient } from "@supabase/ssr";
 import { getSupabaseEnv } from "./env";
 
 const AUTH_PAGES = ["/login", "/register"];
-const PUBLIC_PREFIXES = ["/auth", ...AUTH_PAGES];
+// Players join live games without an account.
+const PUBLIC_PREFIXES = ["/auth", "/join", "/live/play", ...AUTH_PAGES];
 
 /**
  * Refreshes the Supabase session cookie on every request and redirects
