@@ -5,7 +5,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { FieldError, Input, Label } from "@/components/ui/form";
 import { createClient } from "@/lib/supabase/client";
 import { friendlyError } from "@/lib/errors";
@@ -78,13 +77,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
   }
 
   return (
-    <Card className="p-6 sm:p-8">
-      <h1 className="text-xl font-semibold tracking-tight">{isRegister ? "Create your account" : "Welcome back"}</h1>
-      <p className="mt-1 text-sm text-muted">
-        {isRegister ? "Start building and playing quizzes." : "Sign in to manage your quizzes."}
+    <div>
+      <h1 className="text-2xl font-semibold tracking-tight">{isRegister ? "Create your account" : "Welcome back"}</h1>
+      <p className="mt-2 text-[15px] text-muted">
+        {isRegister ? "Start building, importing and hosting quizzes." : "Sign in to manage your quizzes."}
       </p>
 
-      <form onSubmit={onSubmit} noValidate className="mt-6 space-y-4">
+      <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
         {error && <Alert tone="error">{error}</Alert>}
         {notice && <Alert tone="success">{notice}</Alert>}
 
@@ -111,6 +110,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             invalid={!!fieldErrors.password}
+            placeholder={isRegister ? "At least 8 characters" : undefined}
           />
           <FieldError>{fieldErrors.password}</FieldError>
         </div>
@@ -130,12 +130,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           </div>
         )}
 
-        <Button type="submit" className="w-full" loading={loading}>
+        <Button type="submit" size="lg" className="w-full" loading={loading}>
           {isRegister ? "Create account" : "Sign in"}
         </Button>
       </form>
 
-      <p className="mt-6 text-center text-sm text-muted">
+      <p className="mt-8 text-center text-sm text-muted">
         {isRegister ? "Already have an account? " : "Don't have an account? "}
         <Link
           href={`${isRegister ? "/login" : "/register"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}
@@ -144,6 +144,6 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {isRegister ? "Sign in" : "Create one"}
         </Link>
       </p>
-    </Card>
+    </div>
   );
 }

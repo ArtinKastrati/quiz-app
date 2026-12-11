@@ -48,8 +48,8 @@ export function QuestionEditor({ question: q, index, total, errors, onChange, on
       onClick={() => onChange(changeQuestionType(q, type))}
       aria-pressed={q.type === type}
       className={cn(
-        "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-        q.type === type ? "bg-surface text-fg shadow-sm" : "text-muted hover:text-fg",
+        "rounded-md px-2.5 py-1 text-xs font-medium transition-colors",
+        q.type === type ? "bg-surface text-fg shadow-card ring-1 ring-border" : "text-muted hover:text-fg",
       )}
     >
       {label}
@@ -57,13 +57,11 @@ export function QuestionEditor({ question: q, index, total, errors, onChange, on
   );
 
   return (
-    <Card id={`question-${index}`} className={cn("scroll-mt-24 p-4 sm:p-5", hasErrors && "border-red-300 dark:border-red-900")}>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <Card id={`question-${index}`} className={cn("scroll-mt-24 p-4 sm:p-5", hasErrors && "border-red-300 ring-4 ring-red-500/5 dark:border-red-900")}>
+      <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-3">
-          <span className="flex h-7 w-7 items-center justify-center rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
-            {index + 1}
-          </span>
-          <div className="inline-flex rounded-lg bg-surface-2 p-1" role="group" aria-label="Question type">
+          <span className="text-[13px] font-semibold text-fg">Question {index + 1}</span>
+          <div className="inline-flex gap-0.5 rounded-lg bg-surface-2 p-0.5" role="group" aria-label="Question type">
             {typeButton("multiple_choice", "Multiple choice")}
             {typeButton("true_false", "True / False")}
           </div>
@@ -99,8 +97,8 @@ export function QuestionEditor({ question: q, index, total, errors, onChange, on
       />
 
       <fieldset className="mt-4">
-        <legend className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">
-          Answers <span className="normal-case tracking-normal">— click the circle to mark the correct one</span>
+        <legend className="mb-2 text-[13px] font-medium text-fg">
+          Answers <span className="font-normal text-muted">· click a letter to mark the correct answer</span>
         </legend>
         <div className="space-y-2">
           {q.options.map((option, i) => {
@@ -112,20 +110,21 @@ export function QuestionEditor({ question: q, index, total, errors, onChange, on
                   onClick={() => onChange({ ...q, correctIndex: i })}
                   aria-pressed={correct}
                   aria-label={`Mark option ${LETTERS[i]} as correct`}
+                  title={correct ? "Correct answer" : "Mark as correct"}
                   className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 transition-colors",
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold transition-colors",
                     correct
-                      ? "border-emerald-500 bg-emerald-500 text-white"
-                      : "border-border text-transparent hover:border-emerald-400",
+                      ? "border-emerald-500 bg-emerald-500 text-white shadow-card"
+                      : "border-border bg-surface text-muted hover:border-emerald-400 hover:text-emerald-600",
                   )}
                 >
-                  <Check className="h-4 w-4" />
+                  {correct ? <Check className="h-4 w-4" strokeWidth={3} /> : LETTERS[i]}
                 </button>
                 {q.type === "true_false" ? (
                   <div
                     className={cn(
-                      "flex h-10 flex-1 items-center rounded-lg border px-3",
-                      correct ? "border-emerald-400 bg-emerald-50 dark:bg-emerald-950/30" : "border-border bg-surface-2/50",
+                      "flex h-10 flex-1 items-center rounded-lg border px-3 text-sm",
+                      correct ? "border-emerald-300 bg-emerald-50 font-medium text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-border bg-surface-2/50",
                     )}
                   >
                     {option}
@@ -139,8 +138,10 @@ export function QuestionEditor({ question: q, index, total, errors, onChange, on
                       aria-label={`Option ${LETTERS[i]}`}
                       maxLength={500}
                       className={cn(
-                        "h-10 min-w-0 flex-1 rounded-lg border bg-surface px-3 text-fg shadow-sm placeholder:text-muted/70 focus:outline-none focus:ring-2 focus:ring-indigo-500/20",
-                        correct ? "border-emerald-400 focus:border-emerald-500" : "border-border focus:border-indigo-500",
+                        "h-10 min-w-0 flex-1 rounded-lg border bg-surface px-3 text-sm text-fg shadow-card placeholder:text-muted/70 focus:outline-none focus:ring-4",
+                        correct
+                          ? "border-emerald-300 bg-emerald-50/50 focus:border-emerald-500 focus:ring-emerald-500/10 dark:border-emerald-800 dark:bg-emerald-950/20"
+                          : "border-border hover:border-border-strong focus:border-indigo-500 focus:ring-indigo-500/10",
                         hasErrors && !option.trim() && "border-red-400",
                       )}
                     />

@@ -131,7 +131,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Save quiz", validateO
       )}
       {saveError && <Alert tone="error" title="Save failed">{saveError}</Alert>}
 
-      <Card className="space-y-4 p-4 sm:p-5">
+      <Card className="space-y-5 p-4 sm:p-6">
         <div>
           <Label htmlFor="quiz-title">Title</Label>
           <Input
@@ -160,8 +160,8 @@ export function QuizEditor({ initial, quizId, saveLabel = "Save quiz", validateO
       </Card>
 
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">
-          Questions <span className="font-normal text-muted">({draft.questions.length})</span>
+        <h2 className="text-base font-semibold tracking-tight">
+          Questions <span className="ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted ring-1 ring-inset ring-border">{draft.questions.length}</span>
         </h2>
       </div>
 
@@ -180,13 +180,13 @@ export function QuizEditor({ initial, quizId, saveLabel = "Save quiz", validateO
         ))}
       </div>
 
-      <Button variant="secondary" onClick={addQuestion} className="w-full border-dashed">
+      <Button variant="secondary" onClick={addQuestion} className="h-11 w-full border-dashed shadow-none hover:border-indigo-300 hover:text-indigo-600 dark:hover:border-indigo-800 dark:hover:text-indigo-400">
         <Plus className="h-4 w-4" aria-hidden /> Add question
       </Button>
 
       {/* Sticky action bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/95 backdrop-blur lg:left-64">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
+      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/90 shadow-[0_-4px_12px_-6px_rgb(16_24_40/0.08)] backdrop-blur-md lg:left-64">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
           <p className="hidden text-sm text-muted sm:block">
             {showErrors && invalidCount > 0
               ? `${invalidCount} ${invalidCount === 1 ? "question needs" : "questions need"} attention`

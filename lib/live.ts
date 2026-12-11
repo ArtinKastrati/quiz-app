@@ -141,16 +141,17 @@ export function useLiveSync(gameId: string, refresh: () => void, pollMs: number)
 
 /** Seconds left on the current question, using a server clock offset. */
 export function useCountdown(startedAt: string | null, timeLimit: number, active: boolean, clockOffsetMs: number) {
-  const [now, setNow] = useState(() => Date.now());
+  // null until mounted, so server and client render the same first frame.
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    if (!active) return;
     setNow(Date.now());
+    if (!active) return;
     const id = window.setInterval(() => setNow(Date.now()), 200);
     return () => window.clearInterval(id);
   }, [active, startedAt]);
 
-  if (!startedAt) return timeLimit;
+  if (!startedAt || now === null) return timeLimit;
   const elapsed = now + clockOffsetMs - new Date(startedAt).getTime();
   return Math.min(timeLimit, Math.max(0, Math.ceil(timeLimit - elapsed / 1000)));
 }

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { Check, Crown, Flame, Hourglass, Loader2, PartyPopper, X } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { Stage } from "./stage";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import {
@@ -26,20 +27,20 @@ function ordinal(n: number) {
 
 function Shell({ children, state }: { children: React.ReactNode; state?: PlayerState | null }) {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex h-14 items-center justify-between border-b border-border bg-surface px-4">
+    <Stage>
+      <header className="flex h-14 items-center justify-between border-b border-white/[0.06] px-4">
         <Brand href="/join" />
         {state && (
           <div className="flex items-center gap-3 text-sm">
             <span className="max-w-32 truncate font-medium">{state.nickname}</span>
-            <span className="rounded-full bg-indigo-50 px-2.5 py-1 font-semibold tabular-nums text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+            <span className="rounded-full bg-indigo-500/20 px-2.5 py-1 font-semibold tabular-nums text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
               {state.score}
             </span>
           </div>
         )}
       </header>
       <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 py-6">{children}</main>
-    </div>
+    </Stage>
   );
 }
 
@@ -158,10 +159,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     return (
       <Shell state={state}>
         <Centered>
-          <div className="rounded-full bg-emerald-50 p-4 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+          <div className="rounded-full bg-emerald-500/15 p-4 text-emerald-300 ring-1 ring-inset ring-emerald-500/30">
             <Check className="h-10 w-10" aria-hidden />
           </div>
-          <h1 className="mt-4 text-2xl font-semibold">You&apos;re in, {state.nickname}!</h1>
+          <h1 className="mt-5 text-2xl font-semibold tracking-tight text-white">You&apos;re in, {state.nickname}!</h1>
           <p className="mt-2 text-muted">Look for your name on the host&apos;s screen.</p>
           <p className="mt-8 inline-flex items-center gap-2 text-muted">
             <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Waiting for the host to start…
@@ -190,7 +191,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                 key={row.nickname}
                 className={cn(
                   "flex items-center gap-3 rounded-xl border px-4 py-3",
-                  row.nickname === state.nickname ? "border-indigo-400 bg-indigo-50 dark:bg-indigo-950/40" : "border-border bg-surface",
+                  row.nickname === state.nickname ? "border-indigo-400/50 bg-indigo-500/15" : "border-white/[0.08] bg-white/[0.04]",
                 )}
               >
                 <span className="w-6 text-center font-semibold text-muted">{row.rank}</span>
@@ -201,7 +202,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             ))}
           </ol>
         )}
-        <Link href="/join" className="mx-auto mt-8 rounded-lg border border-border bg-surface px-5 py-2.5 font-medium hover:bg-surface-2">
+        <Link href="/join" className="mx-auto mt-8 rounded-lg border border-white/10 bg-white/[0.06] px-5 py-2.5 font-medium text-white hover:bg-white/10">
           Join another game
         </Link>
       </Shell>
@@ -219,6 +220,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         <span
           className={cn(
             "flex h-10 w-10 items-center justify-center rounded-full border-[3px] font-bold tabular-nums",
+            remaining >= 100 ? "text-xs" : "text-sm",
             remaining <= 5 ? "border-red-500 text-red-600" : "border-indigo-500",
           )}
           aria-label={`${remaining} seconds left`}
@@ -239,8 +241,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         <Centered>
           <div
             className={cn(
-              "w-full rounded-2xl p-8 text-white shadow-sm",
-              correct ? "bg-emerald-600" : mine ? "bg-rose-600" : "bg-slate-600",
+              "w-full rounded-3xl p-8 text-white shadow-2xl",
+              correct ? "bg-gradient-to-b from-emerald-500 to-emerald-700 shadow-emerald-950/50" : mine ? "bg-gradient-to-b from-rose-500 to-rose-700 shadow-rose-950/50" : "bg-gradient-to-b from-slate-600 to-slate-700",
             )}
           >
             {correct ? <Check className="mx-auto h-12 w-12" aria-hidden /> : mine ? <X className="mx-auto h-12 w-12" aria-hidden /> : <Hourglass className="mx-auto h-12 w-12" aria-hidden />}
@@ -297,7 +299,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   return (
     <Shell state={state}>
       {header}
-      <h1 className="rounded-2xl border border-border bg-surface p-5 text-center text-xl font-semibold shadow-sm">{q.text}</h1>
+      <h1 className="rounded-2xl border border-white/10 bg-white/[0.04] p-5 text-center text-xl font-semibold leading-snug text-white">{q.text}</h1>
       <div className={cn("mt-4 grid flex-1 gap-3", q.options.length > 2 ? "grid-cols-2" : "grid-cols-1")}>
         {q.options.map((option, i) => (
           <button
@@ -306,12 +308,12 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             onClick={() => answer(i)}
             disabled={submitting !== null}
             className={cn(
-              "flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl p-4 text-center text-white shadow-sm transition-transform active:scale-[0.98] disabled:opacity-60",
+              "flex min-h-24 flex-col items-center justify-center gap-2 rounded-2xl p-4 text-center text-white shadow-lg shadow-black/25 transition-transform active:scale-[0.97] disabled:opacity-60",
               OPTION_STYLES[i],
               submitting === i && "ring-4 ring-white/70",
             )}
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-white/20 text-lg font-bold">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-black/15 text-lg font-bold ring-1 ring-inset ring-white/20">
               {submitting === i ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : LETTERS[i]}
             </span>
             <span className="break-words text-base font-semibold sm:text-lg">{option}</span>

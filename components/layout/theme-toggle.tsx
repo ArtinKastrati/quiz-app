@@ -2,8 +2,9 @@
 
 import { Moon, Sun } from "lucide-react";
 import { useEffect, useState } from "react";
+import { cn } from "@/lib/cn";
 
-export function ThemeToggle() {
+export function useTheme() {
   const [dark, setDark] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -19,14 +20,20 @@ export function ThemeToggle() {
     setDark(next);
   }
 
+  return { dark, toggle };
+}
+
+export function ThemeToggle({ className }: { className?: string }) {
+  const { dark, toggle } = useTheme();
   return (
     <button
       type="button"
       onClick={toggle}
-      className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+      className={cn("rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-fg", className)}
+      aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
+      title={dark ? "Light mode" : "Dark mode"}
     >
-      {dark ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
-      {dark ? "Light mode" : "Dark mode"}
+      {dark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
     </button>
   );
 }

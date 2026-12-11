@@ -7,6 +7,7 @@ import { ArrowRight, Check, Crown, Eye, LayoutDashboard, Play, RotateCcw, Square
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
+import { Stage } from "./stage";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import {
@@ -127,13 +128,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   }
 
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="flex h-14 items-center justify-between gap-4 border-b border-border bg-surface px-4 sm:px-6">
+    <Stage>
+      <header className="flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
         <Brand />
         <p className="hidden min-w-0 truncate text-sm font-medium text-muted sm:block">{game.quiz_title}</p>
         <div className="flex items-center gap-3">
-          <span className="inline-flex items-center gap-1.5 text-sm text-muted">
-            <Users className="h-4 w-4" aria-hidden /> {players.length}
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-sm font-medium text-fg ring-1 ring-inset ring-white/10">
+            <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length}
           </span>
           {game.status !== "finished" && (
             <Button
@@ -160,21 +161,20 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Lobby ---------------- */}
         {game.status === "lobby" && (
           <div className="flex flex-1 flex-col items-center">
-            <div className="w-full max-w-3xl rounded-2xl border border-border bg-surface p-6 text-center shadow-sm sm:p-10">
-              <p className="text-muted">
-                Go to <span className="font-semibold text-fg">{joinUrl}</span> and enter the game code
+            <div className="w-full max-w-3xl rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-12">
+              <p className="text-[15px] text-muted">
+                Join at <span className="rounded-md bg-white/[0.08] px-2 py-1 font-semibold text-fg ring-1 ring-inset ring-white/10">{joinUrl}</span>
               </p>
-              <p className="mt-3 font-mono text-6xl font-bold tracking-[0.2em] text-indigo-600 sm:text-8xl dark:text-indigo-400">
-                {game.code}
-              </p>
-              <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <p className="mt-8 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game code</p>
+              <p className="mt-2 text-7xl font-bold tracking-[0.18em] tabular-nums text-white sm:text-8xl">{game.code}</p>
+              <div className="mt-10 flex flex-wrap items-center justify-center gap-3 border-t border-white/[0.08] pt-8">
                 <label className="inline-flex items-center gap-2 text-sm text-muted">
                   <Timer className="h-4 w-4" aria-hidden /> Time per question
                   <select
                     value={game.time_limit}
                     onChange={(e) => run("host_set_time_limit", { p_game_id: game.id, p_time_limit: Number(e.target.value) })}
                     disabled={busy}
-                    className="h-9 rounded-lg border border-border bg-surface px-2 text-fg"
+                    className="h-10 rounded-lg border border-white/10 bg-white/[0.06] px-2 text-fg"
                   >
                     {[...new Set([...TIME_LIMITS, game.time_limit])].sort((x, y) => x - y).map((t) => (
                       <option key={t} value={t}>
@@ -187,24 +187,32 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   {!busy && <Play className="h-4 w-4" aria-hidden />} Start game
                 </Button>
               </div>
-              {players.length === 0 && <p className="mt-3 text-sm text-muted">Waiting for players to join…</p>}
+              {players.length === 0 && (
+                <p className="mt-4 inline-flex items-center gap-2 text-sm text-muted">
+                  <span className="relative flex h-2 w-2">
+                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-60" />
+                    <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-400" />
+                  </span>
+                  Waiting for players to join…
+                </p>
+              )}
             </div>
 
-            <div className="mt-8 w-full max-w-3xl">
-              <h2 className="mb-3 flex items-center gap-2 font-semibold">
+            <div className="mt-10 w-full max-w-3xl">
+              <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-muted">
                 <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length} {players.length === 1 ? "player" : "players"}
               </h2>
               <div className="flex flex-wrap gap-2">
                 {players.map((p) => (
                   <span
                     key={p.id}
-                    className="group inline-flex items-center gap-1 rounded-full border border-border bg-surface py-1.5 pl-4 pr-2 font-medium shadow-sm"
+                    className="group inline-flex items-center gap-1 rounded-full bg-white/[0.07] py-1.5 pl-4 pr-1.5 text-[15px] font-medium text-white ring-1 ring-inset ring-white/10"
                   >
                     {p.nickname}
                     <button
                       type="button"
                       onClick={() => run("host_kick_player", { p_player_id: p.id })}
-                      className="rounded-full p-1 text-muted hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40"
+                      className="rounded-full p-1 text-muted opacity-60 transition group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-300"
                       aria-label={`Remove ${p.nickname}`}
                       title="Remove player"
                     >
@@ -227,21 +235,22 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               {game.status === "question" ? (
                 <div
                   className={cn(
-                    "flex h-14 w-14 items-center justify-center rounded-full border-4 text-xl font-bold tabular-nums",
-                    remaining <= 5 ? "border-red-500 text-red-600" : "border-indigo-500 text-fg",
+                    "flex h-16 w-16 items-center justify-center rounded-full border-4 bg-white/[0.04] font-bold tabular-nums",
+                    remaining >= 100 ? "text-lg" : "text-2xl",
+                    remaining <= 5 ? "border-red-500 text-red-400" : "border-indigo-500 text-white",
                   )}
                   aria-label={`${remaining} seconds left`}
                 >
                   {remaining}
                 </div>
               ) : (
-                <span className="rounded-full bg-emerald-50 px-3 py-1 text-sm font-medium text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300">
+                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-medium text-emerald-300 ring-1 ring-inset ring-emerald-500/30">
                   Answer revealed
                 </span>
               )}
             </div>
 
-            <h1 className="mt-4 rounded-2xl border border-border bg-surface p-6 text-center text-2xl font-semibold shadow-sm sm:text-4xl">
+            <h1 className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-10 text-center text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
               {question.text}
             </h1>
 
@@ -253,12 +262,12 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   <div
                     key={i}
                     className={cn(
-                      "relative flex min-h-20 items-center gap-4 overflow-hidden rounded-xl px-5 py-4 text-lg font-semibold text-white sm:text-xl",
+                      "relative flex min-h-20 items-center gap-4 overflow-hidden rounded-2xl px-5 py-4 text-lg font-semibold text-white shadow-lg shadow-black/20 transition-opacity sm:text-xl",
                       OPTION_STYLES[i].split(" ")[0],
                       revealed && !isCorrect && "opacity-35",
                     )}
                   >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/20 text-base">{LETTERS[i]}</span>
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/15 text-base ring-1 ring-inset ring-white/20">{LETTERS[i]}</span>
                     <span className="min-w-0 flex-1 break-words">{option}</span>
                     {revealed && (
                       <span className="flex shrink-0 items-center gap-2 text-base">
@@ -273,7 +282,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
               <p className="text-muted">
-                <span className="text-2xl font-semibold tabular-nums text-fg">{answers.length}</span> / {players.length} answered
+                <span className="text-3xl font-semibold tabular-nums text-white">{answers.length}</span> / {players.length} answered
               </p>
               {game.status === "question" ? (
                 <Button variant="secondary" onClick={() => run("host_reveal", { p_game_id: game.id, p_index: game.current_index })} disabled={busy}>
@@ -289,16 +298,20 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
             {game.status === "reveal" && players.length > 0 && (
               <section className="mt-8">
-                <h2 className="mb-3 text-lg font-semibold">Leaderboard</h2>
+                <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-muted">Leaderboard</h2>
                 <ol className="space-y-2">
                   {players.slice(0, 5).map((p, i) => {
                     const a = answers.find((x) => x.player_id === p.id);
                     return (
-                      <li key={p.id} className="flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-3 shadow-sm">
+                      <li key={p.id} className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.04] px-5 py-3.5 text-[15px]">
                         <span className="w-6 text-center font-semibold text-muted">{i + 1}</span>
                         <span className="min-w-0 flex-1 truncate font-medium">{p.nickname}</span>
-                        {a && a.points > 0 && <span className="text-sm font-medium text-emerald-600 dark:text-emerald-400">+{a.points}</span>}
-                        {p.streak >= 2 && <span className="text-xs text-amber-600 dark:text-amber-400">{p.streak} in a row</span>}
+                        {p.streak >= 2 && (
+                          <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300 ring-1 ring-inset ring-amber-500/30">
+                            {p.streak} in a row
+                          </span>
+                        )}
+                        {a && a.points > 0 && <span className="text-sm font-medium text-emerald-400">+{a.points}</span>}
                         <span className="w-20 text-right font-semibold tabular-nums">{p.score}</span>
                       </li>
                     );
@@ -312,7 +325,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Finished ---------------- */}
         {game.status === "finished" && (
           <div className="flex flex-1 flex-col items-center">
-            <h1 className="text-3xl font-semibold tracking-tight">Final results</h1>
+            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game over</p>
+            <h1 className="mt-2 text-4xl font-semibold tracking-tight text-white">Final results</h1>
             <p className="mt-1 text-muted">{game.quiz_title}</p>
 
             {players.length === 0 ? (
@@ -324,11 +338,15 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     const p = players[place];
                     if (!p) return <div key={place} className="flex-1" />;
                     const heights = ["h-40", "h-28", "h-20"];
-                    const colors = ["bg-amber-400", "bg-slate-300 dark:bg-slate-500", "bg-orange-300 dark:bg-orange-700"];
+                    const colors = [
+                      "bg-gradient-to-b from-amber-300 to-amber-500",
+                      "bg-gradient-to-b from-slate-200 to-slate-400",
+                      "bg-gradient-to-b from-orange-300 to-orange-500",
+                    ];
                     return (
                       <div key={place} className="flex flex-1 flex-col items-center">
                         {place === 0 && <Crown className="mb-1 h-7 w-7 text-amber-500" aria-hidden />}
-                        <p className="w-full truncate text-center font-semibold sm:text-lg">{p.nickname}</p>
+                        <p className="w-full truncate text-center font-semibold text-white sm:text-lg">{p.nickname}</p>
                         <p className="text-sm tabular-nums text-muted">{p.score} pts</p>
                         <div
                           className={cn(
@@ -347,7 +365,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 {players.length > 3 && (
                   <ol className="mt-8 w-full max-w-2xl space-y-2" start={4}>
                     {players.slice(3).map((p, i) => (
-                      <li key={p.id} className="flex items-center gap-4 rounded-xl border border-border bg-surface px-4 py-2.5">
+                      <li key={p.id} className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5">
                         <span className="w-6 text-center font-semibold text-muted">{i + 4}</span>
                         <span className="min-w-0 flex-1 truncate">{p.nickname}</span>
                         <span className="font-semibold tabular-nums">{p.score}</span>
@@ -364,13 +382,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   {!busy && <RotateCcw className="h-4 w-4" aria-hidden />} Host again
                 </Button>
               )}
-              <Link href="/dashboard" className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-sm font-medium shadow-sm hover:bg-surface-2">
+              <Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
                 <LayoutDashboard className="h-4 w-4" aria-hidden /> Back to dashboard
               </Link>
             </div>
           </div>
         )}
       </main>
-    </div>
+    </Stage>
   );
 }

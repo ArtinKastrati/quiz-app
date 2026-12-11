@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
@@ -100,7 +101,12 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   return (
     <div className="mx-auto max-w-2xl">
       <div className="mb-6">
-        <p className="truncate text-sm font-medium text-muted">{title}</p>
+        <div className="flex items-center justify-between gap-4">
+          <p className="truncate text-[13px] font-medium text-muted">{title}</p>
+          <Link href="/dashboard" className="shrink-0 text-[13px] font-medium text-muted hover:text-fg">
+            Exit
+          </Link>
+        </div>
         <div className="mt-2 flex items-center justify-between text-sm">
           <span className="font-semibold">
             Question {index + 1} of {total}
@@ -108,7 +114,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
           <span className="text-muted">{answeredCount} answered</span>
         </div>
         <div
-          className="mt-2 h-2 overflow-hidden rounded-full bg-surface-2"
+          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-border/70"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
@@ -122,7 +128,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
       {error && <Alert tone="error" className="mb-4">{error}</Alert>}
 
       <Card className="p-5 sm:p-7">
-        <p className="text-xs font-medium uppercase tracking-wide text-muted">
+        <p className="inline-flex rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-border">
           {question.question_type === "true_false" ? "True or false" : "Multiple choice"}
         </p>
         <h1 className="mt-2 whitespace-pre-wrap text-lg font-semibold leading-snug sm:text-xl">{question.question_text}</h1>

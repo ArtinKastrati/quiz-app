@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CalendarDays, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
+import { QuizAvatar } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -87,7 +88,7 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
       {error && <Alert tone="error">{error}</Alert>}
 
       {searchable && (
-        <div className="relative max-w-md">
+        <div className="relative max-w-sm">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
           <Input
             type="search"
@@ -101,32 +102,39 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
       )}
 
       {filtered.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-surface px-4 py-10 text-center text-muted">
+        <p className="rounded-xl border border-dashed border-border bg-surface px-4 py-12 text-center text-sm text-muted">
           No quizzes match “{query}”.
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((quiz) => (
-            <Card key={quiz.id} className="flex flex-col p-5">
-              <Link href={`/quizzes/${quiz.id}/play`} className="group">
-                <h3 className="line-clamp-2 font-semibold text-fg group-hover:text-indigo-600 dark:group-hover:text-indigo-400">
-                  {quiz.title}
-                </h3>
-              </Link>
-              <p className="mt-1 line-clamp-2 min-h-10 text-sm text-muted">
-                {quiz.description || <span className="italic opacity-70">No description</span>}
-              </p>
-              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-                <span className="inline-flex items-center gap-1">
-                  <HelpCircle className="h-3.5 w-3.5" aria-hidden />
-                  {quiz.question_count} {quiz.question_count === 1 ? "question" : "questions"}
-                </span>
-                <span className="inline-flex items-center gap-1">
-                  <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-                  {formatDate(quiz.created_at)}
-                </span>
+            <Card key={quiz.id} className="group/card flex flex-col transition-shadow duration-150 hover:shadow-raised">
+              <div className="flex-1 p-5">
+                <div className="flex items-start gap-3.5">
+                  <QuizAvatar id={quiz.id} title={quiz.title} />
+                  <div className="min-w-0 flex-1">
+                    <Link href={`/quizzes/${quiz.id}/play`} className="block">
+                      <h3 className="line-clamp-1 font-semibold tracking-tight text-fg hover:text-indigo-600 dark:hover:text-indigo-400">
+                        {quiz.title}
+                      </h3>
+                    </Link>
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
+                      <span className="inline-flex items-center gap-1">
+                        <HelpCircle className="h-3.5 w-3.5" aria-hidden />
+                        {quiz.question_count} {quiz.question_count === 1 ? "question" : "questions"}
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+                        {formatDate(quiz.created_at)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3.5 line-clamp-2 min-h-10 text-[13.5px] leading-5 text-muted">
+                  {quiz.description || <span className="text-muted/60">No description</span>}
+                </p>
               </div>
-              <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-border pt-4">
+              <div className="flex items-center gap-2 border-t border-border px-4 py-3">
                 <Link
                   href={`/quizzes/${quiz.id}/play`}
                   className={buttonClasses("primary", "sm", quiz.question_count === 0 ? "pointer-events-none opacity-50" : "")}
@@ -134,19 +142,26 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                 >
                   <Play className="h-3.5 w-3.5" aria-hidden /> Play
                 </Link>
-                <Link href={`/quizzes/${quiz.id}/edit`} className={buttonClasses("secondary", "sm")}>
-                  <Pencil className="h-3.5 w-3.5" aria-hidden /> Edit
-                </Link>
                 <HostLiveButton quizId={quiz.id} disabled={quiz.question_count === 0} onError={setError} />
-                <button
-                  type="button"
-                  onClick={() => setPendingDelete(quiz)}
-                  className={buttonClasses("ghost", "icon", "ml-auto h-8 w-8 text-red-600 hover:bg-red-50 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-950/40")}
-                  aria-label={`Delete ${quiz.title}`}
-                  title="Delete quiz"
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden />
-                </button>
+                <div className="ml-auto flex items-center gap-0.5">
+                  <Link
+                    href={`/quizzes/${quiz.id}/edit`}
+                    className={buttonClasses("ghost", "icon-sm")}
+                    aria-label={`Edit ${quiz.title}`}
+                    title="Edit quiz"
+                  >
+                    <Pencil className="h-4 w-4" aria-hidden />
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => setPendingDelete(quiz)}
+                    className={buttonClasses("ghost", "icon-sm", "hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400")}
+                    aria-label={`Delete ${quiz.title}`}
+                    title="Delete quiz"
+                  >
+                    <Trash2 className="h-4 w-4" aria-hidden />
+                  </button>
+                </div>
               </div>
             </Card>
           ))}

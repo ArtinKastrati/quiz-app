@@ -5,12 +5,13 @@ import { useState } from "react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
+import { Stage } from "./stage";
 import { friendlyError } from "@/lib/errors";
 import { saveCredentials } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
 
 const inputClass =
-  "h-14 w-full rounded-xl border-2 border-border bg-surface px-4 text-center text-xl font-semibold text-fg placeholder:font-normal placeholder:text-muted/70 focus:border-indigo-500 focus:outline-none";
+  "h-14 w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 text-center text-xl font-semibold text-white placeholder:font-normal placeholder:text-muted/60 transition focus:border-indigo-400 focus:bg-white/[0.08] focus:outline-none focus:ring-4 focus:ring-indigo-500/20";
 
 export function JoinForm() {
   const router = useRouter();
@@ -48,15 +49,23 @@ export function JoinForm() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center px-4 py-12">
-      <div className="mb-8">
+    <Stage>
+    <main className="flex flex-1 flex-col items-center justify-center px-4 py-12">
+      <div className="mb-10">
         <Brand href="/join" />
       </div>
-      <form onSubmit={onSubmit} noValidate className="w-full max-w-sm space-y-4 rounded-2xl border border-border bg-surface p-6 shadow-sm sm:p-8">
-        <h1 className="text-center text-2xl font-semibold tracking-tight">Join a game</h1>
+      <form
+        onSubmit={onSubmit}
+        noValidate
+        className="w-full max-w-sm space-y-5 rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-8"
+      >
+        <div className="text-center">
+          <h1 className="text-2xl font-semibold tracking-tight text-white">Join a game</h1>
+          <p className="mt-1.5 text-sm text-muted">Enter the code on the host&apos;s screen.</p>
+        </div>
         {error && <Alert tone="error">{error}</Alert>}
         <div>
-          <label htmlFor="code" className="mb-1.5 block text-sm font-medium">
+          <label htmlFor="code" className="mb-1.5 block text-[13px] font-medium text-muted">
             Game code
           </label>
           <input
@@ -71,7 +80,7 @@ export function JoinForm() {
           />
         </div>
         <div>
-          <label htmlFor="nickname" className="mb-1.5 block text-sm font-medium">
+          <label htmlFor="nickname" className="mb-1.5 block text-[13px] font-medium text-muted">
             Nickname
           </label>
           <input
@@ -91,5 +100,6 @@ export function JoinForm() {
         <p className="text-center text-xs text-muted">No account needed.</p>
       </form>
     </main>
+    </Stage>
   );
 }
