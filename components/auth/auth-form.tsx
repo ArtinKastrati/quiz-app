@@ -144,6 +144,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
           {isRegister ? "Sign in" : "Create one"}
         </Link>
       </p>
+      <div className="mt-6 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm shadow-card">
+        <span className="text-muted">Joining a game as a player? </span>
+        <Link href="/join" className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">
+          Enter a game code
+        </Link>
+      </div>
     </div>
   );
 }

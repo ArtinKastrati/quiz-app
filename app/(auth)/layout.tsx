@@ -27,7 +27,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           }}
         />
         <div className="relative">
-          <Brand href="/login" light />
+          <Brand href="/" light />
         </div>
         <div className="relative max-w-md">
           <h2 className="text-3xl font-semibold leading-tight tracking-tight">Create, import and host quizzes your class will love.</h2>
@@ -51,7 +51,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       {/* Form */}
       <main className="flex flex-col items-center justify-center px-4 py-12 sm:px-8">
         <div className="mb-10 lg:hidden">
-          <Brand href="/login" />
+          <Brand href="/" />
         </div>
         <div className="w-full max-w-[380px]">{children}</div>
       </main>

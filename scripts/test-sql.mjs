@@ -145,6 +145,26 @@ await as(A, "select host_next($1, 1)", [gid]);
 r = await as(null, "select player_state($1, $2) as s", [p2.player_id, p2.token]);
 ok("finished with leaderboard", r.rows[0].s.status === "finished" && r.rows[0].s.leaderboard?.[0]?.nickname === "Ana", r.rows[0].s);
 r = await as(null, "select join_game($1, 'Late')", [code]); ok("cannot join finished game", /no game/i.test(r.error ?? ""), r);
+
+// ---------------- reports + duplicate ----------------
+console.log("reports & duplicate");
+r = await as(A, "select host_game_history() as h");
+const hist = r.rows?.[0]?.h ?? [];
+const hg = hist.find((g) => g.id === gid);
+ok("history lists game", hg && hg.player_count === 2 && hg.winner === "Ana" && hg.status === "finished", hist);
+r = await as(B, "select host_game_history() as h"); ok("B's history is empty", (r.rows?.[0]?.h ?? []).length === 0, r);
+r = await as(null, "select host_game_history()"); ok("anon cannot read history", !!r.error, r);
+r = await as(A, "select host_game_report($1) as rep", [gid]);
+const rep = r.rows?.[0]?.rep;
+ok("report has questions/players/answers", rep?.questions?.length === 2 && rep?.players?.length === 2 && rep?.answers?.length === 4, rep);
+ok("report player stats", rep?.players?.[0]?.nickname === "Ana" && rep.players[0].correct === 2 && rep.players[0].answered === 2 && rep.players[0].rank === 1, rep?.players);
+ok("report includes correct answers", rep?.questions?.[0]?.correct === "b", rep?.questions?.[0]);
+r = await as(B, "select host_game_report($1)", [gid]); ok("B cannot read A's report", /not found/i.test(r.error ?? ""), r);
+r = await as(A, "select duplicate_quiz($1) as id", [lq]); ok("A duplicates quiz", !!r.rows?.[0]?.id, r);
+const dup = r.rows[0].id;
+r = await as(A, "select q.title, (select count(*)::int from questions where quiz_id = q.id) n from quizzes q where id=$1", [dup]);
+ok("copy has title and all questions", r.rows?.[0]?.title === "Copy of Live quiz" && r.rows[0].n === 2, r);
+r = await as(B, "select duplicate_quiz($1)", [lq]); ok("B cannot duplicate A's quiz", /not found/i.test(r.error ?? ""), r);
 r = await as(A, "delete from quizzes where id=$1", [lq]);
 r = await as(A, "select quiz_id from live_games where id=$1", [gid]); ok("game survives quiz deletion", r.rows?.length === 1 && r.rows[0].quiz_id === null, r);
 

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ExternalLink, FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, PlusCircle, X } from "lucide-react";
+import { BarChart3, ExternalLink, FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, PlusCircle, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/client";
@@ -21,6 +21,10 @@ const SECTIONS = [
       { href: "/quizzes/create", label: "Create quiz", icon: PlusCircle },
       { href: "/quizzes/import", label: "Import quiz", icon: FileUp },
     ],
+  },
+  {
+    label: "Live",
+    items: [{ href: "/reports", label: "Reports", icon: BarChart3 }],
   },
 ];
 
@@ -85,8 +89,7 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
           </div>
         ))}
 
-        <div>
-          <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted/80">Live</p>
+        <div className="-mt-5">
           <a
             href="/join"
             target="_blank"

@@ -3,11 +3,13 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Crown, Eye, LayoutDashboard, Play, RotateCcw, Square, Timer, Users, X } from "lucide-react";
+import { ArrowRight, BarChart3, Check, Crown, Eye, LayoutDashboard, Maximize, Minimize, Play, RotateCcw, Square, Timer, Users, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { Stage } from "./stage";
+import { JoinQrCode } from "./join-qr-code";
+import { useFullscreen } from "./use-fullscreen";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import {
@@ -36,6 +38,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const [clockOffset, setClockOffset] = useState(0);
   const [origin, setOrigin] = useState("");
   const revealedFor = useRef<number | null>(null);
+  const fullscreen = useFullscreen();
 
   const refresh = useCallback(async () => {
     const supabase = createClient();
@@ -136,6 +139,17 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-sm font-medium text-fg ring-1 ring-inset ring-white/10">
             <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length}
           </span>
+          {fullscreen.supported && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={fullscreen.toggle}
+              title={fullscreen.active ? "Exit full screen (F)" : "Full screen (F)"}
+            >
+              {fullscreen.active ? <Minimize className="h-3.5 w-3.5" aria-hidden /> : <Maximize className="h-3.5 w-3.5" aria-hidden />}
+              <span className="hidden sm:inline">{fullscreen.active ? "Exit full screen" : "Full screen"}</span>
+            </Button>
+          )}
           {game.status !== "finished" && (
             <Button
               variant="ghost"
@@ -161,12 +175,22 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Lobby ---------------- */}
         {game.status === "lobby" && (
           <div className="flex flex-1 flex-col items-center">
-            <div className="w-full max-w-3xl rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-12">
-              <p className="text-[15px] text-muted">
-                Join at <span className="rounded-md bg-white/[0.08] px-2 py-1 font-semibold text-fg ring-1 ring-inset ring-white/10">{joinUrl}</span>
-              </p>
-              <p className="mt-8 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game code</p>
-              <p className="mt-2 text-7xl font-bold tracking-[0.18em] tabular-nums text-white sm:text-8xl">{game.code}</p>
+            <div className="w-full max-w-4xl rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-10">
+              <div className="flex flex-col items-center gap-8 md:flex-row md:justify-center md:gap-12">
+                <div>
+                  <p className="text-[15px] text-muted">
+                    Go to <span className="rounded-md bg-white/[0.08] px-2 py-1 font-semibold text-fg ring-1 ring-inset ring-white/10">{joinUrl}</span>
+                  </p>
+                  <p className="mt-8 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game code</p>
+                  <p className="mt-2 text-7xl font-bold tracking-[0.15em] tabular-nums text-white sm:text-8xl">{game.code}</p>
+                </div>
+                {origin && (
+                  <div className="flex flex-col items-center gap-2">
+                    <JoinQrCode url={`${origin}/join?code=${game.code}`} />
+                    <p className="text-xs text-muted">or scan to join</p>
+                  </div>
+                )}
+              </div>
               <div className="mt-10 flex flex-wrap items-center justify-center gap-3 border-t border-white/[0.08] pt-8">
                 <label className="inline-flex items-center gap-2 text-sm text-muted">
                   <Timer className="h-4 w-4" aria-hidden /> Time per question
@@ -382,6 +406,9 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   {!busy && <RotateCcw className="h-4 w-4" aria-hidden />} Host again
                 </Button>
               )}
+              <Link href={`/reports/${game.id}`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
+                <BarChart3 className="h-4 w-4" aria-hidden /> View report
+              </Link>
               <Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
                 <LayoutDashboard className="h-4 w-4" aria-hidden /> Back to dashboard
               </Link>

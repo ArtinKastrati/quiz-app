@@ -52,7 +52,7 @@ export function JoinForm() {
     <Stage>
     <main className="flex flex-1 flex-col items-center justify-center px-4 py-12">
       <div className="mb-10">
-        <Brand href="/join" />
+        <Brand href="/" />
       </div>
       <form
         onSubmit={onSubmit}

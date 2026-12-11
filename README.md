@@ -12,6 +12,9 @@ A simple, responsive web app for creating, importing, editing and playing quizze
 - **Import:** JSON, CSV and Excel (`.xlsx`). The file is read and validated in the browser and converted to one internal format. You get an editable preview with any problems highlighted, and you save when ready. Templates for all three formats can be downloaded.
 - **Play:** one question at a time, with a progress bar, Previous/Next buttons and keyboard shortcuts (1–6 / A–F to answer, Enter to continue).
 - **Results:** total, correct, incorrect, score and percentage, a per-question review, and a history of previous attempts. Includes Restart Quiz and Back to Dashboard buttons.
+- **Home page:** at `/`, players can type a game code directly, and teachers can sign in or create an account.
+- **Reports:** every live game is saved. You get a leaderboard, a per-question breakdown, each player's answers, and export to Excel or CSV.
+- **Duplicate:** copy any quiz from the ⋯ menu on its card.
 - **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. There is a leaderboard after every question and a podium at the end. See [Live games](#live-games).
 - Light and dark themes.
 
@@ -25,6 +28,7 @@ app/
   (app)/quizzes/create              New quiz
   (app)/quizzes/import              Import from file
   (app)/quizzes/[id]/edit|play|results
+  (app)/reports, (app)/reports/[gameId]   Live game history and reports
   live/host/[gameId]                Host screen for a live game (signed in)
   live/play/[gameId]                Player screen (no account)
   join                              Enter game code + nickname (no account)
@@ -33,14 +37,15 @@ components/
   ui/        Buttons, inputs, cards, alerts, dialogs
   layout/    Sidebar / mobile navigation, theme toggle
   quiz/      Editor, import panel, player, results, quiz list
-  live/      Host screen, join form, player screen
+  live/      Host screen (full screen, QR code), join form, player screen
+  reports/   Game report view
 lib/
   supabase/  Browser, server and proxy (session refresh) clients
   import/    JSON / CSV / XLSX parsers → shared QuizDraft structure
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -61,8 +66,9 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 
 1. [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql): quizzes, questions, results, auth
 2. [`supabase/migrations/0002_live_games.sql`](supabase/migrations/0002_live_games.sql): live games
+3. [`supabase/migrations/0003_reports_and_duplicate.sql`](supabase/migrations/0003_reports_and_duplicate.sql): live game reports and duplicating quizzes
 
-If you already ran 0001 earlier, just run 0002.
+If you already ran the earlier files, run only the ones you haven't run yet.
 
 This creates:
 
@@ -124,12 +130,13 @@ You can also deploy from the CLI with `npx vercel` and add the variables with `v
 
 ## Live games
 
-1. On any quiz card, click **Host live**. This opens a full-screen host page with a 6-digit code. Put it on a projector or shared screen.
-2. Players open `https://your-app.vercel.app/join` on their phones or laptops, enter the code and a nickname, and they're in. No account is needed. The host can remove a player by clicking the × next to their name.
+1. On any quiz card, click **Host live**. This opens the host page with a 6-digit code and a QR code. Put it on a projector or shared screen, and click **Full screen** (or press **F**) to hide the browser bars.
+2. Players scan the QR code, or open your site (or `/join`) on their phones or laptops, enter the code and a nickname, and they're in. No account is needed. The host can remove a player by clicking the × next to their name.
 3. Pick the time per question (5–120 seconds) and click **Start game**.
 4. Each question is shown on the host screen and on every player's device. The answer is revealed automatically when time runs out or everyone has answered, or when the host clicks **Show answer now**.
 5. After each question, players see whether they were right, their points, streak and rank. The host sees how many people chose each answer and the top 5.
 6. The final screen shows a podium. Players see their final place and the top 10.
+7. Open **Reports** in the sidebar, or click **View report** on the final screen, to see the full results and export them to Excel or CSV.
 
 **Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Each answer in a row after the first adds +100, up to +500. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
 

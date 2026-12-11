@@ -3,10 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { CalendarDays, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
+import { CalendarDays, Copy, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
 import { QuizAvatar } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
+import { Menu } from "@/components/ui/menu";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -23,6 +24,7 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
   const [query, setQuery] = useState("");
   const [pendingDelete, setPendingDelete] = useState<QuizSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const [duplicating, setDuplicating] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   // Keep in sync when the server sends fresh data (router.refresh()).
@@ -36,6 +38,20 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
     const q = query.trim().toLowerCase();
     return q ? quizzes.filter((quiz) => quiz.title.toLowerCase().includes(q)) : quizzes;
   }, [quizzes, query]);
+
+  async function duplicate(quiz: QuizSummary) {
+    setDuplicating(quiz.id);
+    setError(null);
+    try {
+      const { error } = await createClient().rpc("duplicate_quiz", { p_quiz_id: quiz.id });
+      if (error) throw error;
+      router.refresh();
+    } catch (e) {
+      setError(friendlyError(e, "Could not duplicate the quiz."));
+    } finally {
+      setDuplicating(null);
+    }
+  }
 
   async function confirmDelete() {
     if (!pendingDelete) return;
@@ -152,15 +168,13 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                   >
                     <Pencil className="h-4 w-4" aria-hidden />
                   </Link>
-                  <button
-                    type="button"
-                    onClick={() => setPendingDelete(quiz)}
-                    className={buttonClasses("ghost", "icon-sm", "hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-950/40 dark:hover:text-red-400")}
-                    aria-label={`Delete ${quiz.title}`}
-                    title="Delete quiz"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                  </button>
+                  <Menu
+                    label={`More actions for ${quiz.title}`}
+                    items={[
+                      { label: duplicating === quiz.id ? "Duplicating…" : "Duplicate", icon: Copy, onSelect: () => duplicate(quiz), disabled: duplicating !== null },
+                      { label: "Delete", icon: Trash2, onSelect: () => setPendingDelete(quiz), danger: true },
+                    ]}
+                  />
                 </div>
               </div>
             </Card>

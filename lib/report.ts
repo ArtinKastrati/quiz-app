@@ -1,0 +1,135 @@
+import type { LiveStatus } from "./live";
+
+export interface GameHistoryRow {
+  id: string;
+  quiz_id: string | null;
+  quiz_title: string;
+  code: string;
+  status: LiveStatus;
+  created_at: string;
+  finished_at: string | null;
+  question_count: number;
+  player_count: number;
+  winner: string | null;
+  top_score: number | null;
+}
+
+export interface GameReport {
+  game: {
+    id: string;
+    quiz_id: string | null;
+    quiz_title: string;
+    code: string;
+    status: LiveStatus;
+    time_limit: number;
+    created_at: string;
+    finished_at: string | null;
+    questions_played: number;
+  };
+  questions: { index: number; text: string; type: string; options: string[]; correct: string }[];
+  players: { id: string; nickname: string; score: number; rank: number; correct: number; answered: number; avg_ms: number | null }[];
+  answers: { player_id: string; question_index: number; option_index: number; is_correct: boolean; points: number; response_ms: number }[];
+}
+
+export function questionStats(report: GameReport) {
+  return report.questions.slice(0, report.game.questions_played).map((q) => {
+    const answers = report.answers.filter((a) => a.question_index === q.index);
+    const counts = q.options.map((_, i) => answers.filter((a) => a.option_index === i).length);
+    const correct = answers.filter((a) => a.is_correct).length;
+    return {
+      ...q,
+      counts,
+      answered: answers.length,
+      correctCount: correct,
+      correctIndex: q.options.indexOf(q.correct),
+      pctCorrect: report.players.length ? Math.round((correct / report.players.length) * 100) : 0,
+    };
+  });
+}
+
+const LETTERS = "ABCDEF";
+
+/** Rows of [header, ...] for spreadsheet / CSV export. */
+export function reportTables(report: GameReport) {
+  const played = report.questions.slice(0, report.game.questions_played);
+  const byPlayer = new Map<string, Map<number, GameReport["answers"][number]>>();
+  report.answers.forEach((a) => {
+    if (!byPlayer.has(a.player_id)) byPlayer.set(a.player_id, new Map());
+    byPlayer.get(a.player_id)!.set(a.question_index, a);
+  });
+
+  const leaderboard: (string | number)[][] = [
+    ["Rank", "Player", "Score", "Correct", "Answered", "Accuracy %", "Avg. answer time (s)"],
+    ...report.players.map((p) => [
+      p.rank,
+      p.nickname,
+      p.score,
+      p.correct,
+      p.answered,
+      played.length ? Math.round((p.correct / played.length) * 100) : 0,
+      p.avg_ms != null ? Math.round(p.avg_ms / 100) / 10 : "",
+    ]),
+  ];
+
+  const answers: (string | number)[][] = [
+    ["Player", ...played.map((q) => `Q${q.index + 1}`), "Score"],
+    ...report.players.map((p) => [
+      p.nickname,
+      ...played.map((q) => {
+        const a = byPlayer.get(p.id)?.get(q.index);
+        if (!a) return "—";
+        return `${LETTERS[a.option_index]}: ${q.options[a.option_index] ?? ""} ${a.is_correct ? "✓" : "✗"}`;
+      }),
+      p.score,
+    ]),
+  ];
+
+  const questions: (string | number)[][] = [
+    ["#", "Question", "Correct answer", "Answered", "Correct", "% correct"],
+    ...questionStats(report).map((q) => [q.index + 1, q.text, q.correct, q.answered, q.correctCount, q.pctCorrect]),
+  ];
+
+  return { leaderboard, answers, questions };
+}
+
+function fileBase(report: GameReport) {
+  const date = new Date(report.game.created_at).toISOString().slice(0, 10);
+  const title = report.game.quiz_title.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "").slice(0, 50) || "quiz";
+  return `${title}-${date}`;
+}
+
+export async function exportReportXlsx(report: GameReport) {
+  const XLSX = await import("xlsx");
+  const { leaderboard, answers, questions } = reportTables(report);
+  const wb = XLSX.utils.book_new();
+  const add = (rows: (string | number)[][], name: string, widths: number[]) => {
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws["!cols"] = widths.map((wch) => ({ wch }));
+    XLSX.utils.book_append_sheet(wb, ws, name);
+  };
+  add(leaderboard, "Leaderboard", [6, 22, 10, 9, 10, 11, 20]);
+  add(answers, "Answers", [22, ...answers[0].slice(1, -1).map(() => 24), 10]);
+  add(questions, "Questions", [5, 50, 24, 10, 9, 10]);
+  XLSX.writeFile(wb, `${fileBase(report)}.xlsx`);
+}
+
+export function exportReportCsv(report: GameReport) {
+  const { leaderboard, answers } = reportTables(report);
+  // One table: leaderboard columns followed by each question's answer.
+  const answerByName = new Map(answers.slice(1).map((row) => [row[0], row.slice(1, -1)]));
+  const rows = [
+    [...leaderboard[0], ...answers[0].slice(1, -1)],
+    ...leaderboard.slice(1).map((row) => [...row, ...(answerByName.get(row[1]) ?? [])]),
+  ];
+  const escape = (v: string | number) => {
+    const s = String(v);
+    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csv = "﻿" + rows.map((r) => r.map(escape).join(",")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${fileBase(report)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
