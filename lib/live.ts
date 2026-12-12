@@ -12,6 +12,10 @@ export interface LiveQuestion {
   type: "multiple_choice" | "true_false";
   options: string[];
   correct?: string;
+  /** Every correct option (snapshots from older games only have `correct`). */
+  corrects?: string[] | null;
+  /** Players must pick every correct option. */
+  select_all?: boolean | null;
   time_limit?: number | null;
   points?: number | null;
   image_url?: string | null;
@@ -22,6 +26,18 @@ export { HOST_GAME_COLUMNS } from "./live-columns";
 /** Seconds allowed for a question: its own limit, or the game default. */
 export function questionLimit(game: { time_limit: number; questions: LiveQuestion[] }, index: number) {
   return game.questions[index]?.time_limit ?? game.time_limit;
+}
+
+/** Indexes of the correct options of a game question. */
+export function correctIndexes(q: LiveQuestion | undefined | null): number[] {
+  if (!q) return [];
+  const answers = q.corrects?.length ? q.corrects : q.correct !== undefined ? [q.correct] : [];
+  return q.options.map((o, i) => (answers.includes(o) ? i : -1)).filter((i) => i >= 0);
+}
+
+/** True when players must pick every correct option of a game question. */
+export function isSelectAllQuestion(q: LiveQuestion | undefined | null) {
+  return Boolean(q?.select_all) && correctIndexes(q).length > 1;
 }
 
 /** Row of public.live_games as the host reads it. */
@@ -55,6 +71,8 @@ export interface LivePlayer {
 export interface LiveAnswer {
   player_id: string;
   option_index: number;
+  /** Every option picked (null for answers saved before this existed). */
+  option_indexes?: number[] | null;
   is_correct: boolean;
   points: number;
 }
@@ -77,13 +95,23 @@ export interface PlayerState {
   streak: number | null;
   rank: number;
   player_count: number;
-  question?: { text: string; type: LiveQuestion["type"]; options: string[]; points: number; image_url: string | null };
+  question?: {
+    text: string;
+    type: LiveQuestion["type"];
+    options: string[];
+    points: number;
+    image_url: string | null;
+    /** Players pick every correct answer and then send. */
+    select_all?: boolean;
+  };
   /** The player just ahead in the ranking and the points gap. */
   ahead?: { nickname: string; gap: number } | null;
   /** In a challenge: true once the whole challenge has closed. */
   game_over?: boolean;
-  my_answer?: { option_index: number; is_correct: boolean | null; points: number | null } | null;
+  my_answer?: { option_index: number; option_indexes?: number[]; is_correct: boolean | null; points: number | null } | null;
   correct_index?: number | null;
+  /** Every correct option, shown on reveal. */
+  correct_indexes?: number[] | null;
   leaderboard?: { nickname: string; score: number; rank: number }[];
 }
 

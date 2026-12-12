@@ -102,7 +102,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         </div>
 
         <div>
-          <Label htmlFor="password">Fjalëkalimi</Label>
+          <div className="flex items-baseline justify-between gap-3">
+            <Label htmlFor="password">Fjalëkalimi</Label>
+            {!isRegister && (
+              <Link href="/forgot-password" className="text-[14px] font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+                Harrove fjalëkalimin?
+              </Link>
+            )}
+          </div>
           <Input
             id="password"
             type="password"

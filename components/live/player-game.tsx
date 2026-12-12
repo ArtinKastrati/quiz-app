@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Trophy, X } from "lucide-react";
+import { ArrowRight, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Stage } from "./stage";
@@ -48,6 +48,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   const [offset, setOffset] = useState(0);
   const [submitting, setSubmitting] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // Options picked so far on a "pick all correct answers" question.
+  const [picks, setPicks] = useState<number[]>([]);
 
   useEffect(() => {
     setCreds(loadCredentials(gameId));
@@ -83,6 +85,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   useEffect(() => {
     setNotice(null);
     setSubmitting(null);
+    setPicks([]);
   }, [questionKey]);
 
   const { remaining, leadIn, ready } = useQuestionClock(
@@ -121,16 +124,19 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     }
   }
 
-  async function answer(optionIndex: number) {
+  /** Send one option, or (for a "pick all" question) every picked option. */
+  async function answer(optionIndex: number | number[]) {
     if (!creds || !state || submitting !== null || state.my_answer) return;
-    setSubmitting(optionIndex);
+    const many = Array.isArray(optionIndex);
+    if (many && optionIndex.length === 0) return;
+    setSubmitting(many ? -1 : optionIndex);
     sounds.lock();
     try {
       const { data, error } = await createClient().rpc("submit_answer", {
         p_player_id: creds.player_id,
         p_token: creds.token,
         p_question_index: state.current_index,
-        p_option_index: optionIndex,
+        ...(many ? { p_option_indexes: optionIndex } : { p_option_index: optionIndex }),
       });
       if (error) throw error;
       const res = data as { accepted: boolean; reason?: string };
@@ -308,7 +314,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Reveal ----------------
   if (state.status === "reveal") {
     const correct = mine?.is_correct === true;
-    const correctText = state.correct_index != null ? optionLabel(q.options[state.correct_index]) : null;
+    const correctList = state.correct_indexes?.length ? state.correct_indexes : state.correct_index != null ? [state.correct_index] : [];
+    const correctText = correctList.length ? correctList.map((i) => optionLabel(q.options[i])).join(", ") : null;
     return (
       <Shell state={state}>
         {header}
@@ -338,7 +345,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             )}
             {!correct && correctText && (
               <p className="mt-2 text-lg opacity-90">
-                Përgjigja e saktë: <span className="font-bold">{correctText}</span>
+                {correctList.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}: <span className="font-bold">{correctText}</span>
               </p>
             )}
             {(state.streak ?? 0) >= 2 && (
@@ -401,14 +408,20 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         <Centered>
           {mine ? (
             <>
-              <div
-                className={cn(
-                  "flex h-28 w-28 animate-[pop_0.4s_ease-out] items-center justify-center rounded-3xl",
-                  ANSWER_STYLES[mine.option_index].tile,
-                  ANSWER_STYLES[mine.option_index].text,
-                )}
-              >
-                <AnswerIcon index={mine.option_index} className="h-full w-full bg-transparent" iconClassName="h-14 w-14" />
+              <div className="flex flex-wrap justify-center gap-3">
+                {(mine.option_indexes?.length ? mine.option_indexes : [mine.option_index]).map((i, n, all) => (
+                  <div
+                    key={i}
+                    className={cn(
+                      "flex animate-[pop_0.4s_ease-out] items-center justify-center rounded-3xl",
+                      all.length > 1 ? "h-20 w-20" : "h-28 w-28",
+                      ANSWER_STYLES[i].tile,
+                      ANSWER_STYLES[i].text,
+                    )}
+                  >
+                    <AnswerIcon index={i} className="h-full w-full bg-transparent" iconClassName={all.length > 1 ? "h-10 w-10" : "h-14 w-14"} />
+                  </div>
+                ))}
               </div>
               <p className="mt-7 font-display text-3xl font-bold text-white">Përgjigja u dërgua!</p>
               <p className="mt-1 text-lg text-white/70">Po presim të tjerët…</p>
@@ -435,30 +448,66 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         // eslint-disable-next-line @next/next/no-img-element
         <img src={q.image_url} alt="" referrerPolicy="no-referrer" className="mx-auto mt-4 max-h-44 w-full rounded-2xl object-contain" />
       )}
+      {q.select_all && (
+        <p className="mt-4 self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display font-bold text-ink">
+          Zgjidh të gjitha përgjigjet e sakta
+        </p>
+      )}
       <div className={cn("mt-5 grid flex-1 gap-3", q.options.length > 2 ? "grid-cols-2" : "grid-cols-1")}>
-        {q.options.map((option, i) => (
-          <button
-            key={i}
-            type="button"
-            onClick={() => answer(i)}
-            disabled={submitting !== null}
-            className={cn(
-              "flex min-h-28 flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center transition-transform active:translate-y-[4px] active:shadow-none disabled:opacity-60",
-              ANSWER_STYLES[i].tile,
-              ANSWER_STYLES[i].hover,
-              ANSWER_STYLES[i].text,
-              submitting === i && "ring-4 ring-white",
-            )}
-          >
-            {submitting === i ? (
-              <Loader2 className="h-10 w-10 animate-spin" aria-hidden />
-            ) : (
-              <AnswerIcon index={i} className="h-12 w-12 bg-transparent" iconClassName="h-10 w-10" />
-            )}
-            <span className="break-words font-display text-lg font-semibold sm:text-xl">{optionLabel(option)}</span>
-          </button>
-        ))}
+        {q.options.map((option, i) => {
+          const picked = picks.includes(i);
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() =>
+                q.select_all ? setPicks((p) => (p.includes(i) ? p.filter((x) => x !== i) : [...p, i].sort((a, b) => a - b))) : answer(i)
+              }
+              disabled={submitting !== null}
+              aria-pressed={q.select_all ? picked : undefined}
+              className={cn(
+                "relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center transition-transform active:translate-y-[4px] active:shadow-none disabled:opacity-60",
+                ANSWER_STYLES[i].tile,
+                ANSWER_STYLES[i].hover,
+                ANSWER_STYLES[i].text,
+                (submitting === i || picked) && "ring-4 ring-white",
+                q.select_all && picks.length > 0 && !picked && "brightness-[0.7]",
+              )}
+            >
+              {q.select_all && (
+                <span
+                  className={cn(
+                    "absolute right-3 top-3 flex h-7 w-7 items-center justify-center rounded-lg border-[3px] border-white",
+                    picked ? "bg-white text-ink" : "bg-transparent",
+                  )}
+                  aria-hidden
+                >
+                  {picked && <Check className="h-4 w-4" strokeWidth={4} />}
+                </span>
+              )}
+              {submitting === i ? (
+                <Loader2 className="h-10 w-10 animate-spin" aria-hidden />
+              ) : (
+                <AnswerIcon index={i} className="h-12 w-12 bg-transparent" iconClassName="h-10 w-10" />
+              )}
+              <span className="break-words font-display text-lg font-semibold sm:text-xl">{optionLabel(option)}</span>
+            </button>
+          );
+        })}
       </div>
+      {q.select_all && (
+        <Button
+          variant="accent"
+          size="lg"
+          className="mt-4 h-14 w-full text-xl"
+          onClick={() => answer(picks)}
+          disabled={picks.length === 0}
+          loading={submitting === -1}
+        >
+          {submitting !== -1 && <Send className="h-5 w-5" aria-hidden />}
+          {picks.length === 0 ? "Zgjidh përgjigjet" : `Dërgo (${picks.length})`}
+        </Button>
+      )}
     </Shell>
   );
 }

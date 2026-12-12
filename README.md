@@ -18,6 +18,10 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. Each question opens with a 3-second "get ready", then shows an answer chart and a scoreboard, and the game ends on a podium. The host can lock the lobby and shuffle questions or answers. Sound effects and lobby music are generated in the browser and can be muted. See [Live games](#live-games).
 - **Challenges (homework mode):** assign a quiz with a deadline. Players join with the code and play at their own pace, with instant feedback after each answer. You watch their progress live, and the results appear in Reports.
 - **Question settings:** each question can have its own time limit (5–240 seconds), standard, double or no points, and an image (a web link).
+- **Several correct answers:** mark more than one answer as correct. Choose whether any one of them scores, or players must pick all of them (and only those). Players then tick every answer and press Send.
+- **Download a quiz** as Excel or JSON from the ⋯ menu on its card. The files use the import format, so they can be edited and imported again.
+- **Account:** change your password, sign out of every device, and reset a forgotten password by email.
+- **Delete reports** of games you no longer need. The quiz list can be searched and sorted.
 - Light and dark themes, with the Quizzo look: Fredoka and Nunito fonts, grape and lime colours, and answer tiles that each have their own colour and icon.
 - **Albanian interface:** all screens, messages, dates and file templates are in Albanian. Imports also accept Albanian true/false words such as "E vërtetë" / "E gabuar" and "po" / "jo".
 
@@ -48,7 +52,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -71,6 +75,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 2. [`supabase/migrations/0002_live_games.sql`](supabase/migrations/0002_live_games.sql): live games
 3. [`supabase/migrations/0003_reports_and_duplicate.sql`](supabase/migrations/0003_reports_and_duplicate.sql): live game reports and duplicating quizzes
 4. [`supabase/migrations/0004_game_features.sql`](supabase/migrations/0004_game_features.sql): per-question time, points and images, lobby lock, shuffle, rejoin and self-paced challenges
+5. [`supabase/migrations/0005_multiple_answers.sql`](supabase/migrations/0005_multiple_answers.sql): several correct answers per question ("any one" or "pick all"), deleting reports
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 
@@ -83,7 +88,7 @@ This creates:
 | `questions`    | Text, type, `options` (JSONB), correct answer, position   |
 | `quiz_results` | Score, total, percentage per attempt (`user_id` nullable) |
 
-It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges. Every script can be run more than once safely, but run them in order: re-running an older file after 0004 would undo its changes, so run 0004 again afterwards.
+It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges, and 0005 adds several correct answers per question and deleting reports. Every script can be run more than once safely, but run them in order: re-running an older file undoes the changes of the newer ones, so run the newer ones again afterwards.
 
 If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
 
@@ -91,6 +96,7 @@ If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
 
 - **Confirm email ON** (the default): new users must click the link in the confirmation email before signing in. Add your site URLs under **Authentication → URL Configuration**. Set the Site URL to your production URL, and add `http://localhost:3000/**` and `https://your-app.vercel.app/**` to the redirect URLs.
 - **Confirm email OFF**: users are signed in as soon as they register.
+- **Forgot password** sends a reset link that opens `/auth/callback` and then the Account page, where the user picks a new password. It uses the same redirect URLs as above.
 
 ## 3. Configure environment variables
 
@@ -176,6 +182,8 @@ Download the templates from the Import page or from `public/templates/`.
 
 A top-level array of questions is also accepted. Some keys have aliases: `question_text` / `text`, `question_type`, `answers` / `choices`, `correct` / `answer`, and `correct_index` (0-based). Options can also be objects such as `{ "text": "Paris", "correct": true }`.
 
+Several correct answers: `"correct_answers": ["Mars", "Venus"]` (or several options marked `"correct": true`). Add `"select_all": true` when players must pick all of them; otherwise any one of them scores.
+
 ### CSV / Excel
 
 The first row is a header row. Column names ignore case, spaces and underscores.
@@ -187,7 +195,7 @@ The first row is a header row. Column names ignore case, spaces and underscores.
 | The Pacific is the largest...  | true_false      |          |          |          |          | True           |
 
 - Up to `option_6`. `option_a`…`option_f`, `a`…`f` or a single `options` column separated by `|` also work.
-- `correct_answer` can be the option text, a letter (A–F) or a 1-based number.
+- `correct_answer` can be the option text, a letter (A–F) or a 1-based number. Several correct answers go in one cell separated by `;` or `|`, for example `A;C`. An optional `select_all` column (`yes` / `po`) makes players pick all of them.
 - `type` is optional. Rows with no options, or only True/False, are treated as true/false.
 - Optional `quiz_title` and `quiz_description` columns set the quiz details. Otherwise the file name is used as the title.
 - Optional `time_limit` (seconds), `points` (`standard`, `double` or `none`) and `image_url` columns set per-question options. In JSON, use the same keys on each question.

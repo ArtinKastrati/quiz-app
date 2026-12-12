@@ -25,6 +25,10 @@ function pick(obj: Obj, keys: string[]): unknown {
  * correct / answer, correct_index (0-based), and options given as
  * objects like { "text": "A", "correct": true }.
  *
+ * Several correct answers: "correct_answers": ["A", "C"] (or a list in any of
+ * the fields above, or several options marked correct). Add
+ * "select_all": true when players must pick all of them.
+ *
  * Optional per question: "time_limit" (seconds), "points" (0, 1, 2 or
  * "none" / "standard" / "double") and "image_url".
  */
@@ -66,22 +70,22 @@ export function parseJsonQuiz(text: string): { title?: string; description?: str
     }
     const optionItems = (optionsValue as unknown[] | undefined) ?? [];
 
-    let correct = pick(item, ["correct_answer", "correctAnswer", "correct", "answer"]);
-    let correctIndex = pick(item, ["correct_index", "correctIndex"]);
+    const correct = pick(item, ["correct_answers", "correctAnswers", "correct_answer", "correctAnswer", "correct", "answer", "answers_correct"]);
+    let correctIndex = pick(item, ["correct_indexes", "correctIndexes", "correct_index", "correctIndex"]);
 
     // Options given as objects: { text, correct }
+    const flagged: number[] = [];
     const options = optionItems.map((o, oi) => {
       if (isObj(o)) {
-        if (o.correct === true || o.is_correct === true || o.isCorrect === true) {
-          if (correct === undefined && correctIndex === undefined) correctIndex = oi;
-        }
+        if (o.correct === true || o.is_correct === true || o.isCorrect === true) flagged.push(oi);
         return pick(o, ["text", "label", "value", "option"]);
       }
       return o;
     });
+    if (correct === undefined && correctIndex === undefined && flagged.length) correctIndex = flagged;
 
-    if (typeof correctIndex === "string" && /^\d+$/.test(correctIndex)) correctIndex = Number(correctIndex);
-    if (Array.isArray(correct)) correct = correct[0];
+    const toIndex = (v: unknown) => (typeof v === "string" && /^\d+$/.test(v) ? Number(v) : v);
+    correctIndex = Array.isArray(correctIndex) ? correctIndex.map(toIndex) : toIndex(correctIndex);
 
     return {
       label,
@@ -90,6 +94,7 @@ export function parseJsonQuiz(text: string): { title?: string; description?: str
       options,
       correct,
       correctIndex,
+      selectAll: pick(item, ["select_all", "selectAll", "all_required", "allRequired", "multi_select", "multiSelect"]),
       timeLimit: pick(item, ["time_limit", "timeLimit", "time", "seconds"]),
       points: pick(item, ["points", "point_type", "pointType"]),
       image: pick(item, ["image_url", "imageUrl", "image", "img"]),

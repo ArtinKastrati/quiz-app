@@ -3,8 +3,12 @@ import type { QuestionRow } from "./types";
 export interface AttemptItem {
   question: string;
   options: string[];
-  selected: string | null;
-  correct: string;
+  /** Options the player picked (empty when unanswered). */
+  selected: string[];
+  /** Every correct option. */
+  correct: string[];
+  /** The player had to pick every correct option. */
+  selectAll?: boolean;
   isCorrect: boolean;
 }
 
@@ -20,21 +24,31 @@ export interface Attempt {
 }
 
 export type PlayableQuestion = Pick<QuestionRow, "id" | "question_text" | "question_type" | "options" | "correct_answer"> & {
+  correct_answers?: string[] | null;
+  select_all?: boolean | null;
   image_url?: string | null;
 };
 
-/** Score a finished quiz. `answers[i]` is the selected option index or null. */
-export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answers: (number | null)[]): Attempt {
+/** Every correct option of a question. */
+export function correctAnswers(q: Pick<PlayableQuestion, "correct_answer" | "correct_answers">): string[] {
+  return q.correct_answers?.length ? q.correct_answers : [q.correct_answer];
+}
+
+/** True when the player must pick every correct option. */
+export function isSelectAll(q: Pick<PlayableQuestion, "correct_answer" | "correct_answers" | "select_all">) {
+  return Boolean(q.select_all) && correctAnswers(q).length > 1;
+}
+
+/** Score a finished quiz. `answers[i]` holds the picked option indexes. */
+export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answers: number[][]): Attempt {
   const items = questions.map((q, i): AttemptItem => {
-    const selectedIdx = answers[i];
-    const selected = selectedIdx === null || selectedIdx === undefined ? null : (q.options[selectedIdx] ?? null);
-    return {
-      question: q.question_text,
-      options: q.options,
-      selected,
-      correct: q.correct_answer,
-      isCorrect: selected !== null && selected === q.correct_answer,
-    };
+    const selected = (answers[i] ?? []).map((idx) => q.options[idx]).filter((o): o is string => o !== undefined);
+    const correct = correctAnswers(q);
+    const selectAll = isSelectAll(q);
+    const isCorrect = selectAll
+      ? selected.length === correct.length && correct.every((c) => selected.includes(c))
+      : selected.length === 1 && correct.includes(selected[0]);
+    return { question: q.question_text, options: q.options, selected, correct, selectAll, isCorrect };
   });
   const score = items.filter((i) => i.isCorrect).length;
   const total = items.length;
@@ -64,7 +78,11 @@ export function loadAttempt(quizId: string): Attempt | null {
     const raw = sessionStorage.getItem(key(quizId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Attempt;
-    return parsed.quizId === quizId && Array.isArray(parsed.items) ? parsed : null;
+    if (parsed.quizId !== quizId || !Array.isArray(parsed.items)) return null;
+    // Attempts stored before several correct answers existed held plain strings.
+    const list = (v: unknown) => (Array.isArray(v) ? v.map(String) : typeof v === "string" ? [v] : []);
+    parsed.items = parsed.items.map((item) => ({ ...item, selected: list(item.selected), correct: list(item.correct) }));
+    return parsed;
   } catch {
     return null;
   }

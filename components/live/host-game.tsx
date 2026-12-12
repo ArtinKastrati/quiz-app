@@ -36,6 +36,8 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import {
   HOST_GAME_COLUMNS,
+  correctIndexes,
+  isSelectAllQuestion,
   measureClockOffset,
   questionLimit,
   useLiveSync,
@@ -82,7 +84,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     const nextGame = g.data as HostGameRow;
     const a = await supabase
       .from("live_answers")
-      .select("player_id, option_index, is_correct, points")
+      .select("player_id, option_index, option_indexes, is_correct, points")
       .eq("game_id", initialGame.id)
       .eq("question_index", nextGame.current_index);
     // Update everything in one go so the screen never mixes old and new data.
@@ -188,13 +190,16 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const counts = useMemo(() => {
     const c = new Array(question?.options.length ?? 0).fill(0) as number[];
     answers.forEach((a) => {
-      if (a.option_index < c.length) c[a.option_index] += 1;
+      (a.option_indexes?.length ? a.option_indexes : [a.option_index]).forEach((i) => {
+        if (i < c.length) c[i] += 1;
+      });
     });
     return c;
   }, [answers, question]);
   const maxCount = Math.max(1, ...counts);
 
-  const correctIndex = question ? question.options.indexOf(question.correct ?? "") : -1;
+  const correctSet = useMemo(() => correctIndexes(question), [question]);
+  const selectAll = isSelectAllQuestion(question);
   const joinUrl = origin ? `${origin.replace(/^https?:\/\//, "")}/join` : "/join";
 
   const start = useCallback(() => run("host_next", { p_game_id: game.id, p_from_index: -1 }), [run, game.id]);
@@ -454,7 +459,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 </div>
               ) : (
                 <span className="rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
-                  Përgjigja e saktë
+                  {correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
                 </span>
               )}
             </div>
@@ -462,6 +467,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             <h1 className="mt-4 rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]">
               {question.text}
             </h1>
+            {selectAll && (
+              <p className="mt-3 self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink">
+                Zgjidhni të gjitha përgjigjet e sakta
+              </p>
+            )}
 
             <div className="mt-4 flex min-h-0 flex-1 items-stretch gap-5">
               {question.image_url && (
@@ -478,9 +488,9 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               {game.status === "reveal" ? (
                 <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Sa u përgjigjën për secilën">
                   {question.options.map((option, i) => (
-                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", i !== correctIndex && "opacity-40")}>
+                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", !correctSet.includes(i) && "opacity-40")}>
                       <span className="mb-1.5 flex items-center gap-1 font-display text-2xl font-bold tabular-nums text-white">
-                        {i === correctIndex && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
+                        {correctSet.includes(i) && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
                         {counts[i]}
                       </span>
                       <div
@@ -502,7 +512,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {question.options.map((option, i) => {
-                const isCorrect = i === correctIndex;
+                const isCorrect = correctSet.includes(i);
                 const revealed = game.status === "reveal";
                 return (
                   <div

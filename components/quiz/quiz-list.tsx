@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { CalendarDays, Copy, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
 import { QuizCover } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
@@ -15,8 +15,18 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/form";
 import { friendlyError } from "@/lib/errors";
+import { downloadQuizJson, downloadQuizXlsx } from "@/lib/export";
+import { rowsToDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
-import type { QuizSummary } from "@/lib/types";
+import type { QuestionRow, QuizSummary } from "@/lib/types";
+
+type SortKey = "updated" | "created" | "title" | "questions";
+const SORTS: [SortKey, string][] = [
+  ["updated", "Ndryshuar së fundi"],
+  ["created", "Më të rejat"],
+  ["title", "Titulli (A–Z)"],
+  ["questions", "Më shumë pyetje"],
+];
 
 export function QuizList({ quizzes: initial, searchable = true }: { quizzes: QuizSummary[]; searchable?: boolean }) {
   const router = useRouter();
@@ -25,6 +35,8 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
   const [pendingDelete, setPendingDelete] = useState<QuizSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [duplicating, setDuplicating] = useState<string | null>(null);
+  const [downloading, setDownloading] = useState<string | null>(null);
+  const [sort, setSort] = useState<SortKey>("updated");
   const [error, setError] = useState<string | null>(null);
 
   // Keep in sync when the server sends fresh data (router.refresh()).
@@ -36,8 +48,34 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return q ? quizzes.filter((quiz) => quiz.title.toLowerCase().includes(q)) : quizzes;
-  }, [quizzes, query]);
+    const list = q
+      ? quizzes.filter((quiz) => quiz.title.toLowerCase().includes(q) || quiz.description.toLowerCase().includes(q))
+      : [...quizzes];
+    if (!searchable) return list;
+    const by: Record<SortKey, (a: QuizSummary, b: QuizSummary) => number> = {
+      updated: (a, b) => b.updated_at.localeCompare(a.updated_at),
+      created: (a, b) => b.created_at.localeCompare(a.created_at),
+      title: (a, b) => a.title.localeCompare(b.title, "sq", { sensitivity: "base" }),
+      questions: (a, b) => b.question_count - a.question_count,
+    };
+    return list.sort(by[sort]);
+  }, [quizzes, query, sort, searchable]);
+
+  async function downloadQuiz(quiz: QuizSummary, format: "json" | "xlsx") {
+    setDownloading(quiz.id);
+    setError(null);
+    try {
+      const { data, error } = await createClient().from("questions").select("*").eq("quiz_id", quiz.id).order("position");
+      if (error) throw error;
+      const draft = rowsToDraft(quiz, (data ?? []) as QuestionRow[]);
+      if (format === "json") downloadQuizJson(draft);
+      else await downloadQuizXlsx(draft);
+    } catch (e) {
+      setError(friendlyError(e, "Kuizi nuk u shkarkua."));
+    } finally {
+      setDownloading(null);
+    }
+  }
 
   async function duplicate(quiz: QuizSummary) {
     setDuplicating(quiz.id);
@@ -104,16 +142,33 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
       {error && <Alert tone="error">{error}</Alert>}
 
       {searchable && (
-        <div className="relative max-w-sm">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
-          <Input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Kërko kuize sipas titullit…"
-            aria-label="Kërko kuize sipas titullit"
-            className="pl-10"
-          />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="relative w-full max-w-sm">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Kërko kuize…"
+              aria-label="Kërko kuize sipas titullit ose përshkrimit"
+              className="pl-10"
+            />
+          </div>
+          <label className="flex items-center gap-2 sm:ml-auto">
+            <ArrowDownUp className="h-4 w-4 text-muted" aria-hidden />
+            <span className="sr-only">Rendit sipas</span>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as SortKey)}
+              className="h-11 rounded-xl border-2 border-border bg-surface px-3 text-[14px] font-bold focus:border-indigo-500 focus:outline-none"
+            >
+              {SORTS.map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
       )}
 
@@ -168,6 +223,18 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                     label={`Më shumë veprime për ${quiz.title}`}
                     items={[
                       { label: duplicating === quiz.id ? "Duke dyfishuar…" : "Dyfisho", icon: Copy, onSelect: () => duplicate(quiz), disabled: duplicating !== null },
+                      {
+                        label: "Shkarko në Excel",
+                        icon: FileSpreadsheet,
+                        onSelect: () => downloadQuiz(quiz, "xlsx"),
+                        disabled: downloading !== null || quiz.question_count === 0,
+                      },
+                      {
+                        label: "Shkarko në JSON",
+                        icon: FileJson,
+                        onSelect: () => downloadQuiz(quiz, "json"),
+                        disabled: downloading !== null || quiz.question_count === 0,
+                      },
                       { label: "Fshi", icon: Trash2, onSelect: () => setPendingDelete(quiz), danger: true },
                     ]}
                   />

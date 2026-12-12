@@ -107,16 +107,25 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
       </nav>
 
       <div className="border-t-2 border-border p-3">
-        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime-300 font-display text-[15px] font-bold text-ink">
-            {initial}
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[14px] font-bold text-fg" title={email}>
-              {email}
-            </p>
-            <p className="text-[12px] text-muted">Mësues</p>
-          </div>
+        <div className="flex items-center gap-1 rounded-xl py-1">
+          <Link
+            href="/account"
+            onClick={onNavigate}
+            aria-current={isActive(pathname, "/account") ? "page" : undefined}
+            title="Llogaria"
+            className={cn(
+              "flex min-w-0 flex-1 items-center gap-3 rounded-xl px-2 py-1.5 transition-colors hover:bg-surface-2",
+              isActive(pathname, "/account") && "bg-indigo-100 dark:bg-indigo-950",
+            )}
+          >
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime-300 font-display text-[15px] font-bold text-ink">
+              {initial}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[14px] font-bold text-fg">{email}</span>
+              <span className="block text-[12px] text-muted">Llogaria</span>
+            </span>
+          </Link>
           <ThemeToggle />
           <button
             type="button"

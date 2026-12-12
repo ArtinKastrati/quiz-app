@@ -171,6 +171,10 @@ export function ImportPanel() {
             <li>
               <span className="font-bold text-fg">Përgjigja e saktë:</span> teksti i përgjigjes, një shkronjë (A–F) ose një numër (1–6).
             </li>
+            <li>
+              <span className="font-bold text-fg">Disa të sakta:</span> në JSON <code>{'"correct_answers": ["A", "C"]'}</code>, në CSV / Excel{" "}
+              <code>A;C</code> ose <code>A|C</code>. Shto <code>select_all</code> (<code>po</code>) kur lojtarët duhet t&apos;i zgjedhin të gjitha.
+            </li>
           </ul>
           <p className="mt-3 text-[13px] text-muted">Asgjë nuk ruhet pa e parë dhe pa klikuar Ruaj.</p>
         </Card>

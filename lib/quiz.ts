@@ -21,7 +21,8 @@ export function emptyQuestion(type: QuestionType = "multiple_choice"): QuestionD
     text: "",
     type,
     options: type === "true_false" ? [...TRUE_FALSE_OPTIONS] : ["", "", "", ""],
-    correctIndex: null,
+    correct: [],
+    selectAll: false,
     timeLimit: null,
     points: 1,
     imageUrl: "",
@@ -43,18 +44,24 @@ export function rowsToDraft(
       .sort((a, b) => a.position - b.position)
       .map((q) => {
         let options = Array.isArray(q.options) ? q.options.map(String) : [];
-        let idx = options.indexOf(q.correct_answer);
+        const answers = Array.isArray(q.correct_answers) && q.correct_answers.length ? q.correct_answers : [q.correct_answer];
+        let correct = options.map((o, i) => (answers.includes(o) ? i : -1)).filter((i) => i >= 0);
         // True/false questions are always shown with the Albanian labels.
         if (q.question_type === "true_false" && options.length === 2) {
           options = [...TRUE_FALSE_OPTIONS];
-          if (idx < 0) idx = /^(true|e vërtetë)$/i.test(q.correct_answer) ? 0 : /^(false|e gabuar)$/i.test(q.correct_answer) ? 1 : -1;
+          if (!correct.length) {
+            const idx = /^(true|e vërtetë)$/i.test(q.correct_answer) ? 0 : /^(false|e gabuar)$/i.test(q.correct_answer) ? 1 : -1;
+            correct = idx >= 0 ? [idx] : [];
+          }
+          correct = correct.slice(0, 1);
         }
         return {
           key: newKey(),
           text: q.question_text,
           type: q.question_type,
           options,
-          correctIndex: idx >= 0 ? idx : null,
+          correct,
+          selectAll: Boolean(q.select_all) && correct.length > 1,
           timeLimit: q.time_limit ?? null,
           points: q.points ?? 1,
           imageUrl: q.image_url ?? "",
@@ -68,11 +75,28 @@ export function changeQuestionType(q: QuestionDraft, type: QuestionType): Questi
   if (q.type === type) return q;
   if (type === "true_false") {
     // Keep the answer if the old correct option was literally true/false.
-    const old = q.correctIndex !== null ? q.options[q.correctIndex]?.trim().toLowerCase() : "";
-    const correctIndex = ["true", "e vërtetë", "po"].includes(old) ? 0 : ["false", "e gabuar", "jo"].includes(old) ? 1 : null;
-    return { ...q, type, options: [...TRUE_FALSE_OPTIONS], correctIndex };
+    const old = q.correct.length === 1 ? q.options[q.correct[0]]?.trim().toLowerCase() : "";
+    const idx = ["true", "e vërtetë", "po"].includes(old) ? 0 : ["false", "e gabuar", "jo"].includes(old) ? 1 : -1;
+    return { ...q, type, options: [...TRUE_FALSE_OPTIONS], correct: idx >= 0 ? [idx] : [], selectAll: false };
   }
-  return { ...q, type, options: [...q.options, "", ""].slice(0, 4), correctIndex: q.correctIndex };
+  const options = [...q.options, "", ""].slice(0, Math.max(4, q.options.length));
+  return { ...q, type, options, correct: q.correct.filter((i) => i < options.length) };
+}
+
+/**
+ * Mark or unmark an option as correct. True/false questions have exactly one
+ * correct answer; multiple choice questions can have several.
+ */
+export function toggleCorrect(q: QuestionDraft, index: number): QuestionDraft {
+  if (q.type === "true_false") return { ...q, correct: [index] };
+  const correct = q.correct.includes(index) ? q.correct.filter((i) => i !== index) : [...q.correct, index].sort((a, b) => a - b);
+  return { ...q, correct, selectAll: correct.length > 1 && q.selectAll };
+}
+
+/** Remove an option and keep the correct answers pointing at the same options. */
+export function removeOption(q: QuestionDraft, index: number): QuestionDraft {
+  const correct = q.correct.filter((i) => i !== index).map((i) => (i > index ? i - 1 : i));
+  return { ...q, options: q.options.filter((_, i) => i !== index), correct, selectAll: correct.length > 1 && q.selectAll };
 }
 
 export interface ValidationResult {
@@ -112,8 +136,12 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
     if (image && !isImageUrl(image)) errs.push("Lidhja e fotos duhet të fillojë me http:// ose https://.");
     if (q.timeLimit !== null && (q.timeLimit < 5 || q.timeLimit > 240)) errs.push("Koha duhet të jetë 5–240 sekonda.");
 
-    if (q.correctIndex === null || q.correctIndex < 0 || q.correctIndex >= q.options.length) {
+    if (q.correct.length === 0 || q.correct.some((i) => i < 0 || i >= q.options.length)) {
       errs.push("Shëno përgjigjen e saktë.");
+    } else if (q.type === "true_false" && q.correct.length > 1) {
+      errs.push("Pyetjet e vërtetë/e gabuar kanë vetëm një përgjigje të saktë.");
+    } else if (q.correct.length === q.options.length && q.options.length > 1) {
+      errs.push("Të paktën një përgjigje duhet të jetë e gabuar.");
     }
 
     if (errs.length) questionErrors[i] = errs;
@@ -129,11 +157,14 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
 export function draftToPayload(draft: QuizDraft): QuestionPayload[] {
   return draft.questions.map((q) => {
     const options = q.options.map((o) => o.trim());
+    const correct = [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
     return {
       question_text: q.text.trim(),
       question_type: q.type,
       options,
-      correct_answer: options[q.correctIndex ?? 0],
+      correct_answer: correct[0],
+      correct_answers: correct,
+      select_all: q.type === "multiple_choice" && correct.length > 1 && q.selectAll,
       time_limit: q.timeLimit,
       points: q.points,
       image_url: q.imageUrl.trim() || null,

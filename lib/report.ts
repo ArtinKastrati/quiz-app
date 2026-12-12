@@ -31,22 +31,50 @@ export interface GameReport {
     finished_at: string | null;
     questions_played: number;
   };
-  questions: { index: number; text: string; type: string; options: string[]; correct: string }[];
+  questions: {
+    index: number;
+    text: string;
+    type: string;
+    options: string[];
+    correct: string;
+    /** Every correct option (reports made before this existed only have `correct`). */
+    corrects?: string[];
+    select_all?: boolean;
+  }[];
   players: { id: string; nickname: string; score: number; rank: number; correct: number; answered: number; avg_ms: number | null }[];
-  answers: { player_id: string; question_index: number; option_index: number; is_correct: boolean; points: number; response_ms: number }[];
+  answers: {
+    player_id: string;
+    question_index: number;
+    option_index: number;
+    option_indexes?: number[] | null;
+    is_correct: boolean;
+    points: number;
+    response_ms: number;
+  }[];
+}
+
+/** Every option a player picked. */
+export function pickedOptions(a: { option_index: number; option_indexes?: number[] | null }) {
+  return a.option_indexes?.length ? a.option_indexes : [a.option_index];
+}
+
+/** Every correct option of a report question. */
+export function reportCorrects(q: GameReport["questions"][number]) {
+  return q.corrects?.length ? q.corrects : [q.correct];
 }
 
 export function questionStats(report: GameReport) {
   return report.questions.slice(0, report.game.questions_played).map((q) => {
     const answers = report.answers.filter((a) => a.question_index === q.index);
-    const counts = q.options.map((_, i) => answers.filter((a) => a.option_index === i).length);
+    const counts = q.options.map((_, i) => answers.filter((a) => pickedOptions(a).includes(i)).length);
     const correct = answers.filter((a) => a.is_correct).length;
+    const corrects = reportCorrects(q);
     return {
       ...q,
       counts,
       answered: answers.length,
       correctCount: correct,
-      correctIndex: q.options.indexOf(q.correct),
+      correctIndexes: q.options.map((o, i) => (corrects.includes(o) ? i : -1)).filter((i) => i >= 0),
       pctCorrect: report.players.length ? Math.round((correct / report.players.length) * 100) : 0,
     };
   });
@@ -82,7 +110,8 @@ export function reportTables(report: GameReport) {
       ...played.map((q) => {
         const a = byPlayer.get(p.id)?.get(q.index);
         if (!a) return "—";
-        return `${a.option_index + 1}. ${optionLabel(q.options[a.option_index] ?? "")} ${a.is_correct ? "✓" : "✗"}`;
+        const picked = pickedOptions(a).map((i) => `${i + 1}. ${optionLabel(q.options[i] ?? "")}`).join(" + ");
+        return `${picked} ${a.is_correct ? "✓" : "✗"}`;
       }),
       p.score,
     ]),
@@ -90,7 +119,14 @@ export function reportTables(report: GameReport) {
 
   const questions: (string | number)[][] = [
     ["#", "Pyetja", "Përgjigja e saktë", "Të përgjigjur", "Të saktë", "% e saktë"],
-    ...questionStats(report).map((q) => [q.index + 1, q.text, optionLabel(q.correct), q.answered, q.correctCount, q.pctCorrect]),
+    ...questionStats(report).map((q) => [
+      q.index + 1,
+      q.text,
+      reportCorrects(q).map(optionLabel).join(q.select_all ? " + " : " / "),
+      q.answered,
+      q.correctCount,
+      q.pctCorrect,
+    ]),
   ];
 
   return { leaderboard, answers, questions };

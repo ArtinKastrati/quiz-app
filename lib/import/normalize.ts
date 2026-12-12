@@ -10,10 +10,15 @@ export interface RawQuestion {
   text: unknown;
   type: unknown;
   options: unknown[];
-  /** Correct answer as text, letter (A–F), 1-based number, or boolean. */
+  /**
+   * Correct answer(s): text, letter (A–F), 1-based number or boolean. Several
+   * answers can be a list (JSON) or separated by ";" or "|" (e.g. "A;C").
+   */
   correct: unknown;
-  /** Optional 0-based index of the correct option (JSON only). */
+  /** Optional 0-based index (or list of indexes) of the correct option(s) (JSON only). */
   correctIndex?: unknown;
+  /** Optional: players must pick every correct answer. */
+  selectAll?: unknown;
   /** Optional seconds for this question. */
   timeLimit?: unknown;
   /** Optional points: 0 / 1 / 2, or words like "double", "none". */
@@ -28,6 +33,9 @@ export class ImportError extends Error {
     this.name = "ImportError";
   }
 }
+
+/** Types that mean "multiple choice where players pick every correct answer". */
+const SELECT_ALL_TYPES = new Set(["multiselect", "multipleselect", "multipleanswer", "multipleanswers", "checkbox", "selectall", "zgjidhtegjitha", "shumepergjigje"]);
 
 const TYPE_ALIASES: Record<string, QuestionType> = {
   multiplechoice: "multiple_choice",
@@ -57,11 +65,12 @@ export function cellToString(value: unknown): string {
   return String(value).trim();
 }
 
-function normalizeType(raw: unknown, options: string[]): { type: QuestionType; unknown?: string } {
+function normalizeType(raw: unknown, options: string[]): { type: QuestionType; unknown?: string; selectAll?: boolean } {
   const value = cellToString(raw);
   if (value) {
     const key = value.toLowerCase().replace(/ë/g, "e").replace(/ç/g, "c").replace(/[^a-z]/g, "");
     if (TYPE_ALIASES[key]) return { type: TYPE_ALIASES[key] };
+    if (SELECT_ALL_TYPES.has(key)) return { type: "multiple_choice", selectAll: true };
     // Fall through to inference but report the unknown value.
     const inferred = inferType(options);
     return { type: inferred, unknown: value };
@@ -76,6 +85,29 @@ function inferType(options: string[]): QuestionType {
     if (lower.some((o) => TRUE_WORDS.has(o)) && lower.some((o) => FALSE_WORDS.has(o))) return "true_false";
   }
   return "multiple_choice";
+}
+
+/** Resolve one or more correct answers to sorted option indexes. */
+function resolveCorrect(raw: unknown, options: string[], type: QuestionType): number[] {
+  const list = Array.isArray(raw) ? raw : [raw];
+  const single = list.map((v) => resolveCorrectIndex(v, options, type));
+  let found: (number | null)[] = single;
+  // "A;C", "Parisi | Roma" or "1, 3" in one cell.
+  if (!Array.isArray(raw) && single[0] === null && type === "multiple_choice") {
+    const value = cellToString(raw);
+    const parts = /[;|]/.test(value) ? value.split(/[;|]/) : /^\s*([a-f]|\d+)(\s*,\s*([a-f]|\d+))+\s*$/i.test(value) ? value.split(",") : [];
+    const resolved = parts.map((p) => p.trim()).filter(Boolean).map((p) => resolveCorrectIndex(p, options, type));
+    if (resolved.length > 1 && resolved.every((i) => i !== null)) found = resolved;
+  }
+  if (found.some((i) => i === null)) return [];
+  const indexes = [...new Set(found as number[])].sort((a, b) => a - b);
+  return type === "true_false" ? indexes.slice(0, 1) : indexes;
+}
+
+function truthy(raw: unknown): boolean {
+  if (typeof raw === "boolean") return raw;
+  const v = cellToString(raw).toLowerCase();
+  return TRUE_WORDS.has(v) || v === "1" || v === "all" || v === "te gjitha" || v === "të gjitha";
 }
 
 function resolveCorrectIndex(raw: unknown, options: string[], type: QuestionType): number | null {
@@ -164,23 +196,22 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
   const questions = raw.map((r): QuestionDraft => {
     const text = cellToString(r.text);
     let options = r.options.map(cellToString).filter((o) => o !== "");
-    const { type, unknown } = normalizeType(r.type, options);
+    const { type, unknown, selectAll: typeSelectAll } = normalizeType(r.type, options);
 
     if (unknown) {
       warnings.push(`${r.label}: lloj i panjohur pyetjeje "${unknown}", u trajtua si ${type === "true_false" ? "e vërtetë/e gabuar" : "zgjedhje e shumëfishtë"}.`);
     }
     if (!text) warnings.push(`${r.label}: pyetja është bosh.`);
 
-    let correctIndex: number | null = null;
+    let correct: number[] = [];
+    const hasCorrect = r.correct !== undefined && r.correct !== null && (Array.isArray(r.correct) ? r.correct.length > 0 : cellToString(r.correct) !== "");
+    const indexList = (Array.isArray(r.correctIndex) ? r.correctIndex : [r.correctIndex]).filter(
+      (i): i is number => typeof i === "number" && Number.isInteger(i),
+    );
 
     if (type === "true_false") {
-      const rawCorrect =
-        r.correct !== undefined && r.correct !== null && cellToString(r.correct) !== ""
-          ? r.correct
-          : typeof r.correctIndex === "number"
-            ? options[r.correctIndex]
-            : undefined;
-      correctIndex = resolveCorrectIndex(rawCorrect, options, type);
+      const rawCorrect = hasCorrect ? r.correct : indexList.length ? options[indexList[0]] : undefined;
+      correct = resolveCorrect(rawCorrect, options, type);
       options = [...TRUE_FALSE_OPTIONS];
     } else {
       if (options.length > MAX_OPTIONS) {
@@ -194,15 +225,15 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       const lower = options.map((o) => o.toLowerCase()).filter(Boolean);
       if (new Set(lower).size !== lower.length) warnings.push(`${r.label}: ka përgjigje të përsëritura.`);
 
-      if (typeof r.correctIndex === "number" && Number.isInteger(r.correctIndex)) {
-        correctIndex = r.correctIndex >= 0 && r.correctIndex < options.length ? r.correctIndex : null;
+      if (indexList.length && !hasCorrect) {
+        correct = indexList.every((i) => i >= 0 && i < options.length) ? [...new Set(indexList)].sort((a, b) => a - b) : [];
       } else {
-        correctIndex = resolveCorrectIndex(r.correct, options, type);
+        correct = resolveCorrect(r.correct, options, type);
       }
     }
 
-    if (correctIndex === null) {
-      const given = cellToString(r.correct);
+    if (correct.length === 0) {
+      const given = Array.isArray(r.correct) ? r.correct.map(cellToString).join("; ") : cellToString(r.correct);
       warnings.push(
         given
           ? `${r.label}: përgjigja e saktë "${given}" nuk përputhet me asnjë përgjigje. Zgjidhe në redaktues.`
@@ -215,7 +246,8 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       text,
       type,
       options,
-      correctIndex,
+      correct,
+      selectAll: type === "multiple_choice" && correct.length > 1 && (typeSelectAll === true || truthy(r.selectAll)),
       timeLimit: normalizeTimeLimit(r.timeLimit, r.label, warnings),
       points: normalizePoints(r.points, r.label, warnings),
       imageUrl: normalizeImage(r.image, r.label, warnings),

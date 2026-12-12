@@ -34,8 +34,10 @@ export default async function PlayQuizPage({ params }: { params: Promise<{ id: s
       quizId={quiz.id}
       title={quiz.title}
       userId={user.id}
-      questions={questions.map(({ id, question_text, question_type, options, correct_answer, image_url }) => ({
+      questions={questions.map(({ id, question_text, question_type, options, correct_answer, correct_answers, select_all, image_url }) => ({
         id,
+        correct_answers: correct_answers ?? null,
+        select_all: select_all ?? false,
         image_url: image_url ?? null,
         question_text,
         question_type,

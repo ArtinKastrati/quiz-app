@@ -167,7 +167,7 @@ r = await as(B, "select host_game_report($1)", [gid]); ok("B cannot read A's rep
 r = await as(A, "select duplicate_quiz($1) as id", [lq]); ok("A duplicates quiz", !!r.rows?.[0]?.id, r);
 const dup = r.rows[0].id;
 r = await as(A, "select q.title, (select count(*)::int from questions where quiz_id = q.id) n from quizzes q where id=$1", [dup]);
-ok("copy has title and all questions", r.rows?.[0]?.title === "Copy of Live quiz" && r.rows[0].n === 2, r);
+ok("copy has title and all questions", r.rows?.[0]?.title === "Kopje e Live quiz" && r.rows[0].n === 2, r);
 r = await as(B, "select duplicate_quiz($1)", [lq]); ok("B cannot duplicate A's quiz", /not found/i.test(r.error ?? ""), r);
 r = await as(A, "delete from quizzes where id=$1", [lq]);
 r = await as(A, "select quiz_id from live_games where id=$1", [gid]); ok("game survives quiz deletion", r.rows?.length === 1 && r.rows[0].quiz_id === null, r);
@@ -257,5 +257,67 @@ r = await as(A, "select host_next($1, -1)", [cg]); r = await as(A, "select statu
 await as(A, "select host_end_game($1)", [cg]);
 r = await as(null, "select join_game($1, 'Late')", [ccode]); ok("ended challenge refuses joins", /no game/i.test(r.error ?? ""), r);
 r = await as(null, "select player_state($1, $2) as s", [du.player_id, du.token]); ok("ended challenge shows game over", r.rows[0].s.status === "finished" && r.rows[0].s.game_over === true, r.rows[0].s);
+// ---------------- multiple correct answers ----------------
+console.log("multiple correct answers");
+r = await as(A, "select save_quiz(null, 'Multi', '', $1::jsonb) as id", [JSON.stringify([
+  { question_text: "Any", question_type: "multiple_choice", options: ["a","b","c","d"], correct_answers: ["b","c"] },
+  { question_text: "All", question_type: "multiple_choice", options: ["a","b","c","d"], correct_answer: "a", correct_answers: ["a","c"], select_all: true },
+  { question_text: "Legacy", question_type: "true_false", options: ["E vërtetë","E gabuar"], correct_answer: "E gabuar" },
+  { question_text: "One", question_type: "multiple_choice", options: ["a","b"], correct_answers: ["a"], select_all: true },
+])]);
+ok("save with several correct answers", !!r.rows?.[0]?.id, r);
+const mq = r.rows[0].id;
+r = await as(A, "select correct_answer, correct_answers, select_all from questions where quiz_id=$1 order by position", [mq]);
+ok("correct_answer follows the list", r.rows?.[0]?.correct_answer === "b" && JSON.stringify(r.rows[0].correct_answers) === '["b","c"]' && r.rows[0].select_all === false, r.rows);
+ok("select_all stored", r.rows?.[1]?.select_all === true && JSON.stringify(r.rows[1].correct_answers) === '["a","c"]', r.rows);
+ok("legacy payload gets a list", JSON.stringify(r.rows?.[2]?.correct_answers) === '["E gabuar"]', r.rows);
+ok("select_all needs 2+ correct", r.rows?.[3]?.select_all === false, r.rows);
+r = await as(A, "select save_quiz(null, 'x', '', $1::jsonb)", [JSON.stringify([{ question_text: "x", question_type: "true_false", options: ["True","False"], correct_answers: ["True","False"] }])]);
+ok("true/false with 2 correct rejected", /exactly one/i.test(r.error ?? ""), r);
+r = await as(A, "select save_quiz(null, 'x', '', $1::jsonb)", [JSON.stringify([{ question_text: "x", question_type: "multiple_choice", options: ["a","b"], correct_answers: ["a","z"] }])]);
+ok("correct answer not in options rejected", !!r.error, r);
+r = await as(A, "select duplicate_quiz($1) as id", [mq]);
+r = await as(A, "select correct_answers, select_all from questions where quiz_id=$1 order by position", [r.rows[0].id]);
+ok("duplicate copies correct answers", JSON.stringify(r.rows?.[1]?.correct_answers) === '["a","c"]' && r.rows[1].select_all === true, r.rows);
+
+r = await as(A, "select host_create_game($1, 20) as id", [mq]); const mg = r.rows[0].id;
+r = await as(A, "select code from live_games where id=$1", [mg]); const mcode = r.rows[0].code;
+const m1 = (await as(null, "select join_game($1, 'Ema') as j", [mcode])).rows[0].j;
+const m2 = (await as(null, "select join_game($1, 'Tom') as j", [mcode])).rows[0].j;
+const m3 = (await as(null, "select join_game($1, 'Uli') as j", [mcode])).rows[0].j;
+await as(A, "select host_next($1, -1)", [mg]); await skipLead(mg);
+r = await as(null, "select submit_answer($1,$2,0,2) as s", [m1.player_id, m1.token]); ok("any-of: second correct option accepted", r.rows?.[0]?.s?.accepted === true, r);
+r = await as(null, "select submit_answer($1,$2,0,null,'{1,2}') as s", [m2.player_id, m2.token]); ok("any-of: several picks rejected", /invalid/i.test(r.error ?? ""), r);
+await as(null, "select submit_answer($1,$2,0,0)", [m2.player_id, m2.token]);
+await as(A, "select host_reveal($1, 0)", [mg]);
+r = await as(null, "select player_state($1, $2) as s", [m1.player_id, m1.token]);
+ok("any-of: scored and both shown", r.rows[0].s.my_answer.is_correct === true && JSON.stringify(r.rows[0].s.correct_indexes) === "[1,2]", r.rows[0].s);
+r = await as(null, "select player_state($1, $2) as s", [m2.player_id, m2.token]); ok("any-of: wrong option", r.rows[0].s.my_answer.is_correct === false, r.rows[0].s);
+
+await as(A, "select host_next($1, 0)", [mg]); await skipLead(mg);
+r = await as(null, "select player_state($1, $2) as s", [m1.player_id, m1.token]);
+ok("select-all flagged, answer not leaked", r.rows[0].s.question.select_all === true && !JSON.stringify(r.rows[0].s).includes('"correct'), r.rows[0].s);
+r = await as(null, "select submit_answer($1,$2,1,null,'{2,0,2}') as s", [m1.player_id, m1.token]); ok("select-all: exact picks accepted", r.rows?.[0]?.s?.accepted === true, r);
+await as(null, "select submit_answer($1,$2,1,0)", [m2.player_id, m2.token]);
+await as(null, "select submit_answer($1,$2,1,null,'{0,1,2}')", [m3.player_id, m3.token]);
+r = await as(null, "select submit_answer($1,$2,1,null,'{9}')", [m3.player_id, m3.token]); ok("select-all: out-of-range rejected", /invalid/i.test(r.error ?? ""), r);
+await as(A, "select host_reveal($1, 1)", [mg]);
+r = await as(null, "select player_state($1, $2) as s", [m1.player_id, m1.token]);
+ok("select-all: all correct scores", r.rows[0].s.my_answer.is_correct === true && r.rows[0].s.my_answer.points > 0 && JSON.stringify(r.rows[0].s.my_answer.option_indexes) === "[0,2]", r.rows[0].s);
+r = await as(null, "select player_state($1, $2) as s", [m2.player_id, m2.token]); ok("select-all: missing one is wrong", r.rows[0].s.my_answer.is_correct === false, r.rows[0].s);
+r = await as(null, "select player_state($1, $2) as s", [m3.player_id, m3.token]); ok("select-all: extra pick is wrong", r.rows[0].s.my_answer.is_correct === false && r.rows[0].s.my_answer.points === 0, r.rows[0].s);
+r = await as(A, "select host_game_report($1) as rep", [mg]);
+const mrep = r.rows?.[0]?.rep;
+ok("report has correct lists and picks", JSON.stringify(mrep?.questions?.[1]?.corrects) === '["a","c"]' && mrep.questions[1].select_all === true
+  && JSON.stringify(mrep.answers.find((a) => a.player_id === m3.player_id && a.question_index === 1)?.option_indexes) === "[0,1,2]", mrep);
+
+// ---------------- deleting reports ----------------
+console.log("deleting reports");
+r = await as(B, "select host_delete_game($1)", [mg]); ok("B cannot delete A's game", !!r.error, r);
+r = await as(null, "select host_delete_game($1)", [mg]); ok("anon cannot delete games", !!r.error, r);
+r = await as(A, "select host_delete_game($1)", [mg]); ok("A deletes game", !r.error, r);
+r = await as(A, "select host_game_history() as h"); ok("deleted game gone from history", !(r.rows?.[0]?.h ?? []).some((g) => g.id === mg), r);
+await db.exec("reset role");
+r = await db.query("select count(*)::int n from live_players where game_id=$1", [mg]); ok("players deleted with game", r.rows[0].n === 0, r.rows);
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

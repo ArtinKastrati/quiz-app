@@ -2,14 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Check, CircleCheck, Copy, ImageIcon, ListChecks, Plus, Save, Settings2, Star, Timer, ToggleLeft, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Check, CheckCheck, CircleCheck, Copy, ImageIcon, ListChecks, Plus, Save, Settings2, Star, Timer, ToggleLeft, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand";
 import { ANSWER_STYLES, AnswerIcon } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
-import { changeQuestionType, draftToPayload, emptyQuestion, isImageUrl, newKey, validateDraft } from "@/lib/quiz";
+import { changeQuestionType, draftToPayload, emptyQuestion, isImageUrl, newKey, removeOption as withoutOption, toggleCorrect, validateDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_OPTIONS, MIN_OPTIONS, QUESTION_TIME_LIMITS, type QuestionDraft, type QuestionPoints, type QuestionType, type QuizDraft } from "@/lib/types";
 
@@ -62,6 +62,19 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
+  // Ctrl/Cmd + S saves.
+  const saveRef = useRef<() => void>(() => {});
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        saveRef.current();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // The builder is full screen: stop the page behind it from scrolling.
   useEffect(() => {
     const prev = document.body.style.overflow;
@@ -101,7 +114,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
   function duplicate() {
     update((d) => {
       const questions = [...d.questions];
-      questions.splice(index + 1, 0, { ...q, key: newKey(), options: [...q.options] });
+      questions.splice(index + 1, 0, { ...q, key: newKey(), options: [...q.options], correct: [...q.correct] });
       return { ...d, questions };
     });
     setCurrent(index + 1);
@@ -133,13 +146,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
   }
 
   function removeOption(i: number) {
-    setQuestion((old) => {
-      const options = old.options.filter((_, idx) => idx !== i);
-      let correctIndex = old.correctIndex;
-      if (correctIndex === i) correctIndex = null;
-      else if (correctIndex !== null && correctIndex > i) correctIndex -= 1;
-      return { ...old, options, correctIndex };
-    });
+    setQuestion((old) => withoutOption(old, i));
   }
 
   function leave() {
@@ -181,7 +188,12 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
     }
   }
 
+  saveRef.current = () => {
+    if (!saving) void save();
+  };
+
   const titleMissing = showErrors && !draft.title.trim();
+  const multi = q.type === "multiple_choice" && q.correct.length > 1;
   const image = q.imageUrl.trim();
   const imageValid = image && isImageUrl(image);
   const timeOptions = [...new Set([...QUESTION_TIME_LIMITS, ...(q.timeLimit ? [q.timeLimit] : [])])].sort((a, b) => a - b);
@@ -262,7 +274,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   >
                     <span className="flex items-center justify-between text-[12px] font-extrabold text-muted">
                       <span>
-                        {i + 1}. {item.type === "true_false" ? "V / G" : "Kuiz"}
+                        {i + 1}. {item.type === "true_false" ? "V / G" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
                       </span>
                       {hasError ? (
                         <AlertTriangle className="h-3.5 w-3.5 text-red-500" aria-label="Ka gabime" />
@@ -281,7 +293,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                             "h-2.5 rounded-sm",
                             ANSWER_STYLES[oi].tile.split(" ")[0],
                             !o.trim() && "opacity-35",
-                            item.correctIndex === oi && "ring-2 ring-lime-400 ring-offset-1 ring-offset-surface",
+                            item.correct.includes(oi) && "ring-2 ring-lime-400 ring-offset-1 ring-offset-surface",
                           )}
                         />
                       ))}
@@ -307,7 +319,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   </span>
                   <span>
                     <span className="block font-bold">Zgjedhje e shumëfishtë</span>
-                    <span className="block text-[13px] text-muted">2–6 përgjigje</span>
+                    <span className="block text-[13px] text-muted">2–6 përgjigje, një ose më shumë të sakta</span>
                   </span>
                 </button>
                 <button
@@ -412,7 +424,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {q.options.map((option, i) => {
                 const style = ANSWER_STYLES[i];
-                const correct = q.correctIndex === i;
+                const correct = q.correct.includes(i);
                 const tf = q.type === "true_false";
                 return (
                   <div
@@ -450,12 +462,13 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                     )}
                     <button
                       type="button"
-                      onClick={() => setQuestion({ correctIndex: i })}
+                      onClick={() => setQuestion((old) => toggleCorrect(old, i))}
                       aria-pressed={correct}
                       aria-label={`Shëno përgjigjen ${i + 1} si të saktë`}
-                      title={correct ? "Përgjigja e saktë" : "Shëno si të saktë"}
+                      title={correct ? (tf ? "Përgjigja e saktë" : "E saktë: kliko për ta hequr") : "Shëno si të saktë"}
                       className={cn(
-                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[3px] transition-transform active:scale-90",
+                        "flex h-10 w-10 shrink-0 items-center justify-center border-[3px] transition-transform active:scale-90",
+                        tf ? "rounded-full" : "rounded-xl",
                         correct ? "border-white bg-lime-400 text-ink" : "border-white/80 bg-transparent hover:bg-white/20",
                       )}
                     >
@@ -475,6 +488,18 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
               )}
             </div>
 
+            {multi && (
+              <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-lime-300 bg-lime-50 p-3 text-center sm:flex-row sm:justify-between sm:text-left dark:border-lime-800 dark:bg-lime-950/30">
+                <p className="text-[14px] font-bold">
+                  {q.correct.length} përgjigje të sakta.{" "}
+                  <span className="font-semibold text-muted">
+                    {q.selectAll ? "Lojtarët duhet t'i zgjedhin të gjitha (dhe vetëm ato)." : "Çdonjëra prej tyre merr pikë."}
+                  </span>
+                </p>
+                <SelectAllToggle value={q.selectAll} onChange={(selectAll) => setQuestion({ selectAll })} />
+              </div>
+            )}
+
             {qErrors ? (
               <Alert tone="error" title={`Pyetja ${index + 1}`}>
                 <ul className="list-inside list-disc">
@@ -485,7 +510,10 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
               </Alert>
             ) : (
               <p className="flex items-center justify-center gap-1.5 text-center text-[14px] text-muted">
-                <CircleCheck className="h-4 w-4" aria-hidden /> Kliko rrethin në një përgjigje për ta shënuar si të saktë.
+                <CircleCheck className="h-4 w-4 shrink-0" aria-hidden />
+                {q.type === "true_false"
+                  ? "Kliko rrethin te përgjigja e saktë."
+                  : "Kliko katrorin te përgjigja e saktë. Mund të shënosh më shumë se një."}
               </p>
             )}
           </div>
@@ -558,6 +586,15 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
             </div>
           </div>
 
+          {multi && (
+            <div className="mt-4">
+              <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wide text-muted">
+                <CheckCheck className="h-3.5 w-3.5" aria-hidden /> Kur ka disa të sakta
+              </span>
+              <SelectAllToggle value={q.selectAll} onChange={(selectAll) => setQuestion({ selectAll })} full />
+            </div>
+          )}
+
           <div className="mt-5 grid grid-cols-2 gap-2 border-t-2 border-border pt-4">
             <Button variant="secondary" size="sm" onClick={() => move(index, index - 1)} disabled={index === 0}>
               <ChevronUp className="h-4 w-4" aria-hidden /> Lart
@@ -597,6 +634,32 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
           </div>
         </aside>
       </div>
+    </div>
+  );
+}
+
+/** "Any correct answer scores" vs "players must pick all correct answers". */
+function SelectAllToggle({ value, onChange, full = false }: { value: boolean; onChange: (v: boolean) => void; full?: boolean }) {
+  return (
+    <div className={cn("grid grid-cols-2 gap-1 rounded-xl bg-surface-2 p-1", full ? "w-full" : "w-full sm:w-auto")} role="radiogroup" aria-label="Si vlerësohet">
+      {([
+        [false, "Mjafton njëra"],
+        [true, "Duhen të gjitha"],
+      ] as [boolean, string][]).map(([v, label]) => (
+        <button
+          key={label}
+          type="button"
+          role="radio"
+          aria-checked={value === v}
+          onClick={() => onChange(v)}
+          className={cn(
+            "whitespace-nowrap rounded-lg px-3 py-2 text-[13px] font-extrabold transition-colors",
+            value === v ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg",
+          )}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

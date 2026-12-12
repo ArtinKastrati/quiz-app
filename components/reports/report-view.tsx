@@ -1,15 +1,20 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { LocalTime } from "@/components/ui/local-time";
-import { Check, Crown, FileSpreadsheet, FileText, Radio, Timer, Users, X } from "lucide-react";
+import { Check, Crown, FileSpreadsheet, FileText, Radio, Timer, Trash2, Users, X } from "lucide-react";
+import { Alert } from "@/components/ui/alert";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BackLink } from "@/components/ui/back-link";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
 import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
-import { exportReportCsv, exportReportXlsx, questionStats, type GameReport } from "@/lib/report";
+import { friendlyError } from "@/lib/errors";
+import { createClient } from "@/lib/supabase/client";
+import { exportReportCsv, exportReportXlsx, pickedOptions, questionStats, type GameReport } from "@/lib/report";
 import { StatusBadge } from "./status-badge";
 
 
@@ -23,7 +28,26 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
 }
 
 export function ReportView({ report }: { report: GameReport }) {
+  const router = useRouter();
   const [exporting, setExporting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  async function deleteReport() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const { error } = await createClient().rpc("host_delete_game", { p_game_id: report.game.id });
+      if (error) throw error;
+      router.replace("/reports");
+      router.refresh();
+    } catch (e) {
+      setDeleting(false);
+      setConfirmDelete(false);
+      setDeleteError(friendlyError(e, "Raporti nuk u fshi."));
+    }
+  }
   const stats = useMemo(() => questionStats(report), [report]);
   const played = report.game.questions_played;
   const players = report.players;
@@ -83,10 +107,39 @@ export function ReportView({ report }: { report: GameReport }) {
               loading={exporting}
               disabled={players.length === 0}
             >
-              {!exporting && <FileSpreadsheet className="h-4 w-4" aria-hidden />} Eksporto në Excel
+              {!exporting && <FileSpreadsheet className="h-4 w-4" aria-hidden />} Excel
+            </Button>
+            <Button
+              variant="secondary"
+              onClick={() => setConfirmDelete(true)}
+              aria-label="Fshi raportin"
+              title="Fshi raportin"
+              className="text-red-600 hover:text-red-700 dark:text-red-400"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden />
             </Button>
           </>
         }
+      />
+
+      {deleteError && (
+        <Alert tone="error" className="mb-4">
+          {deleteError}
+        </Alert>
+      )}
+
+      <ConfirmDialog
+        open={confirmDelete}
+        title="Ta fshij raportin?"
+        description={
+          report.game.status === "finished"
+            ? "Lojtarët dhe të gjitha përgjigjet e kësaj loje do të fshihen përgjithmonë. Kuizi mbetet."
+            : "Kjo lojë është ende e hapur: lojtarët do të nxirren jashtë dhe rezultatet do të fshihen përgjithmonë. Kuizi mbetet."
+        }
+        confirmLabel="Fshi raportin"
+        loading={deleting}
+        onConfirm={deleteReport}
+        onCancel={() => setConfirmDelete(false)}
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -146,6 +199,11 @@ export function ReportView({ report }: { report: GameReport }) {
                   <p className="text-[13.5px] font-medium leading-5">
                     <span className="text-muted">{q.index + 1}. </span>
                     {q.text}
+                    {q.correctIndexes.length > 1 && (
+                      <span className="ml-1.5 text-xs font-bold text-muted">
+                        ({q.select_all ? "duheshin të gjitha" : `${q.correctIndexes.length} të sakta`})
+                      </span>
+                    )}
                   </p>
                   <span
                     className={cn(
@@ -163,7 +221,7 @@ export function ReportView({ report }: { report: GameReport }) {
                 <div className="mt-3 space-y-1.5">
                   {q.options.map((option, i) => {
                     const pct = players.length ? (q.counts[i] / players.length) * 100 : 0;
-                    const isCorrect = i === q.correctIndex;
+                    const isCorrect = q.correctIndexes.includes(i);
                     return (
                       <div key={i} className="flex items-center gap-3 text-[13px]">
                         <span
@@ -220,7 +278,7 @@ export function ReportView({ report }: { report: GameReport }) {
                         <td key={q.index} className="px-2 py-2 text-center">
                           {a ? (
                             <span
-                              title={`${optionLabel(q.options[a.option_index] ?? "")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
+                              title={`${pickedOptions(a).map((i) => optionLabel(q.options[i] ?? "")).join(" + ")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
                               className={cn(
                                 "inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-1 text-[11px] font-semibold",
                                 a.is_correct
@@ -228,7 +286,7 @@ export function ReportView({ report }: { report: GameReport }) {
                                   : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
                               )}
                             >
-                              {a.option_index + 1}
+                              {pickedOptions(a).map((i) => i + 1).join("+")}
                               {a.is_correct ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
                             </span>
                           ) : (

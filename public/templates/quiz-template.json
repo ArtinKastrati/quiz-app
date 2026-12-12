@@ -46,6 +46,21 @@
       "question": "Rrufeja nuk bie kurrë dy herë në të njëjtin vend.",
       "type": "true_false",
       "correct_answer": "E gabuar"
+    },
+    {
+      "question": "Cilët nga këta janë numra çift?",
+      "type": "multiple_choice",
+      "options": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "correct_answers": [
+        "2",
+        "4"
+      ],
+      "select_all": true
     }
   ]
 }

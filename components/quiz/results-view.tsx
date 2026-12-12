@@ -136,7 +136,10 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start justify-between gap-3">
-                      <p className="font-medium leading-6">{item.question}</p>
+                      <p className="font-medium leading-6">
+                        {item.question}
+                        {item.selectAll && <span className="ml-2 text-xs font-bold text-muted">(zgjidh të gjitha)</span>}
+                      </p>
                       {item.isCorrect ? (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900">
                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> E saktë
@@ -149,8 +152,8 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                     </div>
                     <ul className="mt-3 space-y-1.5">
                       {item.options.map((option, oi) => {
-                        const isCorrect = option === item.correct;
-                        const isSelected = option === item.selected;
+                        const isCorrect = item.correct.includes(option);
+                        const isSelected = item.selected.includes(option);
                         return (
                           <li
                             key={oi}

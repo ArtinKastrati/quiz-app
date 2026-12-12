@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
-import { scoreAttempt, storeAttempt, type PlayableQuestion } from "@/lib/attempt";
+import { isSelectAll, scoreAttempt, storeAttempt, type PlayableQuestion } from "@/lib/attempt";
 import { createClient } from "@/lib/supabase/client";
 
 
@@ -24,27 +24,35 @@ interface Props {
 export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
-  const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null));
+  const [answers, setAnswers] = useState<number[][]>(() => questions.map(() => []));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const total = questions.length;
   const question = questions[index];
-  const selected = answers[index];
+  const picked = answers[index];
+  const multi = isSelectAll(question);
+  const answered = picked.length > 0;
   const isLast = index === total - 1;
-  const answeredCount = answers.filter((a) => a !== null).length;
-  const progress = Math.round(((index + (selected !== null ? 1 : 0)) / total) * 100);
+  const answeredCount = answers.filter((a) => a.length > 0).length;
+  const progress = Math.round(((index + (answered ? 1 : 0)) / total) * 100);
 
   const select = useCallback(
     (optionIndex: number) => {
-      setAnswers((prev) => prev.map((a, i) => (i === index ? optionIndex : a)));
+      setAnswers((prev) =>
+        prev.map((a, i) => {
+          if (i !== index) return a;
+          if (!multi) return [optionIndex];
+          return a.includes(optionIndex) ? a.filter((x) => x !== optionIndex) : [...a, optionIndex].sort((x, y) => x - y);
+        }),
+      );
     },
-    [index],
+    [index, multi],
   );
 
   const submit = useCallback(async () => {
-    if (answers.some((a) => a === null)) {
-      const firstUnanswered = answers.findIndex((a) => a === null);
+    if (answers.some((a) => a.length === 0)) {
+      const firstUnanswered = answers.findIndex((a) => a.length === 0);
       setError(`Përgjigju pyetjes ${firstUnanswered + 1} përpara se ta dorëzosh.`);
       setIndex(firstUnanswered);
       return;
@@ -72,11 +80,11 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   }, [answers, questions, quizId, router, userId]);
 
   const next = useCallback(() => {
-    if (selected === null) return;
+    if (!answered) return;
     setError(null);
     if (isLast) submit();
     else setIndex((i) => i + 1);
-  }, [isLast, selected, submit]);
+  }, [isLast, answered, submit]);
 
   // Keyboard: 1–6 / A–F to select, Enter for next, arrow keys to navigate.
   useEffect(() => {
@@ -91,13 +99,13 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
         next();
       } else if (e.key === "ArrowLeft" && index > 0) {
         setIndex((i) => i - 1);
-      } else if (e.key === "ArrowRight" && selected !== null && !isLast) {
+      } else if (e.key === "ArrowRight" && answered && !isLast) {
         setIndex((i) => i + 1);
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, isLast, next, question.options.length, select, selected, submitting]);
+  }, [index, isLast, next, question.options.length, select, answered, submitting]);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -130,7 +138,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
 
       <Card className="p-5 sm:p-7">
         <p className="inline-flex rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-extrabold text-muted">
-          {question.question_type === "true_false" ? "E vërtetë apo e gabuar?" : "Zgjidh përgjigjen"}
+          {question.question_type === "true_false" ? "E vërtetë apo e gabuar?" : multi ? "Zgjidh të gjitha përgjigjet e sakta" : "Zgjidh përgjigjen"}
         </p>
         <h1 className="mt-2 whitespace-pre-wrap text-2xl font-semibold leading-snug sm:text-3xl">{question.question_text}</h1>
         {question.image_url && (
@@ -143,15 +151,15 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
           />
         )}
 
-        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Përgjigjet">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" role={multi ? "group" : "radiogroup"} aria-label="Përgjigjet">
           {question.options.map((option, i) => {
-            const active = selected === i;
+            const active = picked.includes(i);
             const style = ANSWER_STYLES[i];
             return (
               <button
                 key={i}
                 type="button"
-                role="radio"
+                role={multi ? "checkbox" : "radio"}
                 aria-checked={active}
                 onClick={() => select(i)}
                 disabled={submitting}
@@ -159,16 +167,27 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
                   "relative flex min-h-20 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display text-lg font-semibold transition-[transform,opacity] active:translate-y-[3px] active:shadow-none",
                   style.tile,
                   style.text,
-                  selected !== null && !active && "opacity-45",
+                  answered && !active && !multi && "opacity-45",
                   active && "ring-4 ring-ink/70 ring-offset-2 ring-offset-surface dark:ring-white/80",
                 )}
               >
                 <AnswerIcon index={i} className="h-10 w-10" />
                 <span className="min-w-0 flex-1 break-words">{optionLabel(option)}</span>
-                {active && (
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-ink">
-                    <Check className="h-5 w-5" strokeWidth={3.5} />
+                {multi ? (
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border-[3px] border-white",
+                      active ? "bg-white text-ink" : "bg-transparent",
+                    )}
+                  >
+                    {active && <Check className="h-5 w-5" strokeWidth={3.5} />}
                   </span>
+                ) : (
+                  active && (
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-ink">
+                      <Check className="h-5 w-5" strokeWidth={3.5} />
+                    </span>
+                  )
                 )}
               </button>
             );
@@ -180,7 +199,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
         <Button variant="secondary" onClick={() => setIndex((i) => i - 1)} disabled={index === 0 || submitting}>
           <ArrowLeft className="h-4 w-4" aria-hidden /> Mbrapa
         </Button>
-        <Button onClick={next} disabled={selected === null} loading={submitting}>
+        <Button onClick={next} disabled={!answered} loading={submitting}>
           {isLast ? (
             <>
               {!submitting && <Send className="h-4 w-4" aria-hidden />} Dorëzo
@@ -193,7 +212,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
         </Button>
       </div>
       <p className="mt-4 hidden text-center text-[13px] text-muted sm:block">
-        Këshillë: shtyp 1–{question.options.length} për të zgjedhur dhe Enter për të vazhduar.
+        Këshillë: shtyp 1–{question.options.length} për të {multi ? "shënuar përgjigjet" : "zgjedhur"} dhe Enter për të vazhduar.
       </p>
     </div>
   );

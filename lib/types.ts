@@ -24,7 +24,12 @@ export interface QuestionRow {
   question_text: string;
   question_type: QuestionType;
   options: string[];
+  /** First correct option (kept for older code). */
   correct_answer: string;
+  /** Every correct option. */
+  correct_answers: string[];
+  /** Players must pick every correct option (multiple choice with 2+ correct). */
+  select_all: boolean;
   position: number;
   time_limit: number | null;
   points: QuestionPoints;
@@ -56,15 +61,18 @@ export interface QuizSummary {
  * The single internal quiz structure used by the editor, every importer
  * (JSON / CSV / Excel) and the save routine.
  *
- * `correctIndex` points into `options`; it is converted to the option text
- * (`correct_answer`) when saving.
+ * `correct` holds indexes into `options` (one or more correct answers); they
+ * are converted to option text (`correct_answers`) when saving.
  */
 export interface QuestionDraft {
   key: string; // client-only stable key for React lists
   text: string;
   type: QuestionType;
   options: string[];
-  correctIndex: number | null;
+  /** Indexes of the correct options, sorted. Empty until one is marked. */
+  correct: number[];
+  /** With 2+ correct options: players must pick all of them (otherwise any one scores). */
+  selectAll: boolean;
   /** Seconds; null uses the game's default time. */
   timeLimit: number | null;
   points: QuestionPoints;
@@ -83,6 +91,8 @@ export interface QuestionPayload {
   question_type: QuestionType;
   options: string[];
   correct_answer: string;
+  correct_answers: string[];
+  select_all: boolean;
   time_limit: number | null;
   points: QuestionPoints;
   image_url: string | null;

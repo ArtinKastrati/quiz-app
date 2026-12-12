@@ -2,7 +2,9 @@
 import { readFileSync } from "node:fs";
 import * as XLSX from "xlsx";
 import { importCsv, importJson, importXlsx, ImportError } from "../lib/import";
-import { validateDraft } from "../lib/quiz";
+import Papa from "papaparse";
+import { quizToJson, quizToRows } from "../lib/export";
+import { draftToPayload, validateDraft } from "../lib/quiz";
 
 let failed = 0;
 function check(name: string, cond: boolean, extra?: unknown) {
@@ -24,13 +26,14 @@ function expectError(name: string, fn: () => unknown, match: RegExp) {
 console.log("JSON template");
 const j = importJson(readFileSync("public/templates/quiz-template.json", "utf8"), "x");
 check("title", j.draft.title === "Njohuri të përgjithshme");
-check("5 questions", j.draft.questions.length === 5);
+check("6 questions", j.draft.questions.length === 6);
+check("template multi answer", j.draft.questions[5].correct.join() === "0,2" && j.draft.questions[5].selectAll === true);
 check("no warnings", j.warnings.length === 0, j.warnings);
 check("valid draft", validateDraft(j.draft).valid);
-check("q1 correct = Paris", j.draft.questions[0].options[j.draft.questions[0].correctIndex!] === "Parisi");
-check("q3 numeric option text match", j.draft.questions[2].options[j.draft.questions[2].correctIndex!] === "7");
-check("tf options", j.draft.questions[3].options.join() === "E vërtetë,E gabuar" && j.draft.questions[3].correctIndex === 0);
-check("tf false", j.draft.questions[4].correctIndex === 1);
+check("q1 correct = Paris", j.draft.questions[0].options[j.draft.questions[0].correct[0]] === "Parisi");
+check("q3 numeric option text match", j.draft.questions[2].options[j.draft.questions[2].correct[0]] === "7");
+check("tf options", j.draft.questions[3].options.join() === "E vërtetë,E gabuar" && j.draft.questions[3].correct[0] === 0);
+check("tf false", j.draft.questions[4].correct[0] === 1);
 
 console.log("JSON variants");
 const v = importJson(
@@ -43,18 +46,63 @@ const v = importJson(
   "Fallback",
 );
 check("fallback title", v.draft.title === "Fallback");
-check("object options correct flag", v.draft.questions[0].correctIndex === 1);
-check("correct_index", v.draft.questions[1].correctIndex === 2);
-check("boolean tf", v.draft.questions[2].type === "true_false" && v.draft.questions[2].correctIndex === 1);
-check("unmatched answer warns", v.draft.questions[3].correctIndex === null && v.warnings.some((w) => w.includes('"z"')));
+check("object options correct flag", v.draft.questions[0].correct[0] === 1);
+check("correct_index", v.draft.questions[1].correct[0] === 2);
+check("boolean tf", v.draft.questions[2].type === "true_false" && v.draft.questions[2].correct[0] === 1);
+check("unmatched answer warns", v.draft.questions[3].correct.length === 0 && v.warnings.some((w) => w.includes('"z"')));
 check("invalid draft blocked", !validateDraft(v.draft).valid);
 
 console.log("JSON errors");
 
 console.log("Albanian true/false");
 const al = importCsv("question,type,correct_answer\nToka është e rrumbullakët,E vërtetë / E gabuar,E vërtetë\nHëna është yll,v/g,jo\n", "a");
-check("albanian tf type + answers", al.draft.questions.every((q) => q.type === "true_false") && al.draft.questions[0].correctIndex === 0 && al.draft.questions[1].correctIndex === 1, al);
+check("albanian tf type + answers", al.draft.questions.every((q) => q.type === "true_false") && al.draft.questions[0].correct[0] === 0 && al.draft.questions[1].correct[0] === 1, al);
 check("albanian tf no warnings", al.warnings.length === 0, al.warnings);
+
+console.log("several correct answers");
+const mj = importJson(
+  JSON.stringify([
+    { question: "Cilat janë numra çift?", options: ["1", "2", "3", "4"], correct_answers: ["2", "4"], select_all: true },
+    { question: "Ngjyra?", options: [{ text: "e kuqe", correct: true }, { text: "tavolinë" }, { text: "blu", correct: true }] },
+    { question: "Shkronja?", type: "multi_select", options: ["a", "b", "1"], correct: ["a", "b"] },
+    { question: "Indekset", options: ["x", "y", "z"], correct_indexes: [2, 0] },
+  ]),
+  "M",
+);
+check("correct_answers list + select_all", mj.draft.questions[0].correct.join() === "1,3" && mj.draft.questions[0].selectAll === true, mj.draft.questions[0]);
+check("several flagged options", mj.draft.questions[1].correct.join() === "0,2" && mj.draft.questions[1].selectAll === false, mj.draft.questions[1]);
+check("multi_select type", mj.draft.questions[2].type === "multiple_choice" && mj.draft.questions[2].selectAll === true && mj.draft.questions[2].correct.join() === "0,1", mj.draft.questions[2]);
+check("list of indexes", mj.draft.questions[3].correct.join() === "0,2", mj.draft.questions[3]);
+check("multi drafts valid", validateDraft(mj.draft).valid, validateDraft(mj.draft));
+const mp = draftToPayload(mj.draft);
+check("payload lists every correct answer", mp[0].correct_answers.join() === "2,4" && mp[0].correct_answer === "2" && mp[0].select_all === true && mp[1].select_all === false, mp[0]);
+const mc = importCsv(
+  "question,option_1,option_2,option_3,option_4,correct_answer,select_all\n" +
+    "Q1,Parisi,Roma,Berlini,Tirana,A;C,po\n" +
+    "Q2,Parisi,Roma,Berlini,Tirana,Roma | Tirana,\n" +
+    "Q3,1,2,3,4,\"1, 3\",\n" +
+    "Q4,\"1,5\",2,3,4,\"1,5\",\n" +
+    "Q5,a,b,c,d,A;X,\n",
+  "C",
+);
+check("csv A;C + select_all column", mc.draft.questions[0].correct.join() === "0,2" && mc.draft.questions[0].selectAll === true, mc.draft.questions[0]);
+check("csv texts with |", mc.draft.questions[1].correct.join() === "1,3" && mc.draft.questions[1].selectAll === false, mc.draft.questions[1]);
+check("csv numbers with comma", mc.draft.questions[2].correct.join() === "0,2", mc.draft.questions[2]);
+check("csv whole text wins over comma split", mc.draft.questions[3].correct.join() === "0", mc.draft.questions[3]);
+check("csv unknown part warns", mc.draft.questions[4].correct.length === 0 && mc.warnings.some((w) => w.includes("A;X")), mc.warnings);
+const allRight = { ...mj.draft, questions: [{ ...mj.draft.questions[0], correct: [0, 1, 2, 3] }] };
+check("all options correct is rejected", !validateDraft(allRight).valid);
+
+console.log("download round trip");
+{
+  const src = { ...mj.draft, title: "Rrumbullak, me presje", description: "Përshkrim" };
+  src.questions = [...src.questions, ...j.draft.questions];
+  const strip = (d: typeof src) => d.questions.map((q) => ({ text: q.text, type: q.type, options: q.options, correct: q.correct, selectAll: q.selectAll, timeLimit: q.timeLimit, points: q.points, imageUrl: q.imageUrl }));
+  const fromJson = importJson(JSON.stringify(quizToJson(src)), "x");
+  check("json download imports back unchanged", JSON.stringify(strip(fromJson.draft)) === JSON.stringify(strip(src)) && fromJson.draft.title === src.title && fromJson.warnings.length === 0, fromJson.warnings);
+  const fromCsv = importCsv(Papa.unparse(quizToRows(src)), "x");
+  check("excel/csv download imports back unchanged", JSON.stringify(strip(fromCsv.draft)) === JSON.stringify(strip(src)) && fromCsv.draft.title === src.title && fromCsv.draft.description === "Përshkrim" && fromCsv.warnings.length === 0, { w: fromCsv.warnings, a: strip(fromCsv.draft)[0], b: strip(src)[0] });
+}
 
 console.log("question settings");
 const st = importCsv(readFileSync("public/templates/quiz-template.csv", "utf8"), "S");
@@ -77,12 +125,13 @@ expectError("question not object", () => importJson('{"questions":[1]}', "x"), /
 
 console.log("CSV template");
 const c = importCsv(readFileSync("public/templates/quiz-template.csv", "utf8"), "My CSV");
-check("5 questions", c.draft.questions.length === 5);
+check("6 questions", c.draft.questions.length === 6);
+check("csv template multi answer", c.draft.questions[5].correct.join() === "0,2" && c.draft.questions[5].selectAll === true, c.draft.questions[5]);
 check("no warnings", c.warnings.length === 0, c.warnings);
 check("valid", validateDraft(c.draft).valid, validateDraft(c.draft));
-check("letter answer B -> Mars", c.draft.questions[1].options[c.draft.questions[1].correctIndex!] === "Marsi");
+check("letter answer B -> Mars", c.draft.questions[1].options[c.draft.questions[1].correct[0]] === "Marsi");
 check("3 options when 4th empty", c.draft.questions[1].options.length === 3);
-check("tf", c.draft.questions[4].type === "true_false" && c.draft.questions[4].correctIndex === 1);
+check("tf", c.draft.questions[4].type === "true_false" && c.draft.questions[4].correct[0] === 1);
 
 console.log("CSV variants / errors");
 const c2 = importCsv(
@@ -91,12 +140,12 @@ const c2 = importCsv(
 );
 check("semicolon delimiter + BOM", c2.draft.questions.length === 2, c2);
 check("title column", c2.draft.title === "Capitals");
-check("pipe options, case-insensitive answer", c2.draft.questions[0].correctIndex === 1 && c2.draft.questions[0].options.length === 3);
-check("inferred tf from empty options", c2.draft.questions[1].type === "true_false" && c2.draft.questions[1].correctIndex === 0);
+check("pipe options, case-insensitive answer", c2.draft.questions[0].correct[0] === 1 && c2.draft.questions[0].options.length === 3);
+check("inferred tf from empty options", c2.draft.questions[1].type === "true_false" && c2.draft.questions[1].correct[0] === 0);
 const c3 = importCsv("question,a,b,c,correct\nPick 2,1,2,3,2\nPick C,x,y,z,C\nBad,x,y,z,G\n", "f");
-check("a/b/c headers + number text match", c3.draft.questions[0].options[c3.draft.questions[0].correctIndex!] === "2");
-check("letter C", c3.draft.questions[1].correctIndex === 2);
-check("G out of range warns", c3.draft.questions[2].correctIndex === null && c3.warnings.length === 1, c3.warnings);
+check("a/b/c headers + number text match", c3.draft.questions[0].options[c3.draft.questions[0].correct[0]] === "2");
+check("letter C", c3.draft.questions[1].correct[0] === 2);
+check("G out of range warns", c3.draft.questions[2].correct.length === 0 && c3.warnings.length === 1, c3.warnings);
 expectError("missing question column", () => importCsv("foo,bar\n1,2\n", "x"), /question/);
 expectError("missing correct column", () => importCsv("question,option_1,option_2\nQ,a,b\n", "x"), /correct_answer/);
 expectError("header only", () => importCsv("question,option_1,correct_answer\n", "x"), /asnjë pyetje/);
@@ -115,8 +164,8 @@ console.log("XLSX");
   const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer;
   const x = await importXlsx(ab, "Sheet quiz");
   check("2 questions", x.draft.questions.length === 2, x);
-  check("numeric cells", x.draft.questions[0].options.join() === "3,4,5" && x.draft.questions[0].correctIndex === 1);
-  check("bool cell false", x.draft.questions[1].type === "true_false" && x.draft.questions[1].correctIndex === 1, x.draft.questions[1]);
+  check("numeric cells", x.draft.questions[0].options.join() === "3,4,5" && x.draft.questions[0].correct[0] === 1);
+  check("bool cell false", x.draft.questions[1].type === "true_false" && x.draft.questions[1].correct[0] === 1, x.draft.questions[1]);
   check("valid", validateDraft(x.draft).valid);
   try {
     await importXlsx(new TextEncoder().encode("not a workbook at all").buffer as ArrayBuffer, "x");

@@ -9,6 +9,7 @@ const OPTIONS_LIST_KEYS = ["options", "answers", "choices"];
 const TIME_KEYS = ["timelimit", "time", "seconds", "timeseconds"];
 const POINTS_KEYS = ["points", "pointtype"];
 const IMAGE_KEYS = ["imageurl", "image", "img", "picture"];
+const SELECT_ALL_KEYS = ["selectall", "allrequired", "multiselect", "tegjitha"];
 const TITLE_KEYS = ["quiztitle", "title"];
 const DESCRIPTION_KEYS = ["quizdescription", "description"];
 
@@ -30,6 +31,8 @@ function optionColumnOrder(header: string): number | null {
  * `options` may also be a single column with values separated by "|".
  * Optional quiz_title / quiz_description columns set the quiz details, and
  * optional time_limit / points / image_url columns set per-question options.
+ * Several correct answers go in one cell separated by ";" (e.g. "A;C"); an
+ * optional select_all column (yes/no) makes players pick all of them.
  */
 export function parseTable(rows: unknown[][]): { title?: string; description?: string; raw: RawQuestion[] } {
   const nonEmpty = (r: unknown[]) => r.some((c) => cellToString(c) !== "");
@@ -53,6 +56,7 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
   const timeCol = find(TIME_KEYS);
   const pointsCol = find(POINTS_KEYS);
   const imageCol = find(IMAGE_KEYS);
+  const selectAllCol = find(SELECT_ALL_KEYS);
 
   const optionCols = header
     .map((h, i) => ({ i, order: i === correctCol || i === qCol ? null : optionColumnOrder(h) }))
@@ -94,6 +98,7 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
       timeLimit: timeCol >= 0 ? row[timeCol] : undefined,
       points: pointsCol >= 0 ? row[pointsCol] : undefined,
       image: imageCol >= 0 ? row[imageCol] : undefined,
+      selectAll: selectAllCol >= 0 ? row[selectAllCol] : undefined,
     });
   }
 
