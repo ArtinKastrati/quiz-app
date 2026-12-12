@@ -15,6 +15,7 @@ import { clearCredentials, loadCredentials, useLiveSync, useQuestionClock, type 
 import { buzz, sounds } from "@/lib/sound";
 import { CountUp } from "./count-up";
 import { TimerRing } from "./timer-ring";
+import { PlayerReview } from "./player-review";
 import { createClient } from "@/lib/supabase/client";
 
 function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
@@ -310,7 +311,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             ))}
           </ol>
         )}
-        <Link href="/join" className={buttonClasses("secondary", "md", "mx-auto mt-8")}>
+        {creds && <PlayerReview creds={creds} />}
+        <Link href="/join" className={buttonClasses("ghost", "md", "mx-auto mt-6")}>
           Hyr në një lojë tjetër
         </Link>
       </Shell>
@@ -325,7 +327,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         {state.current_index + 1} / {state.total_questions}
       </span>
       {state.status === "question" && ready && leadIn === 0 && (
-        <TimerRing limit={state.time_limit ?? 20} elapsedMs={elapsedMs} remaining={remaining} size={50} stroke={5} className="shadow-[0_4px_0_0_rgb(0_0_0/0.3)]" />
+        <TimerRing key={state.question_started_at ?? ""} limit={state.time_limit ?? 20} elapsedMs={elapsedMs} remaining={remaining} size={50} stroke={5} className="shadow-[0_4px_0_0_rgb(0_0_0/0.3)]" />
       )}
     </div>
   );

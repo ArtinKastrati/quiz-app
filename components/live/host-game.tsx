@@ -241,6 +241,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     [run, game.id, game.current_index],
   );
 
+  const addTime = useCallback(
+    () => run("host_add_time", { p_game_id: game.id, p_index: game.current_index, p_seconds: 10 }),
+    [run, game.id, game.current_index],
+  );
+
   // The main button for the current screen (also on Space / Enter / →).
   const primary = useMemo(() => {
     if (game.status === "lobby") return players.length > 0 ? start : null;
@@ -260,13 +265,15 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && primary && !busy) {
         e.preventDefault();
         primary();
+      } else if ((e.key === "t" || e.key === "T") && game.status === "question" && !busy) {
+        addTime();
       } else if (e.key === "m" || e.key === "M") {
         setSoundEnabled(!soundEnabled());
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [primary, busy]);
+  }, [primary, busy, addTime, game.status]);
 
   async function hostAgain() {
     if (!game.quiz_id) return;
@@ -484,7 +491,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               {game.status === "question" ? (
                 <div className="flex items-center gap-3">
                   <AnsweredPill answered={answers.length} total={players.length} />
-                  <TimerRing limit={limit} elapsedMs={elapsedMs} remaining={remaining} />
+                  <TimerRing key={game.question_started_at ?? ""} limit={limit} elapsedMs={elapsedMs} remaining={remaining} />
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
@@ -588,9 +595,14 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {game.status === "question" ? (
-                <Button variant="secondary" onClick={reveal} disabled={busy}>
-                  <Eye className="h-4 w-4" aria-hidden /> Shfaq përgjigjen
-                </Button>
+                <>
+                  <Button variant="secondary" onClick={addTime} disabled={busy || remaining <= 0 || remaining >= limit} title="Jepu të gjithëve 10 sekonda më shumë (T)">
+                    <Timer className="h-4 w-4" aria-hidden /> +10 sek
+                  </Button>
+                  <Button variant="secondary" onClick={reveal} disabled={busy}>
+                    <Eye className="h-4 w-4" aria-hidden /> Shfaq përgjigjen
+                  </Button>
+                </>
               ) : isLast ? (
                 <Button variant="accent" size="lg" onClick={next} loading={busy}>
                   {!busy && <Trophy className="h-5 w-5" aria-hidden />} Shfaq podiumin
@@ -744,7 +756,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
 
         {game.status !== "finished" && game.status !== "lobby" && (
-          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Hapësira ose → për të vazhduar · F ekran i plotë · M pa zë</p>
+          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda · F ekran i plotë · M pa zë</p>
         )}
       </main>
     </Stage>

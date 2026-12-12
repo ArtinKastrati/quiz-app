@@ -4,6 +4,8 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/Could not create a game code/i, "Nuk u krijua kodi i lojës. Provo përsëri."],
   [/^Game not found/i, "Loja nuk u gjet."],
   [/Invalid answer/i, "Përgjigje e pavlefshme."],
+  [/Could not find the function public\.(host_add_time|player_review)/i, "Kjo veçori kërkon migrimin 0008 në Supabase."],
+  [/The review opens when your game is over/i, "Përgjigjet shihen kur të mbarojë loja."],
   [/Could not choose the best candidate function|Could not find the function public\.submit_answer/i, "Databaza nuk është përditësuar. Mësuesi duhet të ekzekutojë migrimin 0006 në Supabase."],
   [/No game found with that code/i, "Nuk ka lojë me këtë kod. Kontrollo kodin dhe provo përsëri."],
   [/Pick a deadline/i, "Zgjidh një afat nga 5 minuta deri në 60 ditë nga tani."],

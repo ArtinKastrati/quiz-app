@@ -23,6 +23,9 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Account:** change your password, sign out of every device, and reset a forgotten password by email.
 - **Polls (Sondazh):** ask the class's opinion. No correct answer and no points; everyone sees the results, and a poll never breaks an answer streak.
 - **Upload pictures** for a question from your computer or phone, drag them in, or paste them with Ctrl+V. Photos are shrunk before upload so they load fast. Pasting a link still works.
+- **Print or save as PDF:** a clean test sheet from any quiz (menu → Printo / PDF), with a name line and the answer key on its own page, marked on the questions, or left out.
+- **Extra time:** during a live question the host can give everyone 10 more seconds (button or **T**), up to the question's full time.
+- **Answer review for players:** when the game is over, players can open "Shiko përgjigjet e mia" on their phone to see every question with their answer and the correct one.
 - **Builder tools:** undo and redo (Ctrl+Z / Ctrl+Shift+Z), paste many questions at once as plain text (mark the correct answer with `*`), copy questions from your other quizzes, and keyboard shortcuts (press `?` in the builder to see them).
 - **Autosave in the builder:** unsaved work is kept in the browser, and the builder offers to bring it back after a crash, a closed tab or a reload.
 - **Delete reports** of games you no longer need. The quiz list can be searched and sorted.
@@ -56,7 +59,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap, 0008 extra time + answer review
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -82,6 +85,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 5. [`supabase/migrations/0005_multiple_answers.sql`](supabase/migrations/0005_multiple_answers.sql): several correct answers per question ("any one" or "pick all"), deleting reports
 6. [`supabase/migrations/0006_polls_and_images.sql`](supabase/migrations/0006_polls_and_images.sql): poll questions, and the `quiz-images` Storage bucket for uploading pictures
 7. [`supabase/migrations/0007_points_cap.sql`](supabase/migrations/0007_points_cap.sql): live scoring tops out at 1000 points (2000 on double points)
+8. [`supabase/migrations/0008_extra_time_and_review.sql`](supabase/migrations/0008_extra_time_and_review.sql): "+10 sek" for the host and the answer review for players
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 
@@ -94,7 +98,7 @@ This creates:
 | `questions`    | Text, type, `options` (JSONB), correct answer, position   |
 | `quiz_results` | Score, total, percentage per attempt (`user_id` nullable) |
 
-It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges, and 0005 adds several correct answers per question and deleting reports. Run each file once, in order. Migrations 0005 and later can be run again, in order. Migrations 0001–0004 refuse to run on a database that already has 0005, because they would replace newer functions: for example `save_quiz` would then drop extra correct answers. If an older file was re-run before this check existed, run 0005, 0006 and 0007 again, in that order.
+It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges, and 0005 adds several correct answers per question and deleting reports. Run each file once, in order. Migrations 0005 and later can be run again, in order. Migrations 0001–0004 refuse to run on a database that already has 0005, because they would replace newer functions: for example `save_quiz` would then drop extra correct answers. If an older file was re-run before this check existed, run 0005 and every later file again, in order.
 
 If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
 

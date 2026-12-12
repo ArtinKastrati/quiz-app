@@ -5,8 +5,8 @@ do $guard$
 begin
   if exists (select 1 from information_schema.columns
               where table_schema = 'public' and table_name = 'questions' and column_name = 'correct_answers') then
-    raise exception 'Old migration: this database already has migration 0005 or later. Do not run 0001-0004 again. To repair, run 0005, 0006 and 0007 in order.'
-      using hint = 'Migrim i vjetër: databaza ka tashmë migrimet e reja. Mos i ekzekuto sërish 0001-0004. Për ta rregulluar, ekzekuto 0005, 0006 dhe 0007 me radhë.';
+    raise exception 'Old migration: this database already has migration 0005 or later. Do not run 0001-0004 again. To repair, run 0005 and every later migration again, in order.'
+      using hint = 'Migrim i vjetër: databaza ka tashmë migrimet e reja. Mos i ekzekuto sërish 0001-0004. Për ta rregulluar, ekzekuto sërish 0005 dhe të gjitha migrimet pas tij, me radhë.';
   end if;
 end
 $guard$;

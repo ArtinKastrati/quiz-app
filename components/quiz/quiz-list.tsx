@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2, Printer } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
 import { QuizCover } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
@@ -234,6 +234,12 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                         icon: FileJson,
                         onSelect: () => downloadQuiz(quiz, "json"),
                         disabled: downloading !== null || quiz.question_count === 0,
+                      },
+                      {
+                        label: "Printo / PDF",
+                        icon: Printer,
+                        onSelect: () => window.open(`/print/${quiz.id}`, "_blank", "noopener"),
+                        disabled: quiz.question_count === 0,
                       },
                       { label: "Fshi", icon: Trash2, onSelect: () => setPendingDelete(quiz), danger: true },
                     ]}

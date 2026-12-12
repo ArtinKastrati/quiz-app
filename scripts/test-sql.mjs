@@ -387,5 +387,48 @@ ok("0001-0004 refuse to re-run on an updated database", oldRefused.length === fi
 r = await as(A, "select save_quiz(null, 'Pick all', '', $1::jsonb) as id", [JSON.stringify([{ question_text: "Planets?", question_type: "multiple_choice", options: ["Mars", "Moon", "Venus"], correct_answer: "Mars", correct_answers: ["Mars", "Venus"], select_all: true }])]);
 r = await as(A, "select correct_answers, select_all from questions where quiz_id = $1", [r.rows[0].id]);
 ok("several correct answers still saved after the re-run attempt", JSON.stringify(r.rows[0].correct_answers) === '["Mars","Venus"]' && r.rows[0].select_all === true, r.rows);
+// ---- Extra time and the answer review (0008)
+console.log("extra time + review");
+{
+  const tq = (await as(A, "select save_quiz(null, 'Koha', '', $1::jsonb) as id", [JSON.stringify([
+    { question_text: "Sa është 2+2?", question_type: "multiple_choice", options: ["3", "4", "5"], correct_answer: "4" },
+    { question_text: "Planetë?", question_type: "multiple_choice", options: ["Marsi", "Hëna", "Venusi"], correct_answer: "Marsi", correct_answers: ["Marsi", "Venusi"], select_all: true },
+  ])])).rows[0].id;
+  const tg = (await as(A, "select host_create_game($1, 20) as id", [tq])).rows[0].id;
+  const tcode = (await as(A, "select code from live_games where id=$1", [tg])).rows[0].code;
+  const tp = (await as(null, "select join_game($1, 'Rina') as j", [tcode])).rows[0].j;
+  r = await as(null, "select player_review($1, $2) as r", [tp.player_id, tp.token]);
+  ok("review closed before the game is over", /review opens/i.test(r.error ?? ""), r);
+  r = await as(B, "select host_add_time($1, 0)", [tg]);
+  ok("only the host can add time", !!r.error, r);
+  await as(A, "select host_next($1, -1)", [tg]);
+  await db.exec("reset role");
+  await db.query("update live_games set question_started_at = clock_timestamp() - interval '15 seconds' where id=$1", [tg]);
+  await as(A, "select host_add_time($1, 0, 10)", [tg]);
+  await db.exec("reset role");
+  r = await db.query("select extract(epoch from (clock_timestamp() - question_started_at)) as e from live_games where id=$1", [tg]);
+  ok("+10 s: 15 s elapsed becomes about 5 s", r.rows[0].e > 4 && r.rows[0].e < 6.5, r.rows);
+  await db.query("update live_games set question_started_at = clock_timestamp() - interval '3 seconds' where id=$1", [tg]);
+  await as(A, "select host_add_time($1, 0, 10)", [tg]);
+  await db.exec("reset role");
+  r = await db.query("select extract(epoch from (clock_timestamp() - question_started_at)) as e from live_games where id=$1", [tg]);
+  ok("+10 s never goes past the full time limit", r.rows[0].e >= 0 && r.rows[0].e < 1, r.rows);
+  r = await as(A, "select host_add_time($1, 1, 10)", [tg]);
+  ok("adding time to another question does nothing", !r.error, r);
+  await as(null, "select submit_answer($1,$2,0,1)", [tp.player_id, tp.token]);
+  await as(A, "select host_reveal($1, 0)", [tg]);
+  await as(A, "select host_next($1, 0)", [tg]); await skipLead(tg);
+  await as(null, "select submit_answer($1,$2,1,null,$3::int[])", [tp.player_id, tp.token, "{0}"]);
+  await as(A, "select host_reveal($1, 1)", [tg]);
+  await as(A, "select host_next($1, 1)", [tg]);
+  r = await as(null, "select player_review($1, $2) as r", [tp.player_id, tp.token]);
+  const rv = r.rows?.[0]?.r;
+  ok("review lists both questions", Array.isArray(rv) && rv.length === 2, r);
+  ok("review q1: right answer, picked, points", rv?.[0]?.is_correct === true && JSON.stringify(rv[0].picked) === "[1]" && JSON.stringify(rv[0].correct_indexes) === "[1]" && rv[0].points > 0, rv?.[0]);
+  ok("review q2: pick-all, wrong, both corrects shown", rv?.[1]?.is_correct === false && rv[1].select_all === true && JSON.stringify(rv[1].correct_indexes) === "[0,2]" && JSON.stringify(rv[1].picked) === "[0]", rv?.[1]);
+  r = await as(null, "select player_review($1, $2) as r", [tp.player_id, "00000000-0000-0000-0000-000000000000"]);
+  ok("review needs the player's token", !!r.error, r);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);
