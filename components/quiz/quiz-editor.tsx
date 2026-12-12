@@ -2,14 +2,15 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Check, CheckCheck, CircleCheck, Copy, ImageIcon, ListChecks, Plus, Save, Settings2, Star, Timer, ToggleLeft, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, Copy, History, ListChecks, Plus, Save, Settings2, Star, Timer, ToggleLeft, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand";
+import { ImagePicker } from "./image-picker";
 import { ANSWER_STYLES, AnswerIcon } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
-import { changeQuestionType, draftToPayload, emptyQuestion, isImageUrl, newKey, removeOption as withoutOption, toggleCorrect, validateDraft } from "@/lib/quiz";
+import { changeQuestionType, draftToPayload, emptyQuestion, formatDateTime, newKey, removeOption as withoutOption, toggleCorrect, validateDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_OPTIONS, MIN_OPTIONS, QUESTION_TIME_LIMITS, type QuestionDraft, type QuestionPoints, type QuestionType, type QuizDraft } from "@/lib/types";
 
@@ -23,11 +24,36 @@ interface Props {
   /** Extra content above the canvas, e.g. import warnings. */
   notice?: React.ReactNode;
   onCancel?: () => void;
+  /** Keep unsaved work in this browser under this key (e.g. "new" or "edit:<id>"). */
+  autosaveKey?: string;
+}
+
+interface SavedDraft {
+  draft: QuizDraft;
+  savedAt: string;
+}
+
+/** The draft without React keys, to tell whether two drafts differ. */
+const comparable = (d: QuizDraft) => JSON.stringify({ ...d, questions: d.questions.map(({ key: _key, ...q }) => q) });
+
+function readSavedDraft(storageKey: string): SavedDraft | null {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(storageKey) ?? "null") as SavedDraft | null;
+    const ok =
+      parsed?.draft &&
+      Array.isArray(parsed.draft.questions) &&
+      parsed.draft.questions.length > 0 &&
+      parsed.draft.questions.every((q) => Array.isArray(q?.options) && Array.isArray(q?.correct));
+    return ok ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 const TYPE_LABEL: Record<QuestionType, string> = {
   multiple_choice: "Zgjedhje e shumëfishtë",
   true_false: "E vërtetë / E gabuar",
+  poll: "Sondazh",
 };
 
 function formatSeconds(t: number) {
@@ -35,7 +61,7 @@ function formatSeconds(t: number) {
   return `${t} sek`;
 }
 
-export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validateOnMount = false, notice, onCancel }: Props) {
+export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validateOnMount = false, notice, onCancel, autosaveKey }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<QuizDraft>(initial);
   const [current, setCurrent] = useState(0);
@@ -47,6 +73,43 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [showNotice, setShowNotice] = useState(true);
   const titleRef = useRef<HTMLInputElement>(null);
+  const storageKey = autosaveKey ? `quizzo-draft:${autosaveKey}` : null;
+  const [restorable, setRestorable] = useState<SavedDraft | null>(null);
+
+  // Offer to bring back work that was not saved last time.
+  useEffect(() => {
+    if (!storageKey) return;
+    const saved = readSavedDraft(storageKey);
+    if (saved && comparable(saved.draft) !== comparable(initial)) setRestorable(saved);
+    else if (saved) localStorage.removeItem(storageKey);
+    // Only on first load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  // Keep unsaved changes in this browser while editing.
+  useEffect(() => {
+    if (!storageKey || !dirty) return;
+    const id = window.setTimeout(() => {
+      try {
+        localStorage.setItem(storageKey, JSON.stringify({ draft, savedAt: new Date().toISOString() } satisfies SavedDraft));
+      } catch {
+        // Storage full or disabled: nothing to do.
+      }
+    }, 600);
+    return () => window.clearTimeout(id);
+  }, [draft, dirty, storageKey]);
+
+  function forgetSavedDraft() {
+    if (storageKey) localStorage.removeItem(storageKey);
+  }
+
+  function restoreDraft() {
+    if (!restorable) return;
+    setDraft({ ...restorable.draft, questions: restorable.draft.questions.map((q) => ({ ...q, key: newKey() })) });
+    setCurrent(0);
+    setDirty(true);
+    setRestorable(null);
+  }
 
   const validation = useMemo(() => validateDraft(draft), [draft]);
   const invalidCount = Object.keys(validation.questionErrors).length;
@@ -103,7 +166,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
       const fresh = emptyQuestion(type);
       // New questions keep the timer and points of the current one.
       fresh.timeLimit = q?.timeLimit ?? null;
-      fresh.points = q?.points ?? 1;
+      if (type !== "poll") fresh.points = q && q.type !== "poll" ? q.points : 1;
       questions.splice(at, 0, fresh);
       return { ...d, questions };
     });
@@ -152,6 +215,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
   function leave() {
     if (dirty && !window.confirm("Ke ndryshime të paruajtura. Të dalësh pa i ruajtur?")) return;
     setDirty(false);
+    forgetSavedDraft();
     if (onCancel) onCancel();
     else router.back();
   }
@@ -179,6 +243,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
       });
       if (error) throw error;
       setDirty(false);
+      forgetSavedDraft();
       const id = (data as string) ?? quizId;
       router.push(`/quizzes?saved=${encodeURIComponent(id)}`);
       router.refresh();
@@ -194,8 +259,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
 
   const titleMissing = showErrors && !draft.title.trim();
   const multi = q.type === "multiple_choice" && q.correct.length > 1;
-  const image = q.imageUrl.trim();
-  const imageValid = image && isImageUrl(image);
+  const poll = q.type === "poll";
   const timeOptions = [...new Set([...QUESTION_TIME_LIMITS, ...(q.timeLimit ? [q.timeLimit] : [])])].sort((a, b) => a - b);
 
   return (
@@ -274,7 +338,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   >
                     <span className="flex items-center justify-between text-[12px] font-extrabold text-muted">
                       <span>
-                        {i + 1}. {item.type === "true_false" ? "V / G" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
+                        {i + 1}. {item.type === "true_false" ? "V / G" : item.type === "poll" ? "Sondazh" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
                       </span>
                       {hasError ? (
                         <AlertTriangle className="h-3.5 w-3.5 text-red-500" aria-label="Ka gabime" />
@@ -335,6 +399,19 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                     <span className="block text-[13px] text-muted">Dy përgjigje</span>
                   </span>
                 </button>
+                <button
+                  type="button"
+                  onClick={() => addQuestion("poll")}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-amber-100 p-2 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
+                    <BarChart3 className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">Sondazh</span>
+                    <span className="block text-[13px] text-muted">Pyet mendimin, pa pikë</span>
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -355,6 +432,28 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   <X className="h-4 w-4" />
                 </button>
               </div>
+            )}
+            {restorable && (
+              <Alert tone="info" title="Ke ndryshime të paruajtura">
+                <p>
+                  U gjet një version i paruajtur nga {formatDateTime(restorable.savedAt)} ({restorable.draft.questions.length} pyetje).
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  <Button size="sm" onClick={restoreDraft}>
+                    <History className="h-4 w-4" aria-hidden /> Rikthe
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => {
+                      forgetSavedDraft();
+                      setRestorable(null);
+                    }}
+                  >
+                    Hidhe
+                  </Button>
+                </div>
+              </Alert>
             )}
             {saveError && <Alert tone="error" title="Ruajtja dështoi">{saveError}</Alert>}
             {showErrors && validation.quizErrors.length > 0 && (
@@ -382,42 +481,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
 
             {/* Image */}
             <div className="flex justify-center">
-              {imageValid ? (
-                <div className="group relative">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={image}
-                    alt=""
-                    referrerPolicy="no-referrer"
-                    className="max-h-56 rounded-2xl border-2 border-border bg-surface object-contain shadow-card"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setQuestion({ imageUrl: "" })}
-                    className="absolute right-2 top-2 rounded-xl bg-white/90 p-1.5 text-red-600 shadow hover:bg-white"
-                    aria-label="Hiq foton"
-                    title="Hiq foton"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              ) : (
-                <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-border-strong bg-surface/60 px-5 py-5 text-center">
-                  <ImageIcon className="h-7 w-7 text-muted" aria-hidden />
-                  <input
-                    value={q.imageUrl}
-                    onChange={(e) => setQuestion({ imageUrl: e.target.value })}
-                    placeholder="Ngjit lidhjen e një fotoje (https://…)"
-                    aria-label="Lidhja e fotos"
-                    maxLength={2000}
-                    className={cn(
-                      "h-10 w-full rounded-xl border-2 bg-surface px-3 text-center text-[14px] focus:border-indigo-500 focus:outline-none",
-                      image && !imageValid ? "border-red-400" : "border-border",
-                    )}
-                  />
-                  <p className="text-[13px] text-muted">Opsionale. Fotoja shfaqet në ekranin e madh.</p>
-                </div>
-              )}
+              <ImagePicker key={q.key} value={q.imageUrl} onChange={(imageUrl) => setQuestion({ imageUrl })} />
             </div>
 
             {/* Answers */}
@@ -460,24 +524,26 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                         <X className="h-4 w-4" />
                       </button>
                     )}
-                    <button
-                      type="button"
-                      onClick={() => setQuestion((old) => toggleCorrect(old, i))}
-                      aria-pressed={correct}
-                      aria-label={`Shëno përgjigjen ${i + 1} si të saktë`}
-                      title={correct ? (tf ? "Përgjigja e saktë" : "E saktë: kliko për ta hequr") : "Shëno si të saktë"}
-                      className={cn(
-                        "flex h-10 w-10 shrink-0 items-center justify-center border-[3px] transition-transform active:scale-90",
-                        tf ? "rounded-full" : "rounded-xl",
-                        correct ? "border-white bg-lime-400 text-ink" : "border-white/80 bg-transparent hover:bg-white/20",
+                    {!poll && (
+                      <button
+                        type="button"
+                        onClick={() => setQuestion((old) => toggleCorrect(old, i))}
+                        aria-pressed={correct}
+                        aria-label={`Shëno përgjigjen ${i + 1} si të saktë`}
+                        title={correct ? (tf ? "Përgjigja e saktë" : "E saktë: kliko për ta hequr") : "Shëno si të saktë"}
+                        className={cn(
+                          "flex h-10 w-10 shrink-0 items-center justify-center border-[3px] transition-transform active:scale-90",
+                          tf ? "rounded-full" : "rounded-xl",
+                          correct ? "border-white bg-lime-400 text-ink" : "border-white/80 bg-transparent hover:bg-white/20",
                       )}
                     >
                       {correct && <Check className="h-6 w-6" strokeWidth={3.5} />}
                     </button>
+                    )}
                   </div>
                 );
               })}
-              {q.type === "multiple_choice" && q.options.length < MAX_OPTIONS && (
+              {q.type !== "true_false" && q.options.length < MAX_OPTIONS && (
                 <button
                   type="button"
                   onClick={() => setQuestion((old) => ({ ...old, options: [...old.options, ""] }))}
@@ -511,9 +577,11 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
             ) : (
               <p className="flex items-center justify-center gap-1.5 text-center text-[14px] text-muted">
                 <CircleCheck className="h-4 w-4 shrink-0" aria-hidden />
-                {q.type === "true_false"
-                  ? "Kliko rrethin te përgjigja e saktë."
-                  : "Kliko katrorin te përgjigja e saktë. Mund të shënosh më shumë se një."}
+                {poll
+                  ? "Sondazh: nuk ka përgjigje të saktë dhe nuk jep pikë. Klasa sheh se çfarë mendojnë të tjerët."
+                  : q.type === "true_false"
+                    ? "Kliko rrethin te përgjigja e saktë."
+                    : "Kliko katrorin te përgjigja e saktë. Mund të shënosh më shumë se një."}
               </p>
             )}
           </div>
@@ -562,27 +630,31 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
               <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wide text-muted">
                 <Star className="h-3.5 w-3.5" aria-hidden /> Pikët
               </span>
-              <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Pikët">
-                {([
-                  [1, "Normale"],
-                  [2, "Dyfishe"],
-                  [0, "Pa pikë"],
-                ] as [QuestionPoints, string][]).map(([value, label]) => (
-                  <button
-                    key={value}
-                    type="button"
-                    role="radio"
-                    aria-checked={q.points === value}
-                    onClick={() => setQuestion({ points: value })}
-                    className={cn(
-                      "rounded-lg px-1 py-2 text-[13px] font-extrabold transition-colors",
-                      q.points === value ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg",
-                    )}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
+              {poll ? (
+                <p className="rounded-xl bg-surface-2 px-3 py-2.5 text-[13px] font-bold text-muted">Sondazhet nuk japin pikë.</p>
+              ) : (
+                <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Pikët">
+                  {([
+                    [1, "Normale"],
+                    [2, "Dyfishe"],
+                    [0, "Pa pikë"],
+                  ] as [QuestionPoints, string][]).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      role="radio"
+                      aria-checked={q.points === value}
+                      onClick={() => setQuestion({ points: value })}
+                      className={cn(
+                        "rounded-lg px-1 py-2 text-[13px] font-extrabold transition-colors",
+                        q.points === value ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg",
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 

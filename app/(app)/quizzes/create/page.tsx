@@ -5,5 +5,5 @@ import { emptyQuiz } from "@/lib/quiz";
 export const metadata: Metadata = { title: "Krijo kuiz" };
 
 export default function CreateQuizPage() {
-  return <QuizEditor initial={emptyQuiz()} saveLabel="Ruaj kuizin" />;
+  return <QuizEditor initial={emptyQuiz()} saveLabel="Ruaj kuizin" autosaveKey="new" />;
 }

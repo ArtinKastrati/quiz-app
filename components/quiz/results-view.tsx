@@ -140,7 +140,11 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                         {item.question}
                         {item.selectAll && <span className="ml-2 text-xs font-bold text-muted">(zgjidh të gjitha)</span>}
                       </p>
-                      {item.isCorrect ? (
+                      {item.poll ? (
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-900">
+                          Sondazh
+                        </span>
+                      ) : item.isCorrect ? (
                         <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-medium text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:ring-emerald-900">
                           <CheckCircle2 className="h-3.5 w-3.5" aria-hidden /> E saktë
                         </span>
@@ -154,6 +158,21 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                       {item.options.map((option, oi) => {
                         const isCorrect = item.correct.includes(option);
                         const isSelected = item.selected.includes(option);
+                        if (item.poll) {
+                          return (
+                            <li
+                              key={oi}
+                              className={cn(
+                                "flex items-center gap-2 rounded-md px-3 py-1.5 text-sm",
+                                isSelected ? "bg-amber-50 font-semibold text-amber-900 dark:bg-amber-950/40 dark:text-amber-100" : "text-muted",
+                              )}
+                            >
+                              <Circle className={cn("h-4 w-4 shrink-0", isSelected ? "fill-current" : "opacity-40")} aria-hidden />
+                              <span className="min-w-0 break-words">{optionLabel(option)}</span>
+                              {isSelected && <span className="ml-auto shrink-0 text-xs font-medium">Zgjedhja jote</span>}
+                            </li>
+                          );
+                        }
                         return (
                           <li
                             key={oi}

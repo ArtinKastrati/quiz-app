@@ -93,10 +93,19 @@ check("csv unknown part warns", mc.draft.questions[4].correct.length === 0 && mc
 const allRight = { ...mj.draft, questions: [{ ...mj.draft.questions[0], correct: [0, 1, 2, 3] }] };
 check("all options correct is rejected", !validateDraft(allRight).valid);
 
+console.log("polls");
+const pj = importJson(JSON.stringify({ questions: [{ question: "Stina?", type: "poll", options: ["Vera", "Dimri"], points: "double" }] }), "x");
+check("json poll: no correct, no points, no warnings", pj.draft.questions[0].type === "poll" && pj.draft.questions[0].correct.length === 0 && pj.draft.questions[0].points === 0 && pj.warnings.length === 0, pj);
+check("poll draft valid", validateDraft(pj.draft).valid, validateDraft(pj.draft));
+const pp = draftToPayload(pj.draft)[0];
+check("poll payload", pp.correct_answer === null && pp.correct_answers.length === 0 && pp.points === 0 && pp.select_all === false, pp);
+const pc = importCsv("question,type,option_1,option_2,option_3,correct_answer\nÇfarë të pëlqen?,Sondazh,Futboll,Basketboll,Shah,\n", "x");
+check("csv 'Sondazh' type", pc.draft.questions[0].type === "poll" && pc.draft.questions[0].options.length === 3 && pc.warnings.length === 0, pc);
+
 console.log("download round trip");
 {
   const src = { ...mj.draft, title: "Rrumbullak, me presje", description: "Përshkrim" };
-  src.questions = [...src.questions, ...j.draft.questions];
+  src.questions = [...src.questions, ...j.draft.questions, ...pj.draft.questions];
   const strip = (d: typeof src) => d.questions.map((q) => ({ text: q.text, type: q.type, options: q.options, correct: q.correct, selectAll: q.selectAll, timeLimit: q.timeLimit, points: q.points, imageUrl: q.imageUrl }));
   const fromJson = importJson(JSON.stringify(quizToJson(src)), "x");
   check("json download imports back unchanged", JSON.stringify(strip(fromJson.draft)) === JSON.stringify(strip(src)) && fromJson.draft.title === src.title && fromJson.warnings.length === 0, fromJson.warnings);

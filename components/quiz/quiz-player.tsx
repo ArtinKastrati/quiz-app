@@ -62,6 +62,8 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
     const attempt = scoreAttempt(quizId, questions, answers);
 
     try {
+      // A quiz made only of polls has no score to save.
+      if (attempt.total === 0) throw new Error("no scored questions");
       const { error } = await createClient().from("quiz_results").insert({
         quiz_id: quizId,
         user_id: userId,
@@ -138,7 +140,13 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
 
       <Card className="p-5 sm:p-7">
         <p className="inline-flex rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-extrabold text-muted">
-          {question.question_type === "true_false" ? "E vërtetë apo e gabuar?" : multi ? "Zgjidh të gjitha përgjigjet e sakta" : "Zgjidh përgjigjen"}
+          {question.question_type === "true_false"
+            ? "E vërtetë apo e gabuar?"
+            : question.question_type === "poll"
+              ? "Sondazh: zgjidh mendimin tënd"
+              : multi
+                ? "Zgjidh të gjitha përgjigjet e sakta"
+                : "Zgjidh përgjigjen"}
         </p>
         <h1 className="mt-2 whitespace-pre-wrap text-2xl font-semibold leading-snug sm:text-3xl">{question.question_text}</h1>
         {question.image_url && (

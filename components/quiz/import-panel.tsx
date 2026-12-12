@@ -161,8 +161,8 @@ export function ImportPanel() {
               <code>option_1</code> … <code>option_6</code> dhe <code>correct_answer</code>. Përdoret fleta e parë.
             </li>
             <li>
-              <span className="font-bold text-fg">Llojet:</span> <code>multiple_choice</code> (2–6 përgjigje) ose <code>true_false</code>{" "}
-              (pa përgjigje, mjafton <code>E vërtetë</code> / <code>E gabuar</code>).
+              <span className="font-bold text-fg">Llojet:</span> <code>multiple_choice</code> (2–6 përgjigje), <code>true_false</code>{" "}
+              (pa përgjigje, mjafton <code>E vërtetë</code> / <code>E gabuar</code>) ose <code>poll</code> (sondazh, pa përgjigje të saktë).
             </li>
             <li>
               <span className="font-bold text-fg">Opsionale:</span> <code>time_limit</code> (5–240 sekonda), <code>points</code>{" "}

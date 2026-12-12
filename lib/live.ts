@@ -9,7 +9,7 @@ export type GameMode = "live" | "challenge";
 
 export interface LiveQuestion {
   text: string;
-  type: "multiple_choice" | "true_false";
+  type: "multiple_choice" | "true_false" | "poll";
   options: string[];
   correct?: string;
   /** Every correct option (snapshots from older games only have `correct`). */
@@ -73,7 +73,7 @@ export interface LiveAnswer {
   option_index: number;
   /** Every option picked (null for answers saved before this existed). */
   option_indexes?: number[] | null;
-  is_correct: boolean;
+  is_correct: boolean | null;
   points: number;
 }
 

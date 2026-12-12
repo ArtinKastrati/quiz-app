@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
+import { ArrowRight, BarChart3, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Stage } from "./stage";
@@ -101,6 +101,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     if (!state || questionKey === lastSound.current) return;
     lastSound.current = questionKey;
     if (state.status === "reveal") {
+      if (state.question?.type === "poll") return; // nothing right or wrong
       if (state.my_answer?.is_correct) sounds.correct();
       else sounds.wrong();
     } else if (state.status === "finished" && state.rank <= 3) {
@@ -311,6 +312,49 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     </div>
   );
 
+  // ---------------- Reveal: poll ----------------
+  if (state.status === "reveal" && q.type === "poll") {
+    return (
+      <Shell state={state}>
+        {header}
+        <Centered>
+          <div className="w-full animate-[pop_0.4s_ease-out] rounded-[28px] bg-white/15 p-8 text-white shadow-[0_8px_0_0_rgb(0_0_0/0.25)]">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-300 text-[#2a1800]">
+              <BarChart3 className="h-9 w-9" aria-hidden />
+            </div>
+            <p className="mt-4 font-display text-4xl font-bold">{mine ? "Faleminderit!" : "Pa përgjigje"}</p>
+            <p className="mt-2 text-lg opacity-90">
+              {mine ? (
+                <>
+                  Zgjodhe:{" "}
+                  <span className="font-bold">
+                    {(mine.option_indexes?.length ? mine.option_indexes : [mine.option_index]).map((i) => optionLabel(q.options[i])).join(", ")}
+                  </span>
+                </>
+              ) : (
+                "Ky ishte një sondazh, pa pikë."
+              )}
+            </p>
+            <p className="mt-3 text-white/70">Shiko ekranin e madh për rezultatet.</p>
+          </div>
+          <p className="mt-7 font-display text-2xl text-white">
+            Je në vendin e <span className="font-bold text-lime-300">{state.rank}</span> me <span className="font-bold tabular-nums">{state.score}</span> pikë
+          </p>
+          {challenge ? (
+            <Button variant="accent" size="lg" className="mt-8 h-14 px-10 text-xl" onClick={challengeNext} loading={advancing}>
+              {state.current_index + 1 >= state.total_questions ? "Shiko rezultatin" : "Pyetja tjetër"}
+              {!advancing && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
+            </Button>
+          ) : (
+            <p className="mt-8 inline-flex items-center gap-2 text-white/70">
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Në pritje të pyetjes tjetër…
+            </p>
+          )}
+        </Centered>
+      </Shell>
+    );
+  }
+
   // ---------------- Reveal ----------------
   if (state.status === "reveal") {
     const correct = mine?.is_correct === true;
@@ -385,8 +429,12 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         {header}
         <Centered>
           <p className="font-display text-2xl font-semibold text-lime-300">Bëhu gati!</p>
-          {q.points === 2 && (
-            <p className="mt-3 -rotate-2 rounded-full bg-[#ffbf1f] px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Pikë të dyfishta!</p>
+          {q.type === "poll" ? (
+            <p className="mt-3 -rotate-2 rounded-full bg-amber-300 px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Sondazh: thuaj mendimin tënd</p>
+          ) : (
+            q.points === 2 && (
+              <p className="mt-3 -rotate-2 rounded-full bg-[#ffbf1f] px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Pikë të dyfishta!</p>
+            )
           )}
           <p className="mt-5 font-display text-2xl font-semibold text-white">{q.text}</p>
           <div
@@ -447,6 +495,11 @@ export function PlayerGame({ gameId }: { gameId: string }) {
       {q.image_url && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={q.image_url} alt="" referrerPolicy="no-referrer" className="mx-auto mt-4 max-h-44 w-full rounded-2xl object-contain" />
+      )}
+      {q.type === "poll" && (
+        <p className="mt-4 self-center rounded-full bg-amber-300 px-4 py-1 text-center font-display font-bold text-[#2a1800]">
+          Sondazh: s&apos;ka përgjigje të gabuar
+        </p>
       )}
       {q.select_all && (
         <p className="mt-4 self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display font-bold text-ink">

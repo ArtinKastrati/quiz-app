@@ -200,6 +200,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   const correctSet = useMemo(() => correctIndexes(question), [question]);
   const selectAll = isSelectAllQuestion(question);
+  const poll = question?.type === "poll";
   const joinUrl = origin ? `${origin.replace(/^https?:\/\//, "")}/join` : "/join";
 
   const start = useCallback(() => run("host_next", { p_game_id: game.id, p_from_index: -1 }), [run, game.id]);
@@ -425,7 +426,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             <p className="font-display text-xl font-semibold text-lime-300">
               Pyetja {game.current_index + 1} nga {total}
             </p>
-            <PointsBadge points={question.points} className="mt-3" />
+            <PointsBadge points={question.points} poll={question.type === "poll"} className="mt-3" />
             <h1 className="mt-6 max-w-4xl text-4xl font-bold leading-tight text-white sm:text-6xl">{question.text}</h1>
             <div
               key={leadIn}
@@ -444,7 +445,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 <p className="font-display text-lg font-semibold text-white/80">
                   Pyetja {game.current_index + 1} nga {total}
                 </p>
-                <PointsBadge points={question.points} />
+                <PointsBadge points={question.points} poll={poll} />
               </div>
               {game.status === "question" ? (
                 <div
@@ -459,7 +460,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 </div>
               ) : (
                 <span className="rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
-                  {correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
+                  {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
                 </span>
               )}
             </div>
@@ -488,7 +489,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               {game.status === "reveal" ? (
                 <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Sa u përgjigjën për secilën">
                   {question.options.map((option, i) => (
-                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", !correctSet.includes(i) && "opacity-40")}>
+                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", !poll && !correctSet.includes(i) && "opacity-40")}>
                       <span className="mb-1.5 flex items-center gap-1 font-display text-2xl font-bold tabular-nums text-white">
                         {correctSet.includes(i) && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
                         {counts[i]}
@@ -521,7 +522,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                       "relative flex min-h-20 items-center gap-4 overflow-hidden rounded-2xl px-5 py-3 font-display text-2xl font-semibold transition-[filter] duration-500 sm:text-3xl",
                       ANSWER_STYLES[i].tile,
                       ANSWER_STYLES[i].text,
-                      revealed && !isCorrect && "brightness-[0.45] saturate-[0.5]",
+                      revealed && !poll && !isCorrect && "brightness-[0.45] saturate-[0.5]",
                     )}
                   >
                     <AnswerIcon index={i} className="h-12 w-12" iconClassName="h-7 w-7" />
@@ -672,7 +673,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   );
 }
 
-function PointsBadge({ points, className }: { points?: number | null; className?: string }) {
+function PointsBadge({ points, poll, className }: { points?: number | null; poll?: boolean; className?: string }) {
+  if (poll)
+    return (
+      <span className={cn("inline-flex rounded-full bg-amber-300 px-2.5 py-0.5 text-xs font-bold text-[#2a1800]", className)}>
+        Sondazh: pa përgjigje të gabuar
+      </span>
+    );
   if (points === 2)
     return (
       <span className={cn("inline-flex rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300 ring-1 ring-inset ring-amber-500/30", className)}>

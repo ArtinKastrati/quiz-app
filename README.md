@@ -21,6 +21,9 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Several correct answers:** mark more than one answer as correct. Choose whether any one of them scores, or players must pick all of them (and only those). Players then tick every answer and press Send.
 - **Download a quiz** as Excel or JSON from the ⋯ menu on its card. The files use the import format, so they can be edited and imported again.
 - **Account:** change your password, sign out of every device, and reset a forgotten password by email.
+- **Polls (Sondazh):** ask the class's opinion. No correct answer and no points; everyone sees the results, and a poll never breaks an answer streak.
+- **Upload pictures** for a question from your computer or phone, drag them in, or paste them with Ctrl+V. Photos are shrunk before upload so they load fast. Pasting a link still works.
+- **Autosave in the builder:** unsaved work is kept in the browser, and the builder offers to bring it back after a crash, a closed tab or a reload.
 - **Delete reports** of games you no longer need. The quiz list can be searched and sorted.
 - Light and dark themes, with the Quizzo look: Fredoka and Nunito fonts, grape and lime colours, and answer tiles that each have their own colour and icon.
 - **Albanian interface:** all screens, messages, dates and file templates are in Albanian. Imports also accept Albanian true/false words such as "E vërtetë" / "E gabuar" and "po" / "jo".
@@ -52,7 +55,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -76,6 +79,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 3. [`supabase/migrations/0003_reports_and_duplicate.sql`](supabase/migrations/0003_reports_and_duplicate.sql): live game reports and duplicating quizzes
 4. [`supabase/migrations/0004_game_features.sql`](supabase/migrations/0004_game_features.sql): per-question time, points and images, lobby lock, shuffle, rejoin and self-paced challenges
 5. [`supabase/migrations/0005_multiple_answers.sql`](supabase/migrations/0005_multiple_answers.sql): several correct answers per question ("any one" or "pick all"), deleting reports
+6. [`supabase/migrations/0006_polls_and_images.sql`](supabase/migrations/0006_polls_and_images.sql): poll questions, and the `quiz-images` Storage bucket for uploading pictures
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 

@@ -14,7 +14,7 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
-import { exportReportCsv, exportReportXlsx, pickedOptions, questionStats, type GameReport } from "@/lib/report";
+import { exportReportCsv, exportReportXlsx, pickedOptions, questionStats, scoredPlayed, type GameReport } from "@/lib/report";
 import { StatusBadge } from "./status-badge";
 
 
@@ -50,11 +50,12 @@ export function ReportView({ report }: { report: GameReport }) {
   }
   const stats = useMemo(() => questionStats(report), [report]);
   const played = report.game.questions_played;
+  const scored = scoredPlayed(report);
   const players = report.players;
 
   const avgScore = players.length ? Math.round(players.reduce((s, p) => s + p.score, 0) / players.length) : 0;
   const accuracy =
-    players.length && played ? Math.round((players.reduce((s, p) => s + p.correct, 0) / (players.length * played)) * 100) : 0;
+    players.length && scored ? Math.round((players.reduce((s, p) => s + p.correct, 0) / (players.length * scored)) * 100) : 0;
 
   // answers[playerId][questionIndex]
   const grid = useMemo(() => {
@@ -177,7 +178,7 @@ export function ReportView({ report }: { report: GameReport }) {
                     <td className="px-3 py-2.5 text-right font-semibold tabular-nums">{p.score}</td>
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {p.correct}
-                      <span className="text-muted"> / {played}</span>
+                      <span className="text-muted"> / {scored}</span>
                     </td>
                     <td className="px-5 py-2.5 text-right tabular-nums text-muted">
                       {p.avg_ms != null ? `${(p.avg_ms / 1000).toFixed(1)}s` : "—"}
@@ -205,6 +206,11 @@ export function ReportView({ report }: { report: GameReport }) {
                       </span>
                     )}
                   </p>
+                  {q.poll ? (
+                    <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/50 dark:text-amber-200 dark:ring-amber-900">
+                      Sondazh
+                    </span>
+                  ) : (
                   <span
                     className={cn(
                       "shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums ring-1 ring-inset",
@@ -217,6 +223,7 @@ export function ReportView({ report }: { report: GameReport }) {
                   >
                     {q.pctCorrect}% të saktë
                   </span>
+                  )}
                 </div>
                 <div className="mt-3 space-y-1.5">
                   {q.options.map((option, i) => {
@@ -281,13 +288,15 @@ export function ReportView({ report }: { report: GameReport }) {
                               title={`${pickedOptions(a).map((i) => optionLabel(q.options[i] ?? "")).join(" + ")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
                               className={cn(
                                 "inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-1 text-[11px] font-semibold",
-                                a.is_correct
-                                  ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
-                                  : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
+                                q.poll
+                                  ? "bg-amber-50 text-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+                                  : a.is_correct
+                                    ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300"
+                                    : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
                               )}
                             >
                               {pickedOptions(a).map((i) => i + 1).join("+")}
-                              {a.is_correct ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
+                              {q.poll ? null : a.is_correct ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
                             </span>
                           ) : (
                             <span className="text-muted/60">—</span>

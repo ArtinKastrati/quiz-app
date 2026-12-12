@@ -1,4 +1,5 @@
-export type QuestionType = "multiple_choice" | "true_false";
+/** "poll" (Sondazh): players give their opinion; no correct answer and no points. */
+export type QuestionType = "multiple_choice" | "true_false" | "poll";
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
@@ -24,8 +25,8 @@ export interface QuestionRow {
   question_text: string;
   question_type: QuestionType;
   options: string[];
-  /** First correct option (kept for older code). */
-  correct_answer: string;
+  /** First correct option (kept for older code); null for polls. */
+  correct_answer: string | null;
   /** Every correct option. */
   correct_answers: string[];
   /** Players must pick every correct option (multiple choice with 2+ correct). */
@@ -90,7 +91,7 @@ export interface QuestionPayload {
   question_text: string;
   question_type: QuestionType;
   options: string[];
-  correct_answer: string;
+  correct_answer: string | null;
   correct_answers: string[];
   select_all: boolean;
   time_limit: number | null;

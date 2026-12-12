@@ -9,6 +9,8 @@ export interface AttemptItem {
   correct: string[];
   /** The player had to pick every correct option. */
   selectAll?: boolean;
+  /** A poll: not scored. */
+  poll?: boolean;
   isCorrect: boolean;
 }
 
@@ -31,7 +33,8 @@ export type PlayableQuestion = Pick<QuestionRow, "id" | "question_text" | "quest
 
 /** Every correct option of a question. */
 export function correctAnswers(q: Pick<PlayableQuestion, "correct_answer" | "correct_answers">): string[] {
-  return q.correct_answers?.length ? q.correct_answers : [q.correct_answer];
+  if (q.correct_answers?.length) return q.correct_answers;
+  return q.correct_answer != null ? [q.correct_answer] : [];
 }
 
 /** True when the player must pick every correct option. */
@@ -43,15 +46,19 @@ export function isSelectAll(q: Pick<PlayableQuestion, "correct_answer" | "correc
 export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answers: number[][]): Attempt {
   const items = questions.map((q, i): AttemptItem => {
     const selected = (answers[i] ?? []).map((idx) => q.options[idx]).filter((o): o is string => o !== undefined);
-    const correct = correctAnswers(q);
+    const poll = q.question_type === "poll";
+    const correct = poll ? [] : correctAnswers(q);
     const selectAll = isSelectAll(q);
-    const isCorrect = selectAll
-      ? selected.length === correct.length && correct.every((c) => selected.includes(c))
-      : selected.length === 1 && correct.includes(selected[0]);
-    return { question: q.question_text, options: q.options, selected, correct, selectAll, isCorrect };
+    const isCorrect =
+      !poll &&
+      (selectAll
+        ? selected.length === correct.length && correct.every((c) => selected.includes(c))
+        : selected.length === 1 && correct.includes(selected[0]));
+    return { question: q.question_text, options: q.options, selected, correct, selectAll, poll, isCorrect };
   });
+  // Polls are not scored.
   const score = items.filter((i) => i.isCorrect).length;
-  const total = items.length;
+  const total = items.filter((i) => !i.poll).length;
   return {
     quizId,
     completedAt: new Date().toISOString(),

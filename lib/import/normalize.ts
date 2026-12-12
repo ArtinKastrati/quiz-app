@@ -51,6 +51,11 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   zgjedhje: "multiple_choice",
   shumezgjedhje: "multiple_choice",
   tf: "true_false",
+  poll: "poll",
+  survey: "poll",
+  opinion: "poll",
+  sondazh: "poll",
+  mendim: "poll",
   boolean: "true_false",
   bool: "true_false",
   yesno: "true_false",
@@ -232,7 +237,8 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       }
     }
 
-    if (correct.length === 0) {
+    if (type === "poll") correct = [];
+    if (correct.length === 0 && type !== "poll") {
       const given = Array.isArray(r.correct) ? r.correct.map(cellToString).join("; ") : cellToString(r.correct);
       warnings.push(
         given
@@ -249,7 +255,7 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       correct,
       selectAll: type === "multiple_choice" && correct.length > 1 && (typeSelectAll === true || truthy(r.selectAll)),
       timeLimit: normalizeTimeLimit(r.timeLimit, r.label, warnings),
-      points: normalizePoints(r.points, r.label, warnings),
+      points: type === "poll" ? 0 : normalizePoints(r.points, r.label, warnings),
       imageUrl: normalizeImage(r.image, r.label, warnings),
     };
   });

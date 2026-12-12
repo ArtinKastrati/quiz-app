@@ -47,7 +47,8 @@ export interface GameReport {
     question_index: number;
     option_index: number;
     option_indexes?: number[] | null;
-    is_correct: boolean;
+    /** null for poll answers */
+    is_correct: boolean | null;
     points: number;
     response_ms: number;
   }[];
@@ -60,7 +61,13 @@ export function pickedOptions(a: { option_index: number; option_indexes?: number
 
 /** Every correct option of a report question. */
 export function reportCorrects(q: GameReport["questions"][number]) {
+  if (q.type === "poll") return [];
   return q.corrects?.length ? q.corrects : [q.correct];
+}
+
+/** Played questions that have a right answer (polls are not scored). */
+export function scoredPlayed(report: GameReport) {
+  return report.questions.slice(0, report.game.questions_played).filter((q) => q.type !== "poll").length;
 }
 
 export function questionStats(report: GameReport) {
@@ -74,6 +81,7 @@ export function questionStats(report: GameReport) {
       counts,
       answered: answers.length,
       correctCount: correct,
+      poll: q.type === "poll",
       correctIndexes: q.options.map((o, i) => (corrects.includes(o) ? i : -1)).filter((i) => i >= 0),
       pctCorrect: report.players.length ? Math.round((correct / report.players.length) * 100) : 0,
     };
@@ -84,6 +92,7 @@ export function questionStats(report: GameReport) {
 /** Rows of [header, ...] for spreadsheet / CSV export. */
 export function reportTables(report: GameReport) {
   const played = report.questions.slice(0, report.game.questions_played);
+  const scored = scoredPlayed(report);
   const byPlayer = new Map<string, Map<number, GameReport["answers"][number]>>();
   report.answers.forEach((a) => {
     if (!byPlayer.has(a.player_id)) byPlayer.set(a.player_id, new Map());
@@ -98,7 +107,7 @@ export function reportTables(report: GameReport) {
       p.score,
       p.correct,
       p.answered,
-      played.length ? Math.round((p.correct / played.length) * 100) : 0,
+      scored ? Math.round((p.correct / scored) * 100) : 0,
       p.avg_ms != null ? Math.round(p.avg_ms / 100) / 10 : "",
     ]),
   ];
@@ -111,7 +120,7 @@ export function reportTables(report: GameReport) {
         const a = byPlayer.get(p.id)?.get(q.index);
         if (!a) return "—";
         const picked = pickedOptions(a).map((i) => `${i + 1}. ${optionLabel(q.options[i] ?? "")}`).join(" + ");
-        return `${picked} ${a.is_correct ? "✓" : "✗"}`;
+        return q.type === "poll" ? picked : `${picked} ${a.is_correct ? "✓" : "✗"}`;
       }),
       p.score,
     ]),
@@ -122,10 +131,12 @@ export function reportTables(report: GameReport) {
     ...questionStats(report).map((q) => [
       q.index + 1,
       q.text,
-      reportCorrects(q).map(optionLabel).join(q.select_all ? " + " : " / "),
+      q.poll
+        ? `Sondazh: ${q.options.map((o, i) => `${optionLabel(o)} (${q.counts[i]})`).join(", ")}`
+        : reportCorrects(q).map(optionLabel).join(q.select_all ? " + " : " / "),
       q.answered,
-      q.correctCount,
-      q.pctCorrect,
+      q.poll ? "" : q.correctCount,
+      q.poll ? "" : q.pctCorrect,
     ]),
   ];
 

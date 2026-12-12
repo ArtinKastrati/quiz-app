@@ -24,7 +24,7 @@ export function emptyQuestion(type: QuestionType = "multiple_choice"): QuestionD
     correct: [],
     selectAll: false,
     timeLimit: null,
-    points: 1,
+    points: type === "poll" ? 0 : 1,
     imageUrl: "",
   };
 }
@@ -44,13 +44,15 @@ export function rowsToDraft(
       .sort((a, b) => a.position - b.position)
       .map((q) => {
         let options = Array.isArray(q.options) ? q.options.map(String) : [];
-        const answers = Array.isArray(q.correct_answers) && q.correct_answers.length ? q.correct_answers : [q.correct_answer];
+        const answers =
+          q.question_type === "poll" ? [] : Array.isArray(q.correct_answers) && q.correct_answers.length ? q.correct_answers : [q.correct_answer ?? ""];
         let correct = options.map((o, i) => (answers.includes(o) ? i : -1)).filter((i) => i >= 0);
         // True/false questions are always shown with the Albanian labels.
         if (q.question_type === "true_false" && options.length === 2) {
           options = [...TRUE_FALSE_OPTIONS];
           if (!correct.length) {
-            const idx = /^(true|e vërtetë)$/i.test(q.correct_answer) ? 0 : /^(false|e gabuar)$/i.test(q.correct_answer) ? 1 : -1;
+            const answer = q.correct_answer ?? "";
+            const idx = /^(true|e vërtetë)$/i.test(answer) ? 0 : /^(false|e gabuar)$/i.test(answer) ? 1 : -1;
             correct = idx >= 0 ? [idx] : [];
           }
           correct = correct.slice(0, 1);
@@ -63,24 +65,31 @@ export function rowsToDraft(
           correct,
           selectAll: Boolean(q.select_all) && correct.length > 1,
           timeLimit: q.time_limit ?? null,
-          points: q.points ?? 1,
+          points: q.question_type === "poll" ? 0 : (q.points ?? 1),
           imageUrl: q.image_url ?? "",
         };
       }),
   };
 }
 
-/** Switch a question between multiple choice and true/false. */
+/** Switch a question between multiple choice, true/false and poll. */
 export function changeQuestionType(q: QuestionDraft, type: QuestionType): QuestionDraft {
   if (q.type === type) return q;
+  // Polls give no points; coming back from a poll restores normal points.
+  const points = type === "poll" ? 0 : q.type === "poll" ? 1 : q.points;
+  const fromTrueFalse = q.type === "true_false";
+  if (type === "poll") {
+    const options = fromTrueFalse ? ["", "", "", ""] : q.options;
+    return { ...q, type, options, correct: [], selectAll: false, points };
+  }
   if (type === "true_false") {
     // Keep the answer if the old correct option was literally true/false.
     const old = q.correct.length === 1 ? q.options[q.correct[0]]?.trim().toLowerCase() : "";
     const idx = ["true", "e vërtetë", "po"].includes(old) ? 0 : ["false", "e gabuar", "jo"].includes(old) ? 1 : -1;
-    return { ...q, type, options: [...TRUE_FALSE_OPTIONS], correct: idx >= 0 ? [idx] : [], selectAll: false };
+    return { ...q, type, options: [...TRUE_FALSE_OPTIONS], correct: idx >= 0 ? [idx] : [], selectAll: false, points };
   }
-  const options = [...q.options, "", ""].slice(0, Math.max(4, q.options.length));
-  return { ...q, type, options, correct: q.correct.filter((i) => i < options.length) };
+  const options = fromTrueFalse ? [...q.options, "", ""].slice(0, 4) : q.options;
+  return { ...q, type, options, correct: q.correct.filter((i) => i < options.length), points };
 }
 
 /**
@@ -88,6 +97,7 @@ export function changeQuestionType(q: QuestionDraft, type: QuestionType): Questi
  * correct answer; multiple choice questions can have several.
  */
 export function toggleCorrect(q: QuestionDraft, index: number): QuestionDraft {
+  if (q.type === "poll") return q;
   if (q.type === "true_false") return { ...q, correct: [index] };
   const correct = q.correct.includes(index) ? q.correct.filter((i) => i !== index) : [...q.correct, index].sort((a, b) => a - b);
   return { ...q, correct, selectAll: correct.length > 1 && q.selectAll };
@@ -136,7 +146,9 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
     if (image && !isImageUrl(image)) errs.push("Lidhja e fotos duhet të fillojë me http:// ose https://.");
     if (q.timeLimit !== null && (q.timeLimit < 5 || q.timeLimit > 240)) errs.push("Koha duhet të jetë 5–240 sekonda.");
 
-    if (q.correct.length === 0 || q.correct.some((i) => i < 0 || i >= q.options.length)) {
+    if (q.type === "poll") {
+      // A poll has no correct answer.
+    } else if (q.correct.length === 0 || q.correct.some((i) => i < 0 || i >= q.options.length)) {
       errs.push("Shëno përgjigjen e saktë.");
     } else if (q.type === "true_false" && q.correct.length > 1) {
       errs.push("Pyetjet e vërtetë/e gabuar kanë vetëm një përgjigje të saktë.");
@@ -157,16 +169,17 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
 export function draftToPayload(draft: QuizDraft): QuestionPayload[] {
   return draft.questions.map((q) => {
     const options = q.options.map((o) => o.trim());
-    const correct = [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
+    const poll = q.type === "poll";
+    const correct = poll ? [] : [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
     return {
       question_text: q.text.trim(),
       question_type: q.type,
       options,
-      correct_answer: correct[0],
+      correct_answer: correct[0] ?? null,
       correct_answers: correct,
       select_all: q.type === "multiple_choice" && correct.length > 1 && q.selectAll,
       time_limit: q.timeLimit,
-      points: q.points,
+      points: poll ? 0 : q.points,
       image_url: q.imageUrl.trim() || null,
     };
   });

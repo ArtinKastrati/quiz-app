@@ -60,7 +60,8 @@ alter table public.questions alter column correct_answers set not null;
 alter table public.questions drop constraint if exists questions_correct_answers_check;
 alter table public.questions add constraint questions_correct_answers_check
   check (jsonb_typeof(correct_answers) = 'array'
-         and jsonb_array_length(correct_answers) >= 1
+         -- polls (added in 0006) have no correct answer
+         and (jsonb_array_length(correct_answers) >= 1 or question_type = 'poll')
          and options @> correct_answers);
 
 -- save_quiz also stores correct_answers and select_all. correct_answer may

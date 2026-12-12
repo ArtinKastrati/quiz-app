@@ -531,3 +531,14 @@ revoke execute on function public.player_state(uuid, uuid) from public;
 grant execute on function public.join_game(text, text) to anon, authenticated;
 grant execute on function public.submit_answer(uuid, uuid, integer, integer) to anon, authenticated;
 grant execute on function public.player_state(uuid, uuid) to anon, authenticated;
+
+-- If a newer migration (0005 or later) already added the 5-argument
+-- submit_answer, keep only that one: two versions make every call fail with
+-- "Could not choose the best candidate function".
+do $$
+begin
+  if to_regprocedure('public.submit_answer(uuid, uuid, integer, integer, integer[])') is not null then
+    drop function if exists public.submit_answer(uuid, uuid, integer, integer);
+  end if;
+end;
+$$;

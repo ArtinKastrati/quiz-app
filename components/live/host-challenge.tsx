@@ -54,8 +54,9 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
     if (p.data) setPlayers(p.data as LivePlayer[]);
     if (a.data) {
       const map: Record<string, { answered: number; correct: number }> = {};
-      for (const row of a.data as { player_id: string; is_correct: boolean }[]) {
+      for (const row of a.data as { player_id: string; is_correct: boolean | null }[]) {
         const entry = (map[row.player_id] ??= { answered: 0, correct: 0 });
+        if (row.is_correct === null) continue; // poll answers are not right or wrong
         entry.answered += 1;
         if (row.is_correct) entry.correct += 1;
       }

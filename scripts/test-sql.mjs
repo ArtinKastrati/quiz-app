@@ -319,5 +319,62 @@ r = await as(A, "select host_delete_game($1)", [mg]); ok("A deletes game", !r.er
 r = await as(A, "select host_game_history() as h"); ok("deleted game gone from history", !(r.rows?.[0]?.h ?? []).some((g) => g.id === mg), r);
 await db.exec("reset role");
 r = await db.query("select count(*)::int n from live_players where game_id=$1", [mg]); ok("players deleted with game", r.rows[0].n === 0, r.rows);
+// ---------------- polls ----------------
+console.log("polls");
+r = await as(A, "select save_quiz(null, 'Polls', '', $1::jsonb) as id", [JSON.stringify([
+  { question_text: "P1", question_type: "multiple_choice", options: ["a","b"], correct_answer: "a" },
+  { question_text: "Cila stinë të pëlqen?", question_type: "poll", options: ["Vera","Dimri","Pranvera"], points: 2, correct_answers: ["Vera"] },
+  { question_text: "P3", question_type: "multiple_choice", options: ["a","b"], correct_answer: "b" },
+])]);
+ok("save quiz with a poll", !!r.rows?.[0]?.id, r);
+const pq = r.rows[0].id;
+r = await as(A, "select correct_answer, correct_answers, points, select_all from questions where quiz_id=$1 and position=1", [pq]);
+ok("poll stored without correct answer or points", r.rows?.[0]?.correct_answer === null && JSON.stringify(r.rows[0].correct_answers) === "[]" && r.rows[0].points === 0, r.rows);
+r = await as(A, "select save_quiz(null, 'x', '', $1::jsonb)", [JSON.stringify([{ question_text: "x", question_type: "multiple_choice", options: ["a","b"], correct_answers: [] }])]);
+ok("non-poll still needs a correct answer", !!r.error, r);
+r = await as(A, "select duplicate_quiz($1) as id", [pq]); ok("duplicate quiz with poll", !!r.rows?.[0]?.id, r);
+
+r = await as(A, "select host_create_game($1, 20) as id", [pq]); const pg = r.rows[0].id;
+r = await as(A, "select code from live_games where id=$1", [pg]); const pcode = r.rows[0].code;
+const v1 = (await as(null, "select join_game($1, 'Vera') as j", [pcode])).rows[0].j;
+const v2 = (await as(null, "select join_game($1, 'Dren') as j", [pcode])).rows[0].j;
+await as(A, "select host_next($1, -1)", [pg]); await skipLead(pg);
+await as(null, "select submit_answer($1,$2,0,0)", [v1.player_id, v1.token]);
+await as(null, "select submit_answer($1,$2,0,0)", [v2.player_id, v2.token]);
+await as(A, "select host_reveal($1, 0)", [pg]);
+await as(A, "select host_next($1, 0)", [pg]); await skipLead(pg);
+r = await as(null, "select player_state($1, $2) as s", [v1.player_id, v1.token]);
+ok("poll shown to players", r.rows[0].s.question.type === "poll" && !JSON.stringify(r.rows[0].s).includes('"correct'), r.rows[0].s);
+r = await as(null, "select submit_answer($1,$2,1,2) as s", [v1.player_id, v1.token]); ok("poll answer accepted", r.rows?.[0]?.s?.accepted === true, r);
+await as(A, "select host_reveal($1, 1)", [pg]);
+r = await as(null, "select player_state($1, $2) as s", [v1.player_id, v1.token]);
+ok("poll: no right/wrong, no points, streak kept", r.rows[0].s.my_answer.is_correct === null && r.rows[0].s.my_answer.points === 0 && r.rows[0].s.streak === 1 && JSON.stringify(r.rows[0].s.correct_indexes) === "[]", r.rows[0].s);
+r = await as(null, "select player_state($1, $2) as s", [v2.player_id, v2.token]);
+ok("skipping a poll keeps the streak", r.rows[0].s.streak === 1 && r.rows[0].s.my_answer === null, r.rows[0].s);
+await as(A, "select host_next($1, 1)", [pg]); await skipLead(pg);
+await as(null, "select submit_answer($1,$2,2,1)", [v1.player_id, v1.token]);
+await as(A, "select host_reveal($1, 2)", [pg]);
+r = await as(null, "select player_state($1, $2) as s", [v1.player_id, v1.token]);
+ok("streak continues after a poll", r.rows[0].s.streak === 2 && r.rows[0].s.my_answer.points >= 1090, r.rows[0].s);
+r = await as(A, "select host_game_report($1) as rep", [pg]);
+const prep = r.rows?.[0]?.rep;
+ok("report: poll has no correct answers", JSON.stringify(prep?.questions?.[1]?.corrects) === "[]" && prep.answers.find((a) => a.question_index === 1)?.is_correct === null, prep?.questions?.[1]);
+
+r = await as(A, "select host_create_game($1, 20, 'challenge', now() + interval '1 day') as id", [pq]); const pcg = r.rows[0].id;
+r = await as(A, "select code from live_games where id=$1", [pcg]);
+const w = (await as(null, "select join_game($1, 'Wiki') as j", [r.rows[0].code])).rows[0].j;
+await as(null, "select challenge_next($1, $2)", [w.player_id, w.token]);
+await as(null, "select submit_answer($1,$2,0,0)", [w.player_id, w.token]);
+await as(null, "select challenge_next($1, $2)", [w.player_id, w.token]);
+await db.exec("reset role"); await db.query("update live_players set question_started_at = clock_timestamp() - interval '10 minutes' where id=$1", [w.player_id]);
+await as(null, "select challenge_next($1, $2)", [w.player_id, w.token]);
+r = await as(null, "select player_state($1, $2) as s", [w.player_id, w.token]);
+ok("challenge: timed-out poll keeps the streak", r.rows[0].s.current_index === 2 && r.rows[0].s.streak === 1, r.rows[0].s);
+// Re-running an older migration must not bring back the old submit_answer.
+await db.exec("reset role");
+await db.exec(readFileSync(join(dir, files.find((f) => f.startsWith("0004"))), "utf8"));
+r = await db.query("select count(*)::int n from pg_proc where proname = 'submit_answer'");
+ok("only one submit_answer after re-running 0004", r.rows[0].n === 1, r.rows);
+for (const f of files.filter((f) => f > "0004")) await db.exec(readFileSync(join(dir, f), "utf8"));
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);
