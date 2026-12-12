@@ -142,3 +142,13 @@ export function stopMusic() {
     musicTimer = null;
   }
 }
+
+/** A short vibration on phones (follows the sound switch). */
+export function buzz(pattern: number | number[]) {
+  if (typeof navigator === "undefined" || !soundEnabled()) return;
+  try {
+    navigator.vibrate?.(pattern);
+  } catch {
+    // Not supported: ignore.
+  }
+}

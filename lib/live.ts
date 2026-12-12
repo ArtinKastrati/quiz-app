@@ -196,12 +196,14 @@ export function useQuestionClock(startedAt: string | null, timeLimit: number, ac
     return () => window.clearInterval(id);
   }, [active, startedAt]);
 
-  if (!startedAt || now === null) return { remaining: timeLimit, leadIn: 0, ready: false };
+  if (!startedAt || now === null) return { remaining: timeLimit, leadIn: 0, ready: false, elapsedMs: 0 };
   const elapsed = now + clockOffsetMs - new Date(startedAt).getTime();
   return {
     remaining: Math.min(timeLimit, Math.max(0, Math.ceil(timeLimit - elapsed / 1000))),
     leadIn: elapsed < 0 ? Math.ceil(-elapsed / 1000) : 0,
     ready: true,
+    /** Milliseconds since answering opened (negative during the lead-in). */
+    elapsedMs: elapsed,
   };
 }
 

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
+  ArrowUp,
   BarChart3,
   Check,
   Crown,
@@ -32,6 +33,8 @@ import { JoinQrCode } from "./join-qr-code";
 import { SoundToggle } from "./sound-toggle";
 import { useFullscreen } from "./use-fullscreen";
 import { CountUp } from "./count-up";
+import { TimerRing } from "./timer-ring";
+import { Confetti } from "./confetti";
 import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
@@ -123,7 +126,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const total = game.questions.length;
   const question = game.current_index >= 0 ? game.questions[game.current_index] : null;
   const limit = question ? questionLimit(game, game.current_index) : game.time_limit;
-  const { remaining, leadIn, ready } = useQuestionClock(game.question_started_at, limit, game.status === "question", clockOffset);
+  const { remaining, leadIn, ready, elapsedMs } = useQuestionClock(game.question_started_at, limit, game.status === "question", clockOffset);
   const answers = answerSet.index === game.current_index ? answerSet.list : [];
   const answersLoaded = answerSet.index === game.current_index;
   const everyoneAnswered = answersLoaded && players.length > 0 && answers.length >= players.length;
@@ -211,6 +214,15 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     return c;
   }, [answers, question]);
   const maxCount = Math.max(1, ...counts);
+  const rightCount = answers.filter((a) => a.is_correct === true).length;
+
+  // Rank each player had before this question, to show who moved up.
+  const previousRank = useMemo(() => {
+    const before = players
+      .map((p) => ({ id: p.id, score: p.score - (answers.find((a) => a.player_id === p.id)?.points ?? 0) }))
+      .sort((x, y) => y.score - x.score);
+    return new Map(before.map((p, i) => [p.id, i]));
+  }, [players, answers]);
 
   const correctSet = useMemo(() => correctIndexes(question), [question]);
   const selectAll = isSelectAllQuestion(question);
@@ -442,7 +454,12 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             <p className="animate-enter font-display text-xl font-semibold text-lime-300">
               Pyetja {game.current_index + 1} nga {total}
             </p>
-            <PointsBadge points={question.points} poll={question.type === "poll"} className="mt-3 animate-enter [animation-delay:120ms]" />
+            <div className="mt-3 flex animate-enter flex-wrap items-center justify-center gap-2 [animation-delay:120ms]">
+              {isLast && total > 1 && (
+                <span className="-rotate-2 rounded-full bg-[#ff6145] px-3 py-0.5 font-display text-sm font-bold text-white">Pyetja e fundit!</span>
+              )}
+              <PointsBadge points={question.points} poll={question.type === "poll"} />
+            </div>
             <h1 className="mt-6 max-w-4xl animate-enter-slow text-4xl font-bold leading-tight text-white [animation-delay:200ms] sm:text-6xl">
               {question.text}
             </h1>
@@ -467,21 +484,19 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               {game.status === "question" ? (
                 <div className="flex items-center gap-3">
                   <AnsweredPill answered={answers.length} total={players.length} />
-                  <div
-                    className={cn(
-                      "motion-transition flex h-20 w-20 items-center justify-center rounded-full font-display font-bold tabular-nums shadow-[0_6px_0_0_rgb(0_0_0/0.3)] transition-colors duration-500",
-                      remaining >= 100 ? "text-2xl" : "text-4xl",
-                      remaining <= 5 ? "animate-soft-pulse bg-[#ff6145] text-white" : "bg-white text-ink",
-                    )}
-                    aria-label={`${remaining} sekonda të mbetura`}
-                  >
-                    {remaining}
-                  </div>
+                  <TimerRing limit={limit} elapsedMs={elapsedMs} remaining={remaining} />
                 </div>
               ) : (
-                <span className="animate-pop-in rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
-                  {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
-                </span>
+                <div className="flex items-center gap-2">
+                  {!poll && answersLoaded && (
+                    <span className="animate-enter rounded-full bg-white/10 px-3.5 py-1.5 font-display text-sm font-semibold text-white ring-1 ring-inset ring-white/15 [animation-delay:500ms]">
+                      {rightCount} nga {answers.length} e qëlluan
+                    </span>
+                  )}
+                  <span className="animate-pop-in rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
+                    {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
+                  </span>
+                </div>
               )}
             </div>
 
@@ -610,6 +625,15 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   >
                     <span className="w-7 text-center font-bold text-ink/50">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{p.nickname}</span>
+                    {game.current_index > 0 && (previousRank.get(p.id) ?? i) > i && (
+                      <span
+                        className="inline-flex animate-pop-in items-center gap-0.5 rounded-full bg-[#12b5a5] px-2 py-0.5 text-sm font-bold text-white"
+                        style={{ animationDelay: `${700 + i * 130}ms` }}
+                        title="U ngjit në renditje"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" strokeWidth={3} aria-hidden /> {(previousRank.get(p.id) ?? i) - i}
+                      </span>
+                    )}
                     {p.streak >= 2 && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-[#ff6145] px-2.5 py-0.5 text-base font-bold text-white">
                         <Flame className="h-3.5 w-3.5" aria-hidden /> {p.streak}
@@ -639,6 +663,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Finished ---------------- */}
         {game.status === "finished" && (
           <div className="flex flex-1 flex-col items-center">
+            {podiumStep >= 3 && players.length > 0 && <Confetti />}
             <p className="animate-enter font-display text-lg font-semibold text-lime-300">Loja mbaroi!</p>
             <h1 className="mt-1 animate-enter text-5xl font-bold text-white [animation-delay:100ms]">Podiumi</h1>
             <p className="mt-1 text-white/70">{game.quiz_title}</p>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, BarChart3, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BarChart3, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Stage } from "./stage";
@@ -12,7 +12,9 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError, isRemovedError } from "@/lib/errors";
 import { clearCredentials, loadCredentials, useLiveSync, useQuestionClock, type PlayerCredentials, type PlayerState } from "@/lib/live";
-import { sounds } from "@/lib/sound";
+import { buzz, sounds } from "@/lib/sound";
+import { CountUp } from "./count-up";
+import { TimerRing } from "./timer-ring";
 import { createClient } from "@/lib/supabase/client";
 
 function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
@@ -93,7 +95,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     setPicks([]);
   }, [questionKey]);
 
-  const { remaining, leadIn, ready } = useQuestionClock(
+  const { remaining, leadIn, ready, elapsedMs } = useQuestionClock(
     state?.question_started_at ?? null,
     state?.time_limit ?? 20,
     state?.status === "question",
@@ -107,12 +109,28 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     lastSound.current = questionKey;
     if (state.status === "reveal") {
       if (state.question?.type === "poll") return; // nothing right or wrong
-      if (state.my_answer?.is_correct) sounds.correct();
-      else sounds.wrong();
+      if (state.my_answer?.is_correct) {
+        sounds.correct();
+        buzz([35, 60, 35]);
+      } else {
+        sounds.wrong();
+        buzz(160);
+      }
     } else if (state.status === "finished" && state.rank <= 3) {
       sounds.fanfare();
     }
   }, [questionKey, state]);
+
+  // How many places the player climbed since the previous result.
+  const lastRank = useRef<{ index: number; rank: number } | null>(null);
+  const [climbed, setClimbed] = useState(0);
+  useEffect(() => {
+    if (!state || state.status !== "reveal" || !state.rank) return;
+    const prev = lastRank.current;
+    if (prev && prev.index === state.current_index) return;
+    setClimbed(prev && prev.index < state.current_index ? Math.max(0, prev.rank - state.rank) : 0);
+    lastRank.current = { index: state.current_index, rank: state.rank };
+  }, [state]);
 
   const [advancing, setAdvancing] = useState(false);
   async function challengeNext() {
@@ -137,6 +155,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     if (many && optionIndex.length === 0) return;
     setSubmitting(many ? -1 : optionIndex);
     sounds.lock();
+    buzz(18);
     try {
       const { data, error } = await createClient().rpc("submit_answer", {
         p_player_id: creds.player_id,
@@ -306,16 +325,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         {state.current_index + 1} / {state.total_questions}
       </span>
       {state.status === "question" && ready && leadIn === 0 && (
-        <span
-          className={cn(
-            "flex h-12 w-12 items-center justify-center rounded-full font-display font-bold tabular-nums shadow-[0_4px_0_0_rgb(0_0_0/0.3)]",
-            remaining >= 100 ? "text-base" : "text-xl",
-            remaining <= 5 ? "bg-[#ff6145] text-white" : "bg-white text-ink",
-          )}
-          aria-label={`${remaining} sekonda të mbetura`}
-        >
-          {remaining}
-        </span>
+        <TimerRing limit={state.time_limit ?? 20} elapsedMs={elapsedMs} remaining={remaining} size={50} stroke={5} className="shadow-[0_4px_0_0_rgb(0_0_0/0.3)]" />
       )}
     </div>
   );
@@ -393,7 +403,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             </div>
             <p className="mt-4 font-display text-4xl font-bold">{correct ? "E saktë!" : mine ? "Gabim!" : "Pa përgjigje"}</p>
             {correct && (
-              <p className="mt-1 font-display text-2xl font-semibold">{mine?.points ? `+${mine.points} pikë` : "Kjo pyetje s'kishte pikë"}</p>
+              <p className="mt-1 font-display text-2xl font-semibold tabular-nums">
+                {mine?.points ? (
+                  <>
+                    +<CountUp from={0} to={mine.points} duration={1100} delay={350} /> pikë
+                  </>
+                ) : (
+                  "Kjo pyetje s'kishte pikë"
+                )}
+              </p>
             )}
             {!correct && correctText && (
               <p className="mt-2 text-lg opacity-90">
@@ -414,6 +432,11 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           <p className="mt-7 font-display text-2xl text-white">
             Je në vendin e <span className="font-bold text-lime-300">{state.rank}</span> me <span className="font-bold tabular-nums">{state.score}</span> pikë
           </p>
+          {climbed > 0 && (
+            <p className="mt-2 inline-flex animate-pop-in items-center gap-1 rounded-full bg-[#12b5a5] px-3 py-1 font-display font-semibold text-white [animation-delay:600ms]">
+              <ArrowUp className="h-4 w-4" strokeWidth={3} aria-hidden /> U ngjite {climbed === 1 ? "një vend" : `${climbed} vende`}!
+            </p>
+          )}
           {behind && <p className="mt-1 text-white/70">{behind}</p>}
           {challenge ? (
             <Button variant="accent" size="lg" className="mt-8 h-14 px-10 text-xl" onClick={challengeNext} loading={advancing}>
@@ -437,6 +460,9 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         {header}
         <Centered>
           <p className="font-display text-2xl font-semibold text-lime-300">Bëhu gati!</p>
+          {state.current_index + 1 === state.total_questions && state.total_questions > 1 && (
+            <p className="mt-2 rounded-full bg-[#ff6145] px-4 py-1 font-display text-lg font-bold text-white">Pyetja e fundit!</p>
+          )}
           {q.type === "poll" ? (
             <p className="mt-3 -rotate-2 rounded-full bg-amber-300 px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Sondazh: thuaj mendimin tënd</p>
           ) : (
