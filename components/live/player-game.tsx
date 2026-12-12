@@ -142,7 +142,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         p_player_id: creds.player_id,
         p_token: creds.token,
         p_question_index: state.current_index,
-        ...(many ? { p_option_indexes: optionIndex } : { p_option_index: optionIndex }),
+        // Always send the list too: only the current submit_answer accepts it,
+        // so the call can't clash with an old copy left in the database.
+        p_option_index: many ? optionIndex[0] : optionIndex,
+        p_option_indexes: many ? optionIndex : [optionIndex],
       });
       if (error) throw error;
       const res = data as { accepted: boolean; reason?: string };
