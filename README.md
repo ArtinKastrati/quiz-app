@@ -23,6 +23,7 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Account:** change your password, sign out of every device, and reset a forgotten password by email.
 - **Polls (Sondazh):** ask the class's opinion. No correct answer and no points; everyone sees the results, and a poll never breaks an answer streak.
 - **Upload pictures** for a question from your computer or phone, drag them in, or paste them with Ctrl+V. Photos are shrunk before upload so they load fast. Pasting a link still works.
+- **Builder tools:** undo and redo (Ctrl+Z / Ctrl+Shift+Z), paste many questions at once as plain text (mark the correct answer with `*`), copy questions from your other quizzes, and keyboard shortcuts (press `?` in the builder to see them).
 - **Autosave in the builder:** unsaved work is kept in the browser, and the builder offers to bring it back after a crash, a closed tab or a reload.
 - **Delete reports** of games you no longer need. The quiz list can be searched and sorted.
 - Light and dark themes, with the Quizzo look: Fredoka and Nunito fonts, grape and lime colours, and answer tiles that each have their own colour and icon.

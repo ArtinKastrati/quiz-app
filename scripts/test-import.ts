@@ -5,6 +5,7 @@ import { importCsv, importJson, importXlsx, ImportError } from "../lib/import";
 import Papa from "papaparse";
 import { quizToJson, quizToRows } from "../lib/export";
 import { draftToPayload, validateDraft } from "../lib/quiz";
+import { parseQuestionsText, TEXT_IMPORT_EXAMPLE } from "../lib/import/text";
 
 let failed = 0;
 function check(name: string, cond: boolean, extra?: unknown) {
@@ -182,6 +183,57 @@ console.log("XLSX");
   } catch (e) {
     check("garbage xlsx rejected", e instanceof ImportError, (e as Error).message);
   }
+  console.log("Text paste");
+  {
+    const ex = parseQuestionsText(TEXT_IMPORT_EXAMPLE);
+    check("example: 3 questions, no errors", ex.questions.length === 3 && ex.errors.length === 0, ex);
+    check("example q1 options + correct", ex.questions[0].text === "Cili planet quhet Planeti i Kuq?" && ex.questions[0].options.join("|") === "Venusi|Marsi|Jupiteri" && ex.questions[0].correct.join() === "1", ex.questions[0]);
+    check("example q2 true/false from answer line", ex.questions[1].type === "true_false" && ex.questions[1].correct.join() === "0", ex.questions[1]);
+    check("example q3 pick all", ex.questions[2].correct.join() === "0,2" && ex.questions[2].selectAll === true, ex.questions[2]);
+    const t = parseQuestionsText(`Pyetja 1: Sa është 2+2?
+A. 3
+B. 4
+C. 5
+Përgjigja: B
+
+Q2) Kryeqyteti i Shqipërisë? [x2]
+- Durrës
+- Tiranë *
+- Vlorë
+
+3. Toka është e sheshtë.
+E vërtetë
+*E gabuar
+
+4. Ngjyra e preferuar? [sondazh]
+Kuqe
+Blu
+
+5. Pa përgjigje të saktë
+a) Po
+b) Jo
+
+6. Vetëm një përgjigje
+*a) Po
+
+7) Cilat janë numra çift?
+a) 2 (e saktë)
+b) 3
+c) 4 ✓
+Përgjigja: a, c`);
+    check("7 blocks: 5 questions, 2 errors", t.questions.length === 5 && t.errors.length === 2, t);
+    check("answer line by letter + prefixes stripped", t.questions[0].text === "Sa është 2+2?" && t.questions[0].options.join("|") === "3|4|5" && t.questions[0].correct.join() === "1", t.questions[0]);
+    check("trailing * and [x2]", t.questions[1].text === "Kryeqyteti i Shqipërisë?" && t.questions[1].correct.join() === "1" && t.questions[1].points === 2, t.questions[1]);
+    check("true/false with marked option", t.questions[2].type === "true_false" && t.questions[2].correct.join() === "1", t.questions[2]);
+    check("poll", t.questions[3].type === "poll" && t.questions[3].correct.length === 0 && t.questions[3].points === 0, t.questions[3]);
+    check("several correct, any one", t.questions[4].correct.join() === "0,2" && t.questions[4].selectAll === false && t.questions[4].options.join("|") === "2|3|4", t.questions[4]);
+    check("errors name the blocks", /Blloku 5/.test(t.errors[0]) && /Blloku 6/.test(t.errors[1]), t.errors);
+    check("pasted questions are valid drafts", validateDraft({ title: "x", description: "", questions: t.questions }).valid);
+    check("windows line endings + extra blank lines", parseQuestionsText("A?\r\n*a) x\r\nb) y\r\n\r\n\r\n\r\nB?\r\na) x\r\n*b) y").questions.length === 2);
+    check("too many options rejected", parseQuestionsText("A?\n*1\n2\n3\n4\n5\n6\n7").errors.length === 1);
+    check("empty text", parseQuestionsText("   \n\n ").questions.length === 0);
+  }
+
   console.log(failed ? `\n${failed} FAILED` : "\nAll import tests passed");
   process.exit(failed ? 1 : 0);
 })();

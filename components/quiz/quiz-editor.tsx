@@ -2,11 +2,14 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, Copy, History, ListChecks, Plus, Save, Settings2, Star, Timer, ToggleLeft, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, ListChecks, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand";
 import { ImagePicker } from "./image-picker";
+import { PasteQuestionsDialog } from "./paste-questions-dialog";
+import { CopyQuestionsDialog } from "./copy-questions-dialog";
+import { ShortcutsDialog } from "./shortcuts-dialog";
 import { ANSWER_STYLES, AnswerIcon } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
@@ -26,6 +29,11 @@ interface Props {
   onCancel?: () => void;
   /** Keep unsaved work in this browser under this key (e.g. "new" or "edit:<id>"). */
   autosaveKey?: string;
+}
+
+interface Snapshot {
+  draft: QuizDraft;
+  current: number;
 }
 
 interface SavedDraft {
@@ -75,6 +83,14 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
   const titleRef = useRef<HTMLInputElement>(null);
   const storageKey = autosaveKey ? `quizzo-draft:${autosaveKey}` : null;
   const [restorable, setRestorable] = useState<SavedDraft | null>(null);
+  const [dialog, setDialog] = useState<"paste" | "copy" | "shortcuts" | null>(null);
+
+  // Undo / redo: snapshots of the draft before each change. Typing in the
+  // same field within a moment counts as one step.
+  const draftRef = useRef(draft);
+  const history = useRef({ past: [] as Snapshot[], future: [] as Snapshot[], lastKey: "", lastAt: 0, burstAt: 0 });
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
 
   // Offer to bring back work that was not saved last time.
   useEffect(() => {
@@ -105,9 +121,8 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
 
   function restoreDraft() {
     if (!restorable) return;
-    setDraft({ ...restorable.draft, questions: restorable.draft.questions.map((q) => ({ ...q, key: newKey() })) });
+    update(() => ({ ...restorable.draft, questions: restorable.draft.questions.map((q) => ({ ...q, key: newKey() })) }));
     setCurrent(0);
-    setDirty(true);
     setRestorable(null);
   }
 
@@ -125,15 +140,12 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
 
-  // Ctrl/Cmd + S saves.
+  // Keyboard shortcuts (see ShortcutsDialog). Read through a ref so the
+  // listener always calls the latest handlers.
   const saveRef = useRef<() => void>(() => {});
+  const keysRef = useRef<(e: KeyboardEvent) => void>(() => {});
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
-        e.preventDefault();
-        saveRef.current();
-      }
-    };
+    const onKey = (e: KeyboardEvent) => keysRef.current(e);
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, []);
@@ -147,16 +159,84 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
     };
   }, []);
 
-  function update(fn: (d: QuizDraft) => QuizDraft) {
-    setDraft(fn);
+  /**
+   * Change the draft. `typingKey` names the text field being typed in, so a
+   * burst of typing in one field becomes a single undo step.
+   */
+  function update(fn: (d: QuizDraft) => QuizDraft, typingKey?: string) {
+    const prev = draftRef.current;
+    const next = fn(prev);
+    if (next === prev) return;
+    const h = history.current;
+    const now = Date.now();
+    const sameBurst = !!typingKey && typingKey === h.lastKey && now - h.lastAt < 1200 && now - h.burstAt < 5000;
+    if (!sameBurst) {
+      h.past.push({ draft: prev, current: index });
+      if (h.past.length > 150) h.past.shift();
+      h.burstAt = now;
+    }
+    h.lastKey = typingKey ?? "";
+    h.lastAt = now;
+    h.future = [];
+    draftRef.current = next;
+    setDraft(next);
     setDirty(true);
+    setCanUndo(true);
+    setCanRedo(false);
   }
 
-  function setQuestion(patch: Partial<QuestionDraft> | ((q: QuestionDraft) => QuestionDraft)) {
-    update((d) => ({
-      ...d,
-      questions: d.questions.map((old, i) => (i === index ? (typeof patch === "function" ? patch(old) : { ...old, ...patch }) : old)),
-    }));
+  function restoreSnapshot(snap: Snapshot) {
+    draftRef.current = snap.draft;
+    setDraft(snap.draft);
+    setCurrent(Math.min(snap.current, snap.draft.questions.length - 1));
+    setDirty(true);
+    setCanUndo(history.current.past.length > 0);
+    setCanRedo(history.current.future.length > 0);
+  }
+
+  function undo() {
+    const h = history.current;
+    const snap = h.past.pop();
+    if (!snap) return;
+    h.future.push({ draft: draftRef.current, current: index });
+    h.lastKey = "";
+    restoreSnapshot(snap);
+  }
+
+  function redo() {
+    const h = history.current;
+    const snap = h.future.pop();
+    if (!snap) return;
+    h.past.push({ draft: draftRef.current, current: index });
+    h.lastKey = "";
+    restoreSnapshot(snap);
+  }
+
+  function setQuestion(patch: Partial<QuestionDraft> | ((q: QuestionDraft) => QuestionDraft), typingKey?: string) {
+    update(
+      (d) => ({
+        ...d,
+        questions: d.questions.map((old, i) => (i === index ? (typeof patch === "function" ? patch(old) : { ...old, ...patch }) : old)),
+      }),
+      typingKey,
+    );
+  }
+
+  /** Insert questions after the current one (pasted or copied from another quiz). */
+  function insertQuestions(items: QuestionDraft[]) {
+    if (!items.length) return;
+    const at = index + 1;
+    update((d) => {
+      // A lone empty question (a brand-new quiz) is replaced instead of kept.
+      const onlyBlank = d.questions.length === 1 && !d.questions[0].text.trim() && d.questions[0].options.every((o) => !o.trim() || d.questions[0].type === "true_false");
+      if (onlyBlank) return { ...d, questions: items };
+      const questions = [...d.questions];
+      questions.splice(at, 0, ...items);
+      return { ...d, questions };
+    });
+    const onlyBlank = draft.questions.length === 1 && !draft.questions[0].text.trim();
+    setCurrent(onlyBlank ? 0 : at);
+    setDialog(null);
   }
 
   function addQuestion(type: QuestionType) {
@@ -205,7 +285,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
       const options = [...old.options];
       options[i] = value;
       return { ...old, options };
-    });
+    }, `option:${q.key}:${i}`);
   }
 
   function removeOption(i: number) {
@@ -257,6 +337,38 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
     if (!saving) void save();
   };
 
+  keysRef.current = (e: KeyboardEvent) => {
+    const mod = e.ctrlKey || e.metaKey;
+    const key = e.key.toLowerCase();
+    if (mod && key === "s") {
+      e.preventDefault();
+      saveRef.current();
+    } else if (mod && !e.shiftKey && key === "z") {
+      e.preventDefault();
+      undo();
+    } else if (mod && ((e.shiftKey && key === "z") || key === "y")) {
+      e.preventDefault();
+      redo();
+    } else if (mod && key === "d") {
+      e.preventDefault();
+      duplicate();
+    } else if (e.altKey && e.key === "ArrowUp") {
+      e.preventDefault();
+      move(index, index - 1);
+    } else if (e.altKey && e.key === "ArrowDown") {
+      e.preventDefault();
+      move(index, index + 1);
+    } else if (e.altKey && key === "n") {
+      e.preventDefault();
+      addQuestion(q.type);
+    } else if (e.key === "?" && !/^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement).tagName)) {
+      e.preventDefault();
+      setDialog("shortcuts");
+    } else if (e.key === "Escape" && dialog) {
+      setDialog(null);
+    }
+  };
+
   const titleMissing = showErrors && !draft.title.trim();
   const multi = q.type === "multiple_choice" && q.correct.length > 1;
   const poll = q.type === "poll";
@@ -279,7 +391,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
         <input
           ref={titleRef}
           value={draft.title}
-          onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
+          onChange={(e) => update((d) => ({ ...d, title: e.target.value }), "title")}
           placeholder="Shkruaj titullin e kuizit…"
           maxLength={200}
           aria-label="Titulli i kuizit"
@@ -289,6 +401,37 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
           )}
         />
         <div className="ml-auto flex items-center gap-2">
+          <div className="hidden items-center sm:flex">
+            <button
+              type="button"
+              onClick={undo}
+              disabled={!canUndo}
+              className="rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-35 disabled:hover:bg-transparent"
+              aria-label="Zhbëj"
+              title="Zhbëj (Ctrl+Z)"
+            >
+              <Undo2 className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={redo}
+              disabled={!canRedo}
+              className="rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-35 disabled:hover:bg-transparent"
+              aria-label="Ribëj"
+              title="Ribëj (Ctrl+Shift+Z)"
+            >
+              <Redo2 className="h-5 w-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDialog("shortcuts")}
+              className="hidden rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-fg md:block"
+              aria-label="Shkurtoret e tastierës"
+              title="Shkurtoret e tastierës (?)"
+            >
+              <Keyboard className="h-5 w-5" />
+            </button>
+          </div>
           {showErrors && invalidCount > 0 && (
             <span className="hidden items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-[13px] font-bold text-red-700 md:inline-flex dark:bg-red-950/50 dark:text-red-300">
               <AlertTriangle className="h-4 w-4" aria-hidden /> {invalidCount} {invalidCount === 1 ? "pyetje ka" : "pyetje kanë"} gabime
@@ -412,6 +555,39 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                     <span className="block text-[13px] text-muted">Pyet mendimin, pa pikë</span>
                   </span>
                 </button>
+                <div className="my-1 border-t-2 border-border" />
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddOpen(false);
+                    setDialog("paste");
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-sky-100 p-2 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                    <ClipboardPaste className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">Ngjit pyetje si tekst</span>
+                    <span className="block text-[13px] text-muted">Shumë pyetje njëherësh</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAddOpen(false);
+                    setDialog("copy");
+                  }}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-pink-100 p-2 text-pink-800 dark:bg-pink-950 dark:text-pink-300">
+                    <Library className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">Nga një kuiz tjetër</span>
+                    <span className="block text-[13px] text-muted">Kopjo pyetje që ke bërë më parë</span>
+                  </span>
+                </button>
               </div>
             )}
           </div>
@@ -468,7 +644,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
 
             <textarea
               value={q.text}
-              onChange={(e) => setQuestion({ text: e.target.value })}
+              onChange={(e) => setQuestion({ text: e.target.value }, `text:${q.key}`)}
               placeholder="Shkruaj pyetjen këtu…"
               aria-label={`Teksti i pyetjes ${index + 1}`}
               maxLength={1000}
@@ -693,7 +869,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
               <span className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-wide text-muted">Përshkrimi i kuizit</span>
               <textarea
                 value={draft.description}
-                onChange={(e) => update((d) => ({ ...d, description: e.target.value }))}
+                onChange={(e) => update((d) => ({ ...d, description: e.target.value }), "description")}
                 placeholder="Për çfarë është ky kuiz? (opsionale)"
                 maxLength={2000}
                 rows={3}
@@ -706,6 +882,10 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
           </div>
         </aside>
       </div>
+
+      {dialog === "paste" && <PasteQuestionsDialog onClose={() => setDialog(null)} onAdd={insertQuestions} />}
+      {dialog === "copy" && <CopyQuestionsDialog excludeQuizId={quizId} onClose={() => setDialog(null)} onAdd={insertQuestions} />}
+      {dialog === "shortcuts" && <ShortcutsDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }
