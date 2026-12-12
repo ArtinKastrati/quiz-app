@@ -15,7 +15,7 @@ import { clearCredentials, loadCredentials, useLiveSync, useQuestionClock, type 
 import { sounds } from "@/lib/sound";
 import { createClient } from "@/lib/supabase/client";
 
-function Shell({ children, state }: { children: React.ReactNode; state?: PlayerState | null }) {
+function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
   return (
     <Stage>
       <header className="flex h-16 items-center justify-between px-4">
@@ -32,7 +32,12 @@ function Shell({ children, state }: { children: React.ReactNode; state?: PlayerS
           <SoundToggle />
         </div>
       </header>
-      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-6 pt-2">{children}</main>
+      <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col px-4 pb-6 pt-2">
+        {/* A new screen eases in instead of snapping into place. */}
+        <div key={screen} className="flex flex-1 animate-enter flex-col">
+          {children}
+        </div>
+      </main>
     </Stage>
   );
 }
@@ -202,7 +207,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Lobby ----------------
   if (state.status === "lobby" && challenge) {
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={"challenge-lobby"}>
         <Centered>
           <div className="-rotate-6 rounded-3xl bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
             <CalendarClock className="h-12 w-12" aria-hidden />
@@ -224,9 +229,9 @@ export function PlayerGame({ gameId }: { gameId: string }) {
 
   if (state.status === "lobby") {
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={"lobby"}>
         <Centered>
-          <div className="animate-[pop_0.5s_ease-out] rounded-full bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
+          <div className="animate-pop-in rounded-full bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
             <Check className="h-12 w-12" strokeWidth={3.5} aria-hidden />
           </div>
           <h1 className="mt-7 text-4xl font-bold text-white">Je brenda, {state.nickname}!</h1>
@@ -243,11 +248,11 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   if (state.status === "finished") {
     const top3 = state.rank <= 3;
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={"finished"}>
         <div className="pt-4 text-center">
           <div
             className={cn(
-              "mx-auto flex h-24 w-24 animate-[pop_0.5s_ease-out] items-center justify-center rounded-full",
+              "mx-auto flex h-24 w-24 animate-pop-in items-center justify-center rounded-full",
               top3 ? "bg-[#ffbf1f] text-[#2a1800] shadow-[0_6px_0_0_#b07d00]" : "bg-white text-indigo-600 shadow-[0_6px_0_0_rgb(0_0_0/0.25)]",
             )}
           >
@@ -315,10 +320,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Reveal: poll ----------------
   if (state.status === "reveal" && q.type === "poll") {
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={`poll-${state.current_index}`}>
         {header}
         <Centered>
-          <div className="w-full animate-[pop_0.4s_ease-out] rounded-[28px] bg-white/15 p-8 text-white shadow-[0_8px_0_0_rgb(0_0_0/0.25)]">
+          <div className="w-full animate-pop-in rounded-[28px] bg-white/15 p-8 text-white shadow-[0_8px_0_0_rgb(0_0_0/0.25)]">
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-300 text-[#2a1800]">
               <BarChart3 className="h-9 w-9" aria-hidden />
             </div>
@@ -361,12 +366,12 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     const correctList = state.correct_indexes?.length ? state.correct_indexes : state.correct_index != null ? [state.correct_index] : [];
     const correctText = correctList.length ? correctList.map((i) => optionLabel(q.options[i])).join(", ") : null;
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={`reveal-${state.current_index}`}>
         {header}
         <Centered>
           <div
             className={cn(
-              "w-full animate-[pop_0.4s_ease-out] rounded-[28px] p-8",
+              "w-full animate-pop-in rounded-[28px] p-8",
               correct
                 ? "bg-lime-300 text-ink shadow-[0_8px_0_0_#4d7c0f]"
                 : mine
@@ -425,7 +430,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Get ready ----------------
   if (!mine && (!ready || leadIn > 0)) {
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={`ready-${state.current_index}`}>
         {header}
         <Centered>
           <p className="font-display text-2xl font-semibold text-lime-300">Bëhu gati!</p>
@@ -437,11 +442,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             )
           )}
           <p className="mt-5 font-display text-2xl font-semibold text-white">{q.text}</p>
-          <div
-            key={leadIn}
-            className="mt-10 flex h-28 w-28 animate-[pop_0.35s_ease-out] items-center justify-center rounded-full bg-white font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_rgb(0_0_0/0.3)]"
-          >
-            {ready ? leadIn : ""}
+          <div className="mt-10 flex h-28 w-28 animate-pop-in items-center justify-center rounded-full bg-white font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_rgb(0_0_0/0.3)] [animation-delay:250ms]">
+            <span key={leadIn} className="animate-count">
+              {ready ? leadIn : ""}
+            </span>
           </div>
         </Centered>
       </Shell>
@@ -451,7 +455,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Answer locked / time up ----------------
   if (mine || remaining <= 0 || notice) {
     return (
-      <Shell state={state}>
+      <Shell state={state} screen={`locked-${state.current_index}`}>
         {header}
         <Centered>
           {mine ? (
@@ -461,7 +465,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                   <div
                     key={i}
                     className={cn(
-                      "flex animate-[pop_0.4s_ease-out] items-center justify-center rounded-3xl",
+                      "flex animate-pop-in items-center justify-center rounded-3xl",
                       all.length > 1 ? "h-20 w-20" : "h-28 w-28",
                       ANSWER_STYLES[i].tile,
                       ANSWER_STYLES[i].text,
@@ -487,7 +491,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
 
   // ---------------- Question ----------------
   return (
-    <Shell state={state}>
+    <Shell state={state} screen={`question-${state.current_index}`}>
       {header}
       <h1 className="rounded-3xl bg-white p-5 text-center font-display text-2xl font-semibold leading-snug text-ink shadow-[0_5px_0_0_rgb(0_0_0/0.25)]">
         {q.text}
@@ -519,13 +523,14 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               disabled={submitting !== null}
               aria-pressed={q.select_all ? picked : undefined}
               className={cn(
-                "relative flex min-h-28 flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center transition-transform active:translate-y-[4px] active:shadow-none disabled:opacity-60",
+                "motion-transition relative flex min-h-28 animate-pop-in flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center transition-[filter,box-shadow,transform] duration-300 active:translate-y-[4px] active:shadow-none disabled:opacity-60",
                 ANSWER_STYLES[i].tile,
                 ANSWER_STYLES[i].hover,
                 ANSWER_STYLES[i].text,
                 (submitting === i || picked) && "ring-4 ring-white",
                 q.select_all && picks.length > 0 && !picked && "brightness-[0.7]",
               )}
+              style={{ animationDelay: `${80 + i * 70}ms` }}
             >
               {q.select_all && (
                 <span

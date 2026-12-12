@@ -31,6 +31,7 @@ import { Stage } from "./stage";
 import { JoinQrCode } from "./join-qr-code";
 import { SoundToggle } from "./sound-toggle";
 import { useFullscreen } from "./use-fullscreen";
+import { CountUp } from "./count-up";
 import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
@@ -129,14 +130,27 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const showScoreboard = game.status === "reveal" && scoreboardFor === game.current_index;
   const isLast = game.current_index + 1 >= total;
 
-  // Reveal automatically when time is up or every player has answered.
+  // Reveal automatically when time is up, or a moment after every player has
+  // answered (so the last answer can land before the screen changes).
+  const answeringOpen = game.status === "question" && ready && leadIn === 0;
+  const timeUp = answeringOpen && remaining <= 0;
+  const revealNow = useCallback(() => {
+    if (revealedFor.current === game.current_index) return;
+    revealedFor.current = game.current_index;
+    run("host_reveal", { p_game_id: game.id, p_index: game.current_index });
+  }, [game.current_index, game.id, run]);
+  // `run` changes on every render, so the timers below read it from a ref
+  // (otherwise each re-render would cancel the pending reveal).
+  const revealRef = useRef(revealNow);
+  revealRef.current = revealNow;
   useEffect(() => {
-    if (game.status !== "question" || !ready || leadIn > 0) return;
-    if ((remaining <= 0 || everyoneAnswered) && revealedFor.current !== game.current_index) {
-      revealedFor.current = game.current_index;
-      run("host_reveal", { p_game_id: game.id, p_index: game.current_index });
-    }
-  }, [game.status, game.current_index, game.id, remaining, leadIn, ready, everyoneAnswered, run]);
+    if (timeUp) revealRef.current();
+  }, [timeUp]);
+  useEffect(() => {
+    if (!answeringOpen || !everyoneAnswered) return;
+    const id = window.setTimeout(() => revealRef.current(), 1200);
+    return () => window.clearTimeout(id);
+  }, [answeringOpen, everyoneAnswered, game.current_index]);
 
   // ---------------- Sounds ----------------
   const prevPlayers = useRef(0);
@@ -182,7 +196,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       window.setTimeout(() => {
         setPodiumStep(step);
         if (step === 3) sounds.fanfare();
-      }, step * 1100),
+      }, 600 + step * 1500),
     );
     return () => timers.forEach(window.clearTimeout);
   }, [game.status]);
@@ -401,7 +415,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 {players.map((p) => (
                   <span
                     key={p.id}
-                    className="group inline-flex animate-[pop_0.35s_ease-out] items-center gap-1 rounded-2xl bg-white py-2 pl-4 pr-1.5 font-display text-lg font-semibold text-ink shadow-[0_4px_0_0_rgb(0_0_0/0.25)]"
+                    className="group inline-flex animate-pop-in items-center gap-1 rounded-2xl bg-white py-2 pl-4 pr-1.5 font-display text-lg font-semibold text-ink shadow-[0_4px_0_0_rgb(0_0_0/0.25)]"
                   >
                     {p.nickname}
                     <button
@@ -422,24 +436,25 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
         {/* ---------------- Get ready (lead-in) ---------------- */}
         {game.status === "question" && question && (!ready || leadIn > 0) && (
-          <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="font-display text-xl font-semibold text-lime-300">
+          <div key={`lead-${game.current_index}`} className="flex flex-1 flex-col items-center justify-center text-center">
+            <p className="animate-enter font-display text-xl font-semibold text-lime-300">
               Pyetja {game.current_index + 1} nga {total}
             </p>
-            <PointsBadge points={question.points} poll={question.type === "poll"} className="mt-3" />
-            <h1 className="mt-6 max-w-4xl text-4xl font-bold leading-tight text-white sm:text-6xl">{question.text}</h1>
-            <div
-              key={leadIn}
-              className="mt-12 flex h-28 w-28 animate-[pop_0.35s_ease-out] items-center justify-center rounded-full bg-lime-300 font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_#4d7c0f]"
-            >
-              {ready ? leadIn : ""}
+            <PointsBadge points={question.points} poll={question.type === "poll"} className="mt-3 animate-enter [animation-delay:120ms]" />
+            <h1 className="mt-6 max-w-4xl animate-enter-slow text-4xl font-bold leading-tight text-white [animation-delay:200ms] sm:text-6xl">
+              {question.text}
+            </h1>
+            <div className="mt-12 flex h-28 w-28 animate-pop-in items-center justify-center rounded-full bg-lime-300 font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_#4d7c0f] [animation-delay:350ms]">
+              <span key={leadIn} className="animate-count">
+                {ready ? leadIn : ""}
+              </span>
             </div>
           </div>
         )}
 
         {/* ---------------- Question / reveal ---------------- */}
         {((game.status === "question" && ready && leadIn === 0) || (game.status === "reveal" && !showScoreboard)) && question && (
-          <div className="flex flex-1 flex-col">
+          <div key={`q-${game.current_index}`} className="flex flex-1 animate-fade-in flex-col">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <p className="font-display text-lg font-semibold text-white/80">
@@ -448,35 +463,38 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 <PointsBadge points={question.points} poll={poll} />
               </div>
               {game.status === "question" ? (
-                <div
-                  className={cn(
-                    "flex h-20 w-20 items-center justify-center rounded-full font-display font-bold tabular-nums shadow-[0_6px_0_0_rgb(0_0_0/0.3)]",
-                    remaining >= 100 ? "text-2xl" : "text-4xl",
-                    remaining <= 5 ? "animate-pulse bg-[#ff6145] text-white" : "bg-white text-ink",
-                  )}
-                  aria-label={`${remaining} sekonda të mbetura`}
-                >
-                  {remaining}
+                <div className="flex items-center gap-3">
+                  <AnsweredPill answered={answers.length} total={players.length} />
+                  <div
+                    className={cn(
+                      "motion-transition flex h-20 w-20 items-center justify-center rounded-full font-display font-bold tabular-nums shadow-[0_6px_0_0_rgb(0_0_0/0.3)] transition-colors duration-500",
+                      remaining >= 100 ? "text-2xl" : "text-4xl",
+                      remaining <= 5 ? "animate-soft-pulse bg-[#ff6145] text-white" : "bg-white text-ink",
+                    )}
+                    aria-label={`${remaining} sekonda të mbetura`}
+                  >
+                    {remaining}
+                  </div>
                 </div>
               ) : (
-                <span className="rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
+                <span className="animate-pop-in rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
                   {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
                 </span>
               )}
             </div>
 
-            <h1 className="mt-4 rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]">
+            <h1 className="mt-4 animate-enter rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]">
               {question.text}
             </h1>
             {selectAll && (
-              <p className="mt-3 self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink">
+              <p className="mt-3 animate-enter self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink [animation-delay:150ms]">
                 Zgjidhni të gjitha përgjigjet e sakta
               </p>
             )}
 
             <div className="mt-4 flex min-h-0 flex-1 items-stretch gap-5">
               {question.image_url && (
-                <div className="hidden flex-1 items-center justify-center md:flex">
+                <div className="hidden flex-1 animate-enter items-center justify-center [animation-delay:120ms] md:flex">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={question.image_url}
@@ -489,14 +507,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               {game.status === "reveal" ? (
                 <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Sa u përgjigjën për secilën">
                   {question.options.map((option, i) => (
-                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", !poll && !correctSet.includes(i) && "opacity-40")}>
-                      <span className="mb-1.5 flex items-center gap-1 font-display text-2xl font-bold tabular-nums text-white">
+                    <div
+                      key={i}
+                      className={cn(
+                        "motion-transition flex w-20 flex-col items-center transition-opacity duration-700 sm:w-24",
+                        !poll && !correctSet.includes(i) && "opacity-40",
+                      )}
+                    >
+                      <span
+                        className="mb-1.5 flex animate-enter items-center gap-1 font-display text-2xl font-bold tabular-nums text-white"
+                        style={{ animationDelay: `${450 + i * 120}ms` }}
+                      >
                         {correctSet.includes(i) && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
                         {counts[i]}
                       </span>
                       <div
-                        className={cn("flex w-full items-start justify-center rounded-t-xl pt-2 transition-all duration-700", ANSWER_STYLES[i].tile.split(" ")[0], ANSWER_STYLES[i].text)}
-                        style={{ height: `${Math.max(40, (counts[i] / maxCount) * 140)}px` }}
+                        className={cn(
+                          "motion-transition flex w-full origin-bottom animate-grow items-start justify-center rounded-t-xl pt-2 transition-[height] duration-1000",
+                          "ease-[cubic-bezier(0.22,1,0.36,1)]",
+                          ANSWER_STYLES[i].tile.split(" ")[0],
+                          ANSWER_STYLES[i].text,
+                        )}
+                        style={{ height: `${Math.max(40, (counts[i] / maxCount) * 140)}px`, animationDelay: `${150 + i * 120}ms` }}
                       >
                         <AnswerIcon index={i} className="h-7 w-7 bg-transparent" />
                       </div>
@@ -504,10 +536,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   ))}
                 </div>
               ) : (
-                <div className="flex flex-1 flex-col items-center justify-center">
-                  <p className="font-display text-7xl font-bold tabular-nums text-white">{answers.length}</p>
-                  <p className="font-display text-xl text-white/75">nga {players.length} u përgjigjën</p>
-                </div>
+                <div className="flex-1" />
               )}
             </div>
 
@@ -519,16 +548,19 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   <div
                     key={i}
                     className={cn(
-                      "relative flex min-h-20 items-center gap-4 overflow-hidden rounded-2xl px-5 py-3 font-display text-2xl font-semibold transition-[filter] duration-500 sm:text-3xl",
+                      "motion-transition relative flex min-h-20 animate-enter items-center gap-4 overflow-hidden rounded-2xl px-5 py-3 font-display text-2xl font-semibold transition-[filter,transform,box-shadow] duration-700 sm:text-3xl",
+                      "ease-[cubic-bezier(0.22,1,0.36,1)]",
                       ANSWER_STYLES[i].tile,
                       ANSWER_STYLES[i].text,
                       revealed && !poll && !isCorrect && "brightness-[0.45] saturate-[0.5]",
+                      revealed && !poll && isCorrect && "scale-[1.02] ring-4 ring-white/85",
                     )}
+                    style={{ animationDelay: `${150 + i * 90}ms` }}
                   >
                     <AnswerIcon index={i} className="h-12 w-12" iconClassName="h-7 w-7" />
                     <span className="min-w-0 flex-1 break-words">{optionLabel(option)}</span>
                     {revealed && isCorrect && (
-                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink">
+                      <span className="flex h-11 w-11 shrink-0 animate-pop-in items-center justify-center rounded-full bg-white text-ink [animation-delay:300ms]">
                         <Check className="h-7 w-7" strokeWidth={3.5} aria-label="Përgjigja e saktë" />
                       </span>
                     )}
@@ -557,11 +589,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
         {/* ---------------- Scoreboard ---------------- */}
         {showScoreboard && (
-          <div className="flex flex-1 flex-col items-center">
-            <p className="font-display text-lg font-semibold text-lime-300">
+          <div key={`board-${game.current_index}`} className="flex flex-1 flex-col items-center">
+            <p className="animate-enter font-display text-lg font-semibold text-lime-300">
               Pas pyetjes {game.current_index + 1} nga {total}
             </p>
-            <h1 className="mt-1 text-5xl font-bold text-white">Renditja</h1>
+            <h1 className="mt-1 animate-enter text-5xl font-bold text-white [animation-delay:80ms]">Renditja</h1>
             <ol className="mt-8 w-full max-w-3xl space-y-2.5">
               {players.slice(0, 5).map((p, i) => {
                 const a = answers.find((x) => x.player_id === p.id);
@@ -569,10 +601,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   <li
                     key={p.id}
                     className={cn(
-                      "flex animate-[rise_0.4s_ease-out_both] items-center gap-4 rounded-2xl px-5 py-4 font-display text-xl shadow-[0_5px_0_0_rgb(0_0_0/0.25)]",
+                      "flex animate-enter items-center gap-4 rounded-2xl px-5 py-4 font-display text-xl shadow-[0_5px_0_0_rgb(0_0_0/0.25)]",
                       i === 0 ? "bg-lime-300 text-ink" : "bg-white text-ink",
                     )}
-                    style={{ animationDelay: `${i * 90}ms` }}
+                    style={{ animationDelay: `${200 + i * 130}ms` }}
                   >
                     <span className="w-7 text-center font-bold text-ink/50">{i + 1}</span>
                     <span className="min-w-0 flex-1 truncate font-semibold">{p.nickname}</span>
@@ -581,14 +613,20 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                         <Flame className="h-3.5 w-3.5" aria-hidden /> {p.streak}
                       </span>
                     )}
-                    {a && a.points > 0 && <span className="text-lg font-semibold text-[#0b7469]">+{a.points}</span>}
-                    <span className="w-24 text-right font-bold tabular-nums">{p.score}</span>
+                    {a && a.points > 0 && (
+                      <span className="animate-fade-in text-lg font-semibold text-[#0b7469]" style={{ animationDelay: `${600 + i * 130}ms` }}>
+                        +{a.points}
+                      </span>
+                    )}
+                    <span className="w-24 text-right font-bold tabular-nums">
+                      <CountUp from={p.score - (a?.points ?? 0)} to={p.score} delay={500 + i * 130} />
+                    </span>
                   </li>
                 );
               })}
             </ol>
             {players.length === 0 && <p className="mt-8 text-muted">Nuk ka mbetur asnjë lojtar.</p>}
-            <div className="mt-8">
+            <div className="mt-8 animate-fade-in [animation-delay:900ms]">
               <Button variant="accent" size="lg" onClick={next} loading={busy}>
                 Pyetja tjetër {!busy && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
               </Button>
@@ -599,8 +637,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Finished ---------------- */}
         {game.status === "finished" && (
           <div className="flex flex-1 flex-col items-center">
-            <p className="font-display text-lg font-semibold text-lime-300">Loja mbaroi!</p>
-            <h1 className="mt-1 text-5xl font-bold text-white">Podiumi</h1>
+            <p className="animate-enter font-display text-lg font-semibold text-lime-300">Loja mbaroi!</p>
+            <h1 className="mt-1 animate-enter text-5xl font-bold text-white [animation-delay:100ms]">Podiumi</h1>
             <p className="mt-1 text-white/70">{game.quiz_title}</p>
 
             {players.length === 0 ? (
@@ -616,19 +654,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     const colors = ["bg-[#ffbf1f]", "bg-[#dcd3f0]", "bg-[#ff9a6b]"];
                     return (
                       <div key={place} className="flex flex-1 flex-col items-center">
-                        <div className={cn("flex w-full flex-col items-center transition-all duration-500", shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0")}>
+                        <div
+                          className={cn(
+                            "motion-transition flex w-full flex-col items-center transition-all delay-300 duration-1000",
+                            "ease-[cubic-bezier(0.22,1,0.36,1)]",
+                            shown ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
+                          )}
+                        >
                           {place === 0 && <Crown className="mb-1 h-8 w-8 text-amber-400" aria-hidden />}
                           <p className="w-full truncate text-center font-display text-xl font-bold text-white sm:text-2xl">{p.nickname}</p>
                           <p className="font-bold tabular-nums text-white/70">{p.score} pikë</p>
                         </div>
                         <div
                           className={cn(
-                            "mt-2 flex w-full items-start justify-center rounded-t-2xl pt-3 font-display text-4xl font-bold text-ink shadow-[inset_0_-8px_0_0_rgb(0_0_0/0.12)] transition-all duration-700",
+                            "motion-transition mt-2 flex w-full items-start justify-center rounded-t-2xl pt-3 font-display text-4xl font-bold text-ink shadow-[inset_0_-8px_0_0_rgb(0_0_0/0.12)] transition-all duration-1000",
+                            "ease-[cubic-bezier(0.22,1,0.36,1)]",
                             shown ? heights[place] : "h-4",
                             colors[place],
                           )}
                         >
-                          {shown ? place + 1 : ""}
+                          {shown && (
+                            <span className="animate-pop-in [animation-delay:500ms]">{place + 1}</span>
+                          )}
                         </div>
                       </div>
                     );
@@ -638,7 +685,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 {players.length > 3 && podiumStep >= 3 && (
                   <ol className="mt-8 w-full max-w-2xl space-y-2" start={4}>
                     {players.slice(3).map((p, i) => (
-                      <li key={p.id} className="flex items-center gap-4 rounded-xl bg-white/10 px-4 py-2.5 font-display text-lg">
+                      <li
+                        key={p.id}
+                        className="flex animate-enter items-center gap-4 rounded-xl bg-white/10 px-4 py-2.5 font-display text-lg"
+                        style={{ animationDelay: `${600 + i * 100}ms` }}
+                      >
                         <span className="w-6 text-center font-semibold text-muted">{i + 4}</span>
                         <span className="min-w-0 flex-1 truncate">{p.nickname}</span>
                         <span className="font-semibold tabular-nums">{p.score}</span>
@@ -670,6 +721,32 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
       </main>
     </Stage>
+  );
+}
+
+/** Compact "answered" counter next to the timer. */
+function AnsweredPill({ answered, total }: { answered: number; total: number }) {
+  const pct = total ? Math.min(100, (answered / total) * 100) : 0;
+  return (
+    <div
+      className="flex animate-enter items-center gap-2.5 rounded-full bg-white/10 py-1.5 pl-3 pr-4 text-white ring-1 ring-inset ring-white/15 backdrop-blur-sm"
+      aria-label={`${answered} nga ${total} u përgjigjën`}
+      title="U përgjigjën"
+    >
+      <Users className="h-4 w-4 text-white/70" aria-hidden />
+      <span className="font-display text-lg font-bold tabular-nums leading-none">
+        <span key={answered} className="inline-block animate-pop-in">
+          {answered}
+        </span>
+        <span className="text-white/50">/{total}</span>
+      </span>
+      <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-white/15 sm:block" aria-hidden>
+        <span
+          className="motion-transition block h-full rounded-full bg-lime-300 transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+          style={{ width: `${pct}%` }}
+        />
+      </span>
+    </div>
   );
 }
 
