@@ -7,7 +7,7 @@ import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { getQuizWithQuestions } from "@/lib/data";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Play quiz" };
+export const metadata: Metadata = { title: "Provo kuizin" };
 
 export default async function PlayQuizPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -18,11 +18,11 @@ export default async function PlayQuizPage({ params }: { params: Promise<{ id: s
     return (
       <EmptyState
         icon={HelpCircle}
-        title="This quiz has no questions"
-        description="Add at least one question before playing."
+        title="Ky kuiz nuk ka pyetje"
+        description="Shto të paktën një pyetje përpara se ta luash."
         action={
           <LinkButton href={`/quizzes/${quiz.id}/edit`}>
-            <Pencil className="h-4 w-4" aria-hidden /> Edit quiz
+            <Pencil className="h-4 w-4" aria-hidden /> Ndrysho kuizin
           </LinkButton>
         }
       />

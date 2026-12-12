@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { LocalTime } from "@/components/ui/local-time";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarClock, Check, Copy, LayoutDashboard, Square, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
@@ -11,20 +12,19 @@ import { JoinQrCode } from "./join-qr-code";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import { HOST_GAME_COLUMNS, useLiveSync, type HostGame as HostGameRow, type LivePlayer } from "@/lib/live";
-import { formatDateTime } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 
 const PLAYER_COLUMNS = "id, nickname, score, streak, joined_at, current_index, finished_at";
 
 function timeLeft(endsAt: string, now: number) {
   const ms = new Date(endsAt).getTime() - now;
-  if (ms <= 0) return "Closed";
+  if (ms <= 0) return "Mbyllur";
   const mins = Math.floor(ms / 60000);
   const days = Math.floor(mins / 1440);
   const hours = Math.floor((mins % 1440) / 60);
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${mins % 60}m left`;
-  return `${Math.max(1, mins)}m left`;
+  if (days > 0) return `edhe ${days} ditë e ${hours} orë`;
+  if (hours > 0) return `edhe ${hours} orë e ${mins % 60} min`;
+  return `edhe ${Math.max(1, mins)} min`;
 }
 
 /** Host view of a self-paced challenge: share the code, watch progress. */
@@ -84,7 +84,7 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
   }, [answered]);
 
   async function endChallenge() {
-    if (!window.confirm("Close this challenge? Players who haven't finished won't be able to continue.")) return;
+    if (!window.confirm("Ta mbyll sfidën? Kush nuk ka mbaruar nuk do të mund të vazhdojë.")) return;
     setBusy(true);
     setError(null);
     const { error } = await createClient().rpc("host_end_game", { p_game_id: game.id });
@@ -99,18 +99,18 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
     } catch {
-      setError("Could not copy. Select the link and copy it manually.");
+      setError("Nuk u kopjua. Zgjidhe lidhjen dhe kopjoje vetë.");
     }
   }
 
   return (
     <Stage>
       <header className="flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
-        <Brand />
+        <Brand light />
         <p className="hidden min-w-0 truncate text-sm font-medium text-muted sm:block">{game.quiz_title}</p>
         {!closed ? (
           <Button variant="ghost" size="sm" onClick={endChallenge} disabled={busy}>
-            <Square className="h-3.5 w-3.5" aria-hidden /> Close challenge
+            <Square className="h-3.5 w-3.5" aria-hidden /> Mbyll sfidën
           </Button>
         ) : (
           <span />
@@ -128,18 +128,18 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
           <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
               <p className="inline-flex items-center gap-2 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Self-paced challenge
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Sfidë me afat
               </p>
               <h1 className="mt-3 truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{game.quiz_title}</h1>
               {game.ends_at && (
                 <p className="mt-1 text-sm text-muted">
-                  {closed ? "Closed" : `Open until ${formatDateTime(game.ends_at)}`}
+                  {closed ? "Mbyllur" : <>E hapur deri më <LocalTime iso={game.ends_at} /></>}
                   {!closed && now !== null && <span className="ml-2 font-medium text-white">· {timeLeft(game.ends_at, now)}</span>}
                 </p>
               )}
               {!closed && (
                 <>
-                  <p className="mt-6 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game code</p>
+                  <p className="mt-6 font-display text-lg font-semibold text-lime-300">Kodi i lojës</p>
                   <p className="mt-1 text-6xl font-bold tracking-[0.15em] tabular-nums text-white">{game.code}</p>
                   {joinLink && (
                     <div className="mt-4 flex max-w-md items-center gap-2">
@@ -148,16 +148,16 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                         value={joinLink}
                         onFocus={(e) => e.target.select()}
                         className="h-10 min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.06] px-3 text-sm text-white"
-                        aria-label="Join link"
+                        aria-label="Lidhja për të hyrë"
                       />
                       <Button variant="secondary" size="sm" onClick={copyLink}>
                         {copied ? <Check className="h-4 w-4" aria-hidden /> : <Copy className="h-4 w-4" aria-hidden />}
-                        {copied ? "Copied" : "Copy link"}
+                        {copied ? "U kopjua" : "Kopjo lidhjen"}
                       </Button>
                     </div>
                   )}
                   <p className="mt-3 max-w-md text-sm text-muted">
-                    Share the code or link. Players answer at their own pace, with instant feedback after each question.
+                    Ndaje kodin ose lidhjen. Nxënësit përgjigjen me ritmin e tyre dhe shohin menjëherë nëse e gjetën.
                   </p>
                 </>
               )}
@@ -167,10 +167,10 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
 
           <dl className="mt-8 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-6 sm:grid-cols-4">
             {[
-              { label: "Players", value: players.length },
-              { label: "Finished", value: finishedCount },
-              { label: "Questions", value: total },
-              { label: "Accuracy", value: avgAccuracy === null ? "–" : `${avgAccuracy}%` },
+              { label: "Lojtarë", value: players.length },
+              { label: "Mbaruan", value: finishedCount },
+              { label: "Pyetje", value: total },
+              { label: "Saktësia", value: avgAccuracy === null ? "–" : `${avgAccuracy}%` },
             ].map((s) => (
               <div key={s.label} className="rounded-xl bg-white/[0.04] px-4 py-3 ring-1 ring-inset ring-white/[0.06]">
                 <dt className="text-xs text-muted">{s.label}</dt>
@@ -182,11 +182,11 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
 
         <section className="mt-8">
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted">
-            <Users className="h-4 w-4" aria-hidden /> Progress
+            <Users className="h-4 w-4" aria-hidden /> Përparimi
           </h2>
           {players.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-white/10 px-6 py-10 text-center text-muted">
-              Nobody has joined yet. This page updates automatically.
+              Ende s'ka hyrë askush. Faqja përditësohet vetë.
             </p>
           ) : (
             <ol className="space-y-2">
@@ -201,8 +201,8 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                       <div className="flex items-center justify-between gap-3">
                         <span className="truncate font-medium text-white">{p.nickname}</span>
                         <span className="shrink-0 text-xs text-muted">
-                          {p.finished_at ? "Finished" : p.current_index < 0 ? "Not started" : `Question ${p.current_index + 1} of ${total}`}
-                          {stats.answered > 0 && ` · ${stats.correct}/${stats.answered} correct`}
+                          {p.finished_at ? "Mbaroi" : p.current_index < 0 ? "Nuk ka filluar" : `Pyetja ${p.current_index + 1} nga ${total}`}
+                          {stats.answered > 0 && ` · ${stats.correct}/${stats.answered} të sakta`}
                         </span>
                       </div>
                       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/[0.08]">
@@ -222,10 +222,10 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
 
         <div className="mt-10 flex flex-wrap justify-center gap-2">
           <Link href={`/reports/${game.id}`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
-            <BarChart3 className="h-4 w-4" aria-hidden /> Full report
+            <BarChart3 className="h-4 w-4" aria-hidden /> Raporti i plotë
           </Link>
           <Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
-            <LayoutDashboard className="h-4 w-4" aria-hidden /> Back to dashboard
+            <LayoutDashboard className="h-4 w-4" aria-hidden /> Kryefaqja
           </Link>
         </div>
       </main>

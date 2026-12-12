@@ -37,14 +37,19 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   choice: "multiple_choice",
   single: "multiple_choice",
   truefalse: "true_false",
+  everteteegabuar: "true_false",
+  vertetegabuar: "true_false",
+  vg: "true_false",
+  zgjedhje: "multiple_choice",
+  shumezgjedhje: "multiple_choice",
   tf: "true_false",
   boolean: "true_false",
   bool: "true_false",
   yesno: "true_false",
 };
 
-const TRUE_WORDS = new Set(["true", "t", "yes", "y"]);
-const FALSE_WORDS = new Set(["false", "f", "no", "n"]);
+const TRUE_WORDS = new Set(["true", "t", "yes", "y", "e vërtetë", "e vertete", "vërtetë", "vertete", "po", "saktë", "e saktë"]);
+const FALSE_WORDS = new Set(["false", "f", "no", "n", "e gabuar", "gabuar", "e rreme", "jo", "gabim"]);
 
 export function cellToString(value: unknown): string {
   if (value === null || value === undefined) return "";
@@ -55,7 +60,7 @@ export function cellToString(value: unknown): string {
 function normalizeType(raw: unknown, options: string[]): { type: QuestionType; unknown?: string } {
   const value = cellToString(raw);
   if (value) {
-    const key = value.toLowerCase().replace(/[^a-z]/g, "");
+    const key = value.toLowerCase().replace(/ë/g, "e").replace(/ç/g, "c").replace(/[^a-z]/g, "");
     if (TYPE_ALIASES[key]) return { type: TYPE_ALIASES[key] };
     // Fall through to inference but report the unknown value.
     const inferred = inferType(options);
@@ -68,7 +73,7 @@ function inferType(options: string[]): QuestionType {
   if (options.length === 0) return "true_false";
   if (options.length === 2) {
     const lower = options.map((o) => o.toLowerCase());
-    if (lower.includes("true") && lower.includes("false")) return "true_false";
+    if (lower.some((o) => TRUE_WORDS.has(o)) && lower.some((o) => FALSE_WORDS.has(o))) return "true_false";
   }
   return "multiple_choice";
 }
@@ -114,11 +119,11 @@ function normalizeTimeLimit(raw: unknown, label: string, warnings: string[]): nu
   if (!value) return null;
   const n = Number(value);
   if (!Number.isFinite(n)) {
-    warnings.push(`${label}: time limit "${cellToString(raw)}" is not a number; the game default is used.`);
+    warnings.push(`${label}: koha "${cellToString(raw)}" nuk është numër; përdoret koha e lojës.`);
     return null;
   }
   const clamped = Math.min(240, Math.max(5, Math.round(n)));
-  if (clamped !== n) warnings.push(`${label}: time limit set to ${clamped} seconds (allowed 5–240).`);
+  if (clamped !== n) warnings.push(`${label}: koha u vendos ${clamped} sekonda (lejohet 5–240).`);
   return clamped;
 }
 
@@ -128,7 +133,7 @@ function normalizePoints(raw: unknown, label: string, warnings: string[]): Quest
   if (["0", "none", "no", "nopoints", "no points", "off"].includes(value)) return 0;
   if (["1", "standard", "normal", "single", "x1", "1x"].includes(value)) return 1;
   if (["2", "double", "x2", "2x"].includes(value)) return 2;
-  warnings.push(`${label}: unknown points value "${cellToString(raw)}"; standard points are used.`);
+  warnings.push(`${label}: vlerë e panjohur pikësh "${cellToString(raw)}"; përdoren pikët normale.`);
   return 1;
 }
 
@@ -136,7 +141,7 @@ function normalizeImage(raw: unknown, label: string, warnings: string[]): string
   const value = cellToString(raw);
   if (!value) return "";
   if (!/^https?:\/\/\S+$/i.test(value)) {
-    warnings.push(`${label}: image "${value.slice(0, 40)}" is not a web link (http/https) and was skipped.`);
+    warnings.push(`${label}: fotoja "${value.slice(0, 40)}" nuk është lidhje interneti (http/https) dhe u anashkalua.`);
     return "";
   }
   return value;
@@ -149,10 +154,10 @@ function normalizeImage(raw: unknown, label: string, warnings: string[]): string
  */
 export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDraft[]; warnings: string[] } {
   if (raw.length === 0) {
-    throw new ImportError("No questions were found in the file.");
+    throw new ImportError("Nuk u gjet asnjë pyetje në skedar.");
   }
   if (raw.length > MAX_IMPORT_QUESTIONS) {
-    throw new ImportError(`The file contains ${raw.length} questions. The maximum per import is ${MAX_IMPORT_QUESTIONS}.`);
+    throw new ImportError(`Skedari ka ${raw.length} pyetje. Maksimumi për një importim është ${MAX_IMPORT_QUESTIONS}.`);
   }
 
   const warnings: string[] = [];
@@ -162,9 +167,9 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
     const { type, unknown } = normalizeType(r.type, options);
 
     if (unknown) {
-      warnings.push(`${r.label}: unknown question type "${unknown}", treated as ${type === "true_false" ? "true/false" : "multiple choice"}.`);
+      warnings.push(`${r.label}: lloj i panjohur pyetjeje "${unknown}", u trajtua si ${type === "true_false" ? "e vërtetë/e gabuar" : "zgjedhje e shumëfishtë"}.`);
     }
-    if (!text) warnings.push(`${r.label}: question text is empty.`);
+    if (!text) warnings.push(`${r.label}: pyetja është bosh.`);
 
     let correctIndex: number | null = null;
 
@@ -179,15 +184,15 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       options = [...TRUE_FALSE_OPTIONS];
     } else {
       if (options.length > MAX_OPTIONS) {
-        warnings.push(`${r.label}: has ${options.length} options; only the first ${MAX_OPTIONS} were kept.`);
+        warnings.push(`${r.label}: ka ${options.length} përgjigje; u mbajtën vetëm ${MAX_OPTIONS} të parat.`);
         options = options.slice(0, MAX_OPTIONS);
       }
       if (options.length < 2) {
-        warnings.push(`${r.label}: multiple-choice questions need at least 2 options.`);
+        warnings.push(`${r.label}: duhen të paktën 2 përgjigje.`);
         while (options.length < 2) options.push("");
       }
       const lower = options.map((o) => o.toLowerCase()).filter(Boolean);
-      if (new Set(lower).size !== lower.length) warnings.push(`${r.label}: contains duplicate answer options.`);
+      if (new Set(lower).size !== lower.length) warnings.push(`${r.label}: ka përgjigje të përsëritura.`);
 
       if (typeof r.correctIndex === "number" && Number.isInteger(r.correctIndex)) {
         correctIndex = r.correctIndex >= 0 && r.correctIndex < options.length ? r.correctIndex : null;
@@ -200,8 +205,8 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       const given = cellToString(r.correct);
       warnings.push(
         given
-          ? `${r.label}: correct answer "${given}" does not match any option. Select it in the preview.`
-          : `${r.label}: no correct answer given. Select it in the preview.`,
+          ? `${r.label}: përgjigja e saktë "${given}" nuk përputhet me asnjë përgjigje. Zgjidhe në redaktues.`
+          : `${r.label}: nuk është dhënë përgjigja e saktë. Zgjidhe në redaktues.`,
       );
     }
 

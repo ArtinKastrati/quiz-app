@@ -56,8 +56,8 @@ export function HostLiveButton({
     let endsAt: string | null = null;
     if (mode === "challenge") {
       const d = new Date(deadline);
-      if (!deadline || Number.isNaN(d.getTime())) return setFormError("Pick a deadline.");
-      if (d.getTime() < Date.now() + 5 * 60 * 1000) return setFormError("The deadline must be at least 5 minutes from now.");
+      if (!deadline || Number.isNaN(d.getTime())) return setFormError("Zgjidh një afat.");
+      if (d.getTime() < Date.now() + 5 * 60 * 1000) return setFormError("Afati duhet të jetë të paktën 5 minuta nga tani.");
       endsAt = d.toISOString();
     }
     setLoading(true);
@@ -74,7 +74,7 @@ export function HostLiveButton({
       router.push(`/live/host/${data as string}`);
     } catch (e) {
       setLoading(false);
-      const message = friendlyError(e, "Could not start the game.");
+      const message = friendlyError(e, "Loja nuk filloi. Provo përsëri.");
       setFormError(message);
     }
   }
@@ -85,14 +85,14 @@ export function HostLiveButton({
       onClick={() => setMode(value)}
       aria-pressed={mode === value}
       className={cn(
-        "flex flex-1 flex-col items-start gap-1 rounded-xl border p-4 text-left transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/20",
+        "flex flex-1 flex-col items-start gap-1 rounded-2xl border-2 p-4 text-left transition-colors focus:outline-none focus-visible:ring-4 focus-visible:ring-indigo-500/20",
         mode === value ? "border-indigo-500 bg-indigo-50 ring-4 ring-indigo-500/10 dark:bg-indigo-950/40" : "border-border hover:border-border-strong",
       )}
     >
-      <span className={cn("flex items-center gap-2 font-semibold", mode === value && "text-indigo-700 dark:text-indigo-300")}>
+      <span className={cn("flex items-center gap-2 font-display text-lg font-semibold", mode === value && "text-indigo-700 dark:text-indigo-300")}>
         {icon} {title}
       </span>
-      <span className="text-xs text-muted">{text}</span>
+      <span className="text-[13px] text-muted">{text}</span>
     </button>
   );
 
@@ -106,7 +106,7 @@ export function HostLiveButton({
   return (
     <>
       <Button variant={variant} size={size} onClick={openDialog} disabled={disabled}>
-        <Radio className="h-3.5 w-3.5" aria-hidden /> Host
+        <Radio className="h-3.5 w-3.5" aria-hidden /> Nis lojën
       </Button>
       <dialog
         ref={ref}
@@ -117,55 +117,55 @@ export function HostLiveButton({
         onClick={(e) => {
           if (e.target === ref.current && !loading) setOpen(false);
         }}
-        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl border border-border bg-surface p-0 text-fg shadow-xl backdrop:bg-slate-900/40"
+        className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-3xl border-2 border-border bg-surface p-0 text-fg shadow-raised backdrop:bg-indigo-950/50 backdrop:backdrop-blur-sm"
       >
         {open && (
           <div className="p-6">
-            <h2 className="text-lg font-semibold">Host this quiz</h2>
-            <p className="mt-1 text-sm text-muted">Players join with a code on their own device. No account needed.</p>
+            <h2 className="text-2xl font-bold">Si do ta luani?</h2>
+            <p className="mt-1 text-muted">Nxënësit hyjnë me kod nga pajisja e tyre. Pa llogari.</p>
 
             <div className="mt-5 flex flex-col gap-3 sm:flex-row">
-              {modeCard("live", <Radio className="h-4 w-4" aria-hidden />, "Live game", "Everyone plays together, with questions on your screen.")}
+              {modeCard("live", <Radio className="h-4 w-4" aria-hidden />, "Lojë live", "Të gjithë luajnë njëkohësisht, me pyetjet në ekranin tënd.")}
               {modeCard(
                 "challenge",
                 <CalendarClock className="h-4 w-4" aria-hidden />,
-                "Assign challenge",
-                "Players go at their own pace until a deadline. Great for homework.",
+                "Sfidë me afat",
+                "Secili luan me ritmin e vet deri në afat. Ideale për detyrë shtëpie.",
               )}
             </div>
 
             {mode === "challenge" && (
               <div className="mt-5 space-y-3">
                 <label className="block">
-                  <span className="mb-1.5 block text-[13px] font-medium">Deadline</span>
+                  <span className="mb-1.5 block text-[14px] font-bold">Afati</span>
                   <input
                     type="datetime-local"
                     value={deadline}
                     onChange={(e) => setDeadline(e.target.value)}
-                    className="h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm shadow-card focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
+                    className="h-11 w-full rounded-xl border-2 border-border bg-surface px-3 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/10"
                   />
                 </label>
                 <div className="space-y-2">
                   <p className="flex items-center gap-1.5 text-[13px] font-medium">
-                    <Shuffle className="h-3.5 w-3.5" aria-hidden /> Order
+                    <Shuffle className="h-3.5 w-3.5" aria-hidden /> Renditja
                   </p>
-                  {check(shuffleQuestions, setShuffleQuestions, "Shuffle question order")}
-                  {check(shuffleAnswers, setShuffleAnswers, "Shuffle answer order")}
+                  {check(shuffleQuestions, setShuffleQuestions, "Përziej renditjen e pyetjeve")}
+                  {check(shuffleAnswers, setShuffleAnswers, "Përziej renditjen e përgjigjeve")}
                 </div>
               </div>
             )}
             {mode === "live" && (
-              <p className="mt-4 text-xs text-muted">You can change the timer, shuffle and lock settings in the lobby before starting.</p>
+              <p className="mt-4 text-xs text-muted">Kohën, përzierjen dhe kyçjen e lojës i ndryshon në sallën e pritjes, para fillimit.</p>
             )}
 
             {formError && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{formError}</p>}
 
             <div className="mt-6 flex justify-end gap-2">
               <Button variant="secondary" onClick={() => setOpen(false)} disabled={loading}>
-                Cancel
+                Anulo
               </Button>
               <Button onClick={start} loading={loading}>
-                {mode === "live" ? "Open lobby" : "Create challenge"}
+                {mode === "live" ? "Hap lojën" : "Krijo sfidën"}
               </Button>
             </div>
           </div>

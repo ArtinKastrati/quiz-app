@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { LocalTime } from "@/components/ui/local-time";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { CalendarDays, Copy, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2 } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
-import { QuizAvatar } from "@/components/quiz/quiz-avatar";
+import { QuizCover } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
 import { Menu } from "@/components/ui/menu";
 import { buttonClasses, LinkButton } from "@/components/ui/button";
@@ -14,7 +15,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/form";
 import { friendlyError } from "@/lib/errors";
-import { formatDate } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import type { QuizSummary } from "@/lib/types";
 
@@ -47,7 +47,7 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
       if (error) throw error;
       router.refresh();
     } catch (e) {
-      setError(friendlyError(e, "Could not duplicate the quiz."));
+      setError(friendlyError(e, "Kuizi nuk u dyfishua."));
     } finally {
       setDuplicating(null);
     }
@@ -69,7 +69,7 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
     setDeleting(false);
 
     if (error || count === 0) {
-      setError(error ? friendlyError(error) : "The quiz could not be deleted. It may already have been removed.");
+      setError(error ? friendlyError(error) : "Kuizi nuk u fshi. Mund të jetë fshirë tashmë.");
       setPendingDelete(null);
       router.refresh();
       return;
@@ -83,15 +83,15 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
     return (
       <EmptyState
         icon={Library}
-        title="No quizzes yet"
-        description="Create your first quiz from scratch or import one from a JSON, CSV or Excel file."
+        title="Ende asnjë kuiz"
+        description="Krijo kuizin e parë nga e para ose importoje nga një skedar JSON, CSV ose Excel."
         action={
           <>
             <LinkButton href="/quizzes/create">
-              <PlusCircle className="h-4 w-4" aria-hidden /> Create quiz
+              <PlusCircle className="h-4 w-4" aria-hidden /> Krijo kuiz
             </LinkButton>
             <LinkButton href="/quizzes/import" variant="secondary">
-              <FileUp className="h-4 w-4" aria-hidden /> Import quiz
+              <FileUp className="h-4 w-4" aria-hidden /> Importo kuiz
             </LinkButton>
           </>
         }
@@ -110,69 +110,65 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
             type="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search quizzes by title…"
-            aria-label="Search quizzes by title"
-            className="pl-9"
+            placeholder="Kërko kuize sipas titullit…"
+            aria-label="Kërko kuize sipas titullit"
+            className="pl-10"
           />
         </div>
       )}
 
       {filtered.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-border bg-surface px-4 py-12 text-center text-sm text-muted">
-          No quizzes match “{query}”.
+        <p className="rounded-2xl border-2 border-dashed border-border bg-surface px-4 py-12 text-center text-muted">
+          Asnjë kuiz nuk përputhet me “{query}”.
         </p>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((quiz) => (
-            <Card key={quiz.id} className="group/card flex flex-col transition-shadow duration-150 hover:shadow-raised">
-              <div className="flex-1 p-5">
-                <div className="flex items-start gap-3.5">
-                  <QuizAvatar id={quiz.id} title={quiz.title} />
-                  <div className="min-w-0 flex-1">
-                    <Link href={`/quizzes/${quiz.id}/play`} className="block">
-                      <h3 className="line-clamp-1 font-semibold tracking-tight text-fg hover:text-indigo-600 dark:hover:text-indigo-400">
-                        {quiz.title}
-                      </h3>
-                    </Link>
-                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
-                      <span className="inline-flex items-center gap-1">
-                        <HelpCircle className="h-3.5 w-3.5" aria-hidden />
-                        {quiz.question_count} {quiz.question_count === 1 ? "question" : "questions"}
-                      </span>
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarDays className="h-3.5 w-3.5" aria-hidden />
-                        {formatDate(quiz.created_at)}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <p className="mt-3.5 line-clamp-2 min-h-10 text-[13.5px] leading-5 text-muted">
-                  {quiz.description || <span className="text-muted/60">No description</span>}
+            <Card key={quiz.id} className="group/card flex flex-col transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-raised">
+              <Link href={`/quizzes/${quiz.id}/edit`} aria-label={`Ndrysho ${quiz.title}`}>
+                <QuizCover id={quiz.id} title={quiz.title}>
+                  <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-[13px] font-extrabold text-white backdrop-blur-sm">
+                    <HelpCircle className="h-3.5 w-3.5" aria-hidden />
+                    {quiz.question_count} pyetje
+                  </span>
+                </QuizCover>
+              </Link>
+              <div className="flex-1 px-5 pb-3 pt-4">
+                <Link href={`/quizzes/${quiz.id}/edit`} className="block">
+                  <h3 className="line-clamp-1 text-xl font-semibold text-fg hover:text-indigo-600 dark:hover:text-indigo-400">{quiz.title}</h3>
+                </Link>
+                <p className="mt-1 line-clamp-2 min-h-10 text-[14px] leading-5 text-muted">
+                  {quiz.description || <span className="text-muted/60">Pa përshkrim</span>}
+                </p>
+                <p className="mt-2 inline-flex items-center gap-1 text-[13px] font-semibold text-muted">
+                  <CalendarDays className="h-3.5 w-3.5" aria-hidden />
+                  <LocalTime iso={quiz.created_at} withTime={false} />
                 </p>
               </div>
-              <div className="flex items-center gap-2 border-t border-border px-4 py-3">
+              <div className="flex items-center gap-2 px-4 pb-4">
+                <HostLiveButton quizId={quiz.id} disabled={quiz.question_count === 0} variant="primary" />
                 <Link
                   href={`/quizzes/${quiz.id}/play`}
-                  className={buttonClasses("primary", "sm", quiz.question_count === 0 ? "pointer-events-none opacity-50" : "")}
+                  className={buttonClasses("secondary", "sm", quiz.question_count === 0 ? "pointer-events-none opacity-50" : "")}
                   aria-disabled={quiz.question_count === 0}
+                  title="Luaje vetë për ta provuar"
                 >
-                  <Play className="h-3.5 w-3.5" aria-hidden /> Play
+                  <Play className="h-3.5 w-3.5" aria-hidden /> Provo
                 </Link>
-                <HostLiveButton quizId={quiz.id} disabled={quiz.question_count === 0} />
                 <div className="ml-auto flex items-center gap-0.5">
                   <Link
                     href={`/quizzes/${quiz.id}/edit`}
                     className={buttonClasses("ghost", "icon-sm")}
-                    aria-label={`Edit ${quiz.title}`}
-                    title="Edit quiz"
+                    aria-label={`Ndrysho ${quiz.title}`}
+                    title="Ndrysho kuizin"
                   >
                     <Pencil className="h-4 w-4" aria-hidden />
                   </Link>
                   <Menu
-                    label={`More actions for ${quiz.title}`}
+                    label={`Më shumë veprime për ${quiz.title}`}
                     items={[
-                      { label: duplicating === quiz.id ? "Duplicating…" : "Duplicate", icon: Copy, onSelect: () => duplicate(quiz), disabled: duplicating !== null },
-                      { label: "Delete", icon: Trash2, onSelect: () => setPendingDelete(quiz), danger: true },
+                      { label: duplicating === quiz.id ? "Duke dyfishuar…" : "Dyfisho", icon: Copy, onSelect: () => duplicate(quiz), disabled: duplicating !== null },
+                      { label: "Fshi", icon: Trash2, onSelect: () => setPendingDelete(quiz), danger: true },
                     ]}
                   />
                 </div>
@@ -184,13 +180,13 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="Delete quiz?"
+        title="Ta fshij kuizin?"
         description={
           <>
-            “{pendingDelete?.title}” and all of its questions and results will be permanently deleted. This cannot be undone.
+            “{pendingDelete?.title}” bashkë me pyetjet dhe rezultatet do të fshihen përgjithmonë. Kjo nuk kthehet pas.
           </>
         }
-        confirmLabel="Delete quiz"
+        confirmLabel="Fshi kuizin"
         loading={deleting}
         onConfirm={confirmDelete}
         onCancel={() => setPendingDelete(null)}

@@ -1,6 +1,6 @@
-# QuizDesk: Quiz Management App
+# Quizzo
 
-A simple, responsive web app for creating, importing, editing and playing quizzes.
+A bold, playful quiz app for classrooms: build quizzes on slides, import them from files, and host live games that players join from their phones. The interface is in Albanian.
 
 **Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Supabase (Postgres + Auth), Lucide icons. Ready to deploy on Vercel.
 
@@ -8,7 +8,7 @@ A simple, responsive web app for creating, importing, editing and playing quizze
 
 - **Auth:** register, sign in, sign out. Every page except the auth pages requires sign-in, and each user sees only their own quizzes (enforced by Postgres Row Level Security).
 - **Dashboard:** total quizzes, total questions, quiz attempts, recently created quizzes, and a searchable list of all quizzes with Play, Edit and Delete buttons.
-- **Create and edit:** title, description, and any number of questions. Questions can be multiple choice (2–6 options) or true/false (options filled in automatically). You can reorder and remove questions, and click to mark the correct answer. Input is validated before saving, and each save runs as one database transaction.
+- **Create and edit (slide builder):** a full-screen editor with a slide rail you can drag to reorder, a large question canvas with coloured answer tiles, and a settings panel for each question. Title, description, and any number of questions. Questions can be multiple choice (2–6 options) or true/false (options filled in automatically). You can reorder and remove questions, and click to mark the correct answer. Input is validated before saving, and each save runs as one database transaction.
 - **Import:** JSON, CSV and Excel (`.xlsx`). The file is read and validated in the browser and converted to one internal format. You get an editable preview with any problems highlighted, and you save when ready. Templates for all three formats can be downloaded.
 - **Play:** one question at a time, with a progress bar, Previous/Next buttons and keyboard shortcuts (1–6 / A–F to answer, Enter to continue).
 - **Results:** total, correct, incorrect, score and percentage, a per-question review, and a history of previous attempts. Includes Restart Quiz and Back to Dashboard buttons.
@@ -18,7 +18,8 @@ A simple, responsive web app for creating, importing, editing and playing quizze
 - **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. Each question opens with a 3-second "get ready", then shows an answer chart and a scoreboard, and the game ends on a podium. The host can lock the lobby and shuffle questions or answers. Sound effects and lobby music are generated in the browser and can be muted. See [Live games](#live-games).
 - **Challenges (homework mode):** assign a quiz with a deadline. Players join with the code and play at their own pace, with instant feedback after each answer. You watch their progress live, and the results appear in Reports.
 - **Question settings:** each question can have its own time limit (5–240 seconds), standard, double or no points, and an image (a web link).
-- Light and dark themes.
+- Light and dark themes, with the Quizzo look: Fredoka and Nunito fonts, grape and lime colours, and answer tiles that each have their own colour and icon.
+- **Albanian interface:** all screens, messages, dates and file templates are in Albanian. Imports also accept Albanian true/false words such as "E vërtetë" / "E gabuar" and "po" / "jo".
 
 ## Project structure
 

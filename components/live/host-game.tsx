@@ -31,12 +31,11 @@ import { Stage } from "./stage";
 import { JoinQrCode } from "./join-qr-code";
 import { SoundToggle } from "./sound-toggle";
 import { useFullscreen } from "./use-fullscreen";
+import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import {
   HOST_GAME_COLUMNS,
-  LETTERS,
-  OPTION_STYLES,
   measureClockOffset,
   questionLimit,
   useLiveSync,
@@ -254,7 +253,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   return (
     <Stage>
       <header className="flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
-        <Brand />
+        <Brand light />
         <p className="hidden min-w-0 truncate text-sm font-medium text-muted md:block">{game.quiz_title}</p>
         <div className="flex items-center gap-1.5 sm:gap-2">
           {game.status !== "finished" && (
@@ -263,7 +262,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             </span>
           )}
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.06] px-3 py-1 text-sm font-medium text-fg ring-1 ring-inset ring-white/10">
-            <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length}
+            <Users className="h-4 w-4 text-white/70" aria-hidden /> {players.length}
           </span>
           {game.status !== "finished" && (
             <Button
@@ -271,11 +270,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               size="sm"
               onClick={() => setOption({ p_locked: !game.locked })}
               disabled={busy}
-              title={game.locked ? "Unlock: let new players join" : "Lock: stop new players joining"}
+              title={game.locked ? "Hape: lejo lojtarë të rinj" : "Kyçe: mos lejo lojtarë të rinj"}
               aria-pressed={game.locked}
             >
               {game.locked ? <Lock className="h-3.5 w-3.5 text-amber-300" aria-hidden /> : <LockOpen className="h-3.5 w-3.5" aria-hidden />}
-              <span className="hidden lg:inline">{game.locked ? "Locked" : "Lock"}</span>
+              <span className="hidden lg:inline">{game.locked ? "E kyçur" : "Kyç"}</span>
             </Button>
           )}
           <SoundToggle />
@@ -284,10 +283,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               variant="ghost"
               size="sm"
               onClick={fullscreen.toggle}
-              title={fullscreen.active ? "Exit full screen (F)" : "Full screen (F)"}
+              title={fullscreen.active ? "Dil nga ekrani i plotë (F)" : "Ekran i plotë (F)"}
             >
               {fullscreen.active ? <Minimize className="h-3.5 w-3.5" aria-hidden /> : <Maximize className="h-3.5 w-3.5" aria-hidden />}
-              <span className="hidden lg:inline">{fullscreen.active ? "Exit full screen" : "Full screen"}</span>
+              <span className="hidden lg:inline">{fullscreen.active ? "Dil" : "Ekran i plotë"}</span>
             </Button>
           )}
           {game.status !== "finished" && (
@@ -295,17 +294,17 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               variant="ghost"
               size="sm"
               onClick={() => {
-                if (window.confirm("End this game for everyone?")) run("host_end_game", { p_game_id: game.id });
+                if (window.confirm("Ta mbyll lojën për të gjithë?")) run("host_end_game", { p_game_id: game.id });
               }}
               disabled={busy}
             >
-              <Square className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">End game</span>
+              <Square className="h-3.5 w-3.5" aria-hidden /> <span className="hidden sm:inline">Mbyll lojën</span>
             </Button>
           )}
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-6 sm:px-6 lg:py-10">
+      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col px-4 py-5 sm:px-6 lg:py-6">
         {error && (
           <Alert tone="error" className="mb-4">
             {error}
@@ -318,37 +317,37 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             <div className="w-full max-w-4xl rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-10">
               <div className="flex flex-col items-center gap-8 md:flex-row md:justify-center md:gap-12">
                 <div>
-                  <p className="text-[15px] text-muted">
-                    Go to <span className="rounded-md bg-white/[0.08] px-2 py-1 font-semibold text-fg ring-1 ring-inset ring-white/10">{joinUrl}</span>
+                  <p className="text-lg text-white/80">
+                    Shko te <span className="rounded-lg bg-white px-2.5 py-1 font-display font-bold text-ink">{joinUrl}</span>
                   </p>
-                  <p className="mt-8 text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game code</p>
-                  <p className="mt-2 text-7xl font-bold tracking-[0.15em] tabular-nums text-white sm:text-8xl">{game.code}</p>
+                  <p className="mt-8 font-display text-lg font-semibold text-lime-300">Kodi i lojës</p>
+                  <p className="mt-1 font-display text-7xl font-bold tracking-[0.12em] tabular-nums text-white sm:text-8xl">{game.code}</p>
                   {game.locked && (
                     <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-medium text-amber-300 ring-1 ring-inset ring-amber-500/30">
-                      <Lock className="h-3.5 w-3.5" aria-hidden /> Locked: nobody new can join
+                      <Lock className="h-3.5 w-3.5" aria-hidden /> E kyçur: askush i ri nuk mund të hyjë
                     </p>
                   )}
                 </div>
                 {origin && (
                   <div className="flex flex-col items-center gap-2">
                     <JoinQrCode url={`${origin}/join?code=${game.code}`} />
-                    <p className="text-xs text-muted">or scan to join</p>
+                    <p className="font-bold text-white/70">ose skano kodin</p>
                   </div>
                 )}
               </div>
               <div className="mt-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.08] pt-8">
                 <label className="inline-flex items-center gap-2 text-sm text-muted">
-                  <Timer className="h-4 w-4" aria-hidden /> Default time
+                  <Timer className="h-4 w-4" aria-hidden /> Koha bazë
                   <select
                     value={game.time_limit}
                     onChange={(e) => setOption({ p_time_limit: Number(e.target.value) })}
                     disabled={busy}
                     className="h-10 rounded-lg border border-white/10 bg-white/[0.06] px-2 text-fg"
-                    title="Used by questions that don't have their own time limit"
+                    title="Për pyetjet që nuk kanë kohën e tyre"
                   >
                     {[...new Set([...TIME_LIMITS, game.time_limit])].sort((x, y) => x - y).map((t) => (
                       <option key={t} value={t}>
-                        {t} seconds
+                        {t} sekonda
                       </option>
                     ))}
                   </select>
@@ -360,7 +359,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   disabled={busy}
                   onClick={() => setOption({ p_shuffle_questions: !game.shuffle_questions })}
                 >
-                  <Shuffle className="h-4 w-4" aria-hidden /> Shuffle questions
+                  <Shuffle className="h-4 w-4" aria-hidden /> Përziej pyetjet
                 </button>
                 <button
                   type="button"
@@ -369,12 +368,12 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   disabled={busy}
                   onClick={() => setOption({ p_shuffle_answers: !game.shuffle_answers })}
                 >
-                  <Shuffle className="h-4 w-4" aria-hidden /> Shuffle answers
+                  <Shuffle className="h-4 w-4" aria-hidden /> Përziej përgjigjet
                 </button>
               </div>
               <div className="mt-6 flex justify-center">
-                <Button size="lg" onClick={start} loading={busy} disabled={players.length === 0}>
-                  {!busy && <Play className="h-4 w-4" aria-hidden />} Start game
+                <Button variant="accent" size="lg" className="h-14 px-10 text-xl" onClick={start} loading={busy} disabled={players.length === 0}>
+                  {!busy && <Play className="h-5 w-5 fill-current" aria-hidden />} Fillo lojën
                 </Button>
               </div>
               {players.length === 0 && (
@@ -383,28 +382,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-60" />
                     <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-400" />
                   </span>
-                  Waiting for players to join…
+                  Në pritje të lojtarëve…
                 </p>
               )}
             </div>
 
             <div className="mt-10 w-full max-w-3xl">
               <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-muted">
-                <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length} {players.length === 1 ? "player" : "players"}
+                <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length} {players.length === 1 ? "lojtar" : "lojtarë"}
               </h2>
               <div className="flex flex-wrap gap-2">
                 {players.map((p) => (
                   <span
                     key={p.id}
-                    className="group inline-flex animate-[pop_0.35s_ease-out] items-center gap-1 rounded-full bg-white/[0.07] py-1.5 pl-4 pr-1.5 text-[15px] font-medium text-white ring-1 ring-inset ring-white/10"
+                    className="group inline-flex animate-[pop_0.35s_ease-out] items-center gap-1 rounded-2xl bg-white py-2 pl-4 pr-1.5 font-display text-lg font-semibold text-ink shadow-[0_4px_0_0_rgb(0_0_0/0.25)]"
                   >
                     {p.nickname}
                     <button
                       type="button"
                       onClick={() => run("host_kick_player", { p_player_id: p.id })}
-                      className="rounded-full p-1 text-muted opacity-60 transition group-hover:opacity-100 hover:bg-red-500/15 hover:text-red-300"
-                      aria-label={`Remove ${p.nickname}`}
-                      title="Remove player"
+                      className="rounded-full p-1 text-ink/40 transition hover:bg-red-100 hover:text-red-600"
+                      aria-label={`Largo ${p.nickname}`}
+                      title="Largo lojtarin"
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -418,14 +417,14 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Get ready (lead-in) ---------------- */}
         {game.status === "question" && question && (!ready || leadIn > 0) && (
           <div className="flex flex-1 flex-col items-center justify-center text-center">
-            <p className="text-sm font-semibold uppercase tracking-[0.25em] text-muted">
-              Question {game.current_index + 1} of {total}
+            <p className="font-display text-xl font-semibold text-lime-300">
+              Pyetja {game.current_index + 1} nga {total}
             </p>
             <PointsBadge points={question.points} className="mt-3" />
-            <h1 className="mt-6 max-w-4xl text-3xl font-semibold leading-tight tracking-tight text-white sm:text-5xl">{question.text}</h1>
+            <h1 className="mt-6 max-w-4xl text-4xl font-bold leading-tight text-white sm:text-6xl">{question.text}</h1>
             <div
               key={leadIn}
-              className="mt-10 flex h-24 w-24 animate-[pop_0.35s_ease-out] items-center justify-center rounded-full bg-indigo-600 text-5xl font-bold tabular-nums text-white shadow-2xl shadow-indigo-950/60"
+              className="mt-12 flex h-28 w-28 animate-[pop_0.35s_ease-out] items-center justify-center rounded-full bg-lime-300 font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_#4d7c0f]"
             >
               {ready ? leadIn : ""}
             </div>
@@ -437,34 +436,34 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
           <div className="flex flex-1 flex-col">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
-                <p className="font-medium text-muted">
-                  Question {game.current_index + 1} of {total}
+                <p className="font-display text-lg font-semibold text-white/80">
+                  Pyetja {game.current_index + 1} nga {total}
                 </p>
                 <PointsBadge points={question.points} />
               </div>
               {game.status === "question" ? (
                 <div
                   className={cn(
-                    "flex h-16 w-16 items-center justify-center rounded-full border-4 bg-white/[0.04] font-bold tabular-nums",
-                    remaining >= 100 ? "text-lg" : "text-2xl",
-                    remaining <= 5 ? "border-red-500 text-red-400" : "border-indigo-500 text-white",
+                    "flex h-20 w-20 items-center justify-center rounded-full font-display font-bold tabular-nums shadow-[0_6px_0_0_rgb(0_0_0/0.3)]",
+                    remaining >= 100 ? "text-2xl" : "text-4xl",
+                    remaining <= 5 ? "animate-pulse bg-[#ff6145] text-white" : "bg-white text-ink",
                   )}
-                  aria-label={`${remaining} seconds left`}
+                  aria-label={`${remaining} sekonda të mbetura`}
                 >
                   {remaining}
                 </div>
               ) : (
-                <span className="rounded-full bg-emerald-500/15 px-3 py-1 text-sm font-medium text-emerald-300 ring-1 ring-inset ring-emerald-500/30">
-                  Answer revealed
+                <span className="rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
+                  Përgjigja e saktë
                 </span>
               )}
             </div>
 
-            <h1 className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] px-6 py-8 text-center text-2xl font-semibold leading-tight tracking-tight text-white sm:text-4xl">
+            <h1 className="mt-4 rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]">
               {question.text}
             </h1>
 
-            <div className="mt-5 flex min-h-0 flex-1 items-stretch gap-5">
+            <div className="mt-4 flex min-h-0 flex-1 items-stretch gap-5">
               {question.image_url && (
                 <div className="hidden flex-1 items-center justify-center md:flex">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -472,36 +471,36 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     src={question.image_url}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="max-h-80 w-full rounded-2xl border border-white/10 bg-black/20 object-contain"
+                    className="max-h-60 w-full rounded-3xl border-4 border-white/90 bg-black/20 object-contain"
                   />
                 </div>
               )}
               {game.status === "reveal" ? (
-                <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Answer counts">
+                <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Sa u përgjigjën për secilën">
                   {question.options.map((option, i) => (
-                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", i !== correctIndex && "opacity-45")}>
-                      <span className="mb-1.5 flex items-center gap-1 text-xl font-bold tabular-nums text-white">
-                        {i === correctIndex && <Check className="h-5 w-5 text-emerald-400" aria-label="Correct answer" />}
+                    <div key={i} className={cn("flex w-20 flex-col items-center sm:w-24", i !== correctIndex && "opacity-40")}>
+                      <span className="mb-1.5 flex items-center gap-1 font-display text-2xl font-bold tabular-nums text-white">
+                        {i === correctIndex && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
                         {counts[i]}
                       </span>
                       <div
-                        className={cn("w-full rounded-t-lg transition-all duration-700", OPTION_STYLES[i].split(" ")[0])}
-                        style={{ height: `${Math.max(8, (counts[i] / maxCount) * 160)}px` }}
-                      />
+                        className={cn("flex w-full items-start justify-center rounded-t-xl pt-2 transition-all duration-700", ANSWER_STYLES[i].tile.split(" ")[0], ANSWER_STYLES[i].text)}
+                        style={{ height: `${Math.max(40, (counts[i] / maxCount) * 140)}px` }}
+                      >
+                        <AnswerIcon index={i} className="h-7 w-7 bg-transparent" />
+                      </div>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="flex flex-1 flex-col items-center justify-center">
-                  <p className="text-6xl font-bold tabular-nums text-white">{answers.length}</p>
-                  <p className="text-muted">
-                    of {players.length} answered
-                  </p>
+                  <p className="font-display text-7xl font-bold tabular-nums text-white">{answers.length}</p>
+                  <p className="font-display text-xl text-white/75">nga {players.length} u përgjigjën</p>
                 </div>
               )}
             </div>
 
-            <div className="mt-6 grid gap-3 sm:grid-cols-2">
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {question.options.map((option, i) => {
                 const isCorrect = i === correctIndex;
                 const revealed = game.status === "reveal";
@@ -509,31 +508,36 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   <div
                     key={i}
                     className={cn(
-                      "relative flex min-h-20 items-center gap-4 overflow-hidden rounded-2xl px-5 py-4 text-lg font-semibold text-white shadow-lg shadow-black/20 transition-opacity sm:text-xl",
-                      OPTION_STYLES[i].split(" ")[0],
-                      revealed && !isCorrect && "opacity-35",
+                      "relative flex min-h-20 items-center gap-4 overflow-hidden rounded-2xl px-5 py-3 font-display text-2xl font-semibold transition-[filter] duration-500 sm:text-3xl",
+                      ANSWER_STYLES[i].tile,
+                      ANSWER_STYLES[i].text,
+                      revealed && !isCorrect && "brightness-[0.45] saturate-[0.5]",
                     )}
                   >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-black/15 text-base ring-1 ring-inset ring-white/20">{LETTERS[i]}</span>
-                    <span className="min-w-0 flex-1 break-words">{option}</span>
-                    {revealed && isCorrect && <Check className="h-7 w-7 shrink-0" aria-label="Correct answer" />}
+                    <AnswerIcon index={i} className="h-12 w-12" iconClassName="h-7 w-7" />
+                    <span className="min-w-0 flex-1 break-words">{optionLabel(option)}</span>
+                    {revealed && isCorrect && (
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-ink">
+                        <Check className="h-7 w-7" strokeWidth={3.5} aria-label="Përgjigja e saktë" />
+                      </span>
+                    )}
                   </div>
                 );
               })}
             </div>
 
-            <div className="mt-6 flex flex-wrap items-center justify-end gap-3">
+            <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {game.status === "question" ? (
                 <Button variant="secondary" onClick={reveal} disabled={busy}>
-                  <Eye className="h-4 w-4" aria-hidden /> Show answer now
+                  <Eye className="h-4 w-4" aria-hidden /> Shfaq përgjigjen
                 </Button>
               ) : isLast ? (
-                <Button size="lg" onClick={next} loading={busy}>
-                  {!busy && <Trophy className="h-4 w-4" aria-hidden />} Show podium
+                <Button variant="accent" size="lg" onClick={next} loading={busy}>
+                  {!busy && <Trophy className="h-5 w-5" aria-hidden />} Shfaq podiumin
                 </Button>
               ) : (
-                <Button size="lg" onClick={() => setScoreboardFor(game.current_index)}>
-                  Scoreboard <ArrowRight className="h-4 w-4" aria-hidden />
+                <Button variant="accent" size="lg" onClick={() => setScoreboardFor(game.current_index)}>
+                  Renditja <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />
                 </Button>
               )}
             </div>
@@ -543,36 +547,39 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Scoreboard ---------------- */}
         {showScoreboard && (
           <div className="flex flex-1 flex-col items-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-muted">
-              After question {game.current_index + 1} of {total}
+            <p className="font-display text-lg font-semibold text-lime-300">
+              Pas pyetjes {game.current_index + 1} nga {total}
             </p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-tight text-white">Scoreboard</h1>
+            <h1 className="mt-1 text-5xl font-bold text-white">Renditja</h1>
             <ol className="mt-8 w-full max-w-3xl space-y-2.5">
               {players.slice(0, 5).map((p, i) => {
                 const a = answers.find((x) => x.player_id === p.id);
                 return (
                   <li
                     key={p.id}
-                    className="flex animate-[rise_0.4s_ease-out_both] items-center gap-4 rounded-2xl border border-white/[0.08] bg-white/[0.05] px-5 py-4 text-lg"
+                    className={cn(
+                      "flex animate-[rise_0.4s_ease-out_both] items-center gap-4 rounded-2xl px-5 py-4 font-display text-xl shadow-[0_5px_0_0_rgb(0_0_0/0.25)]",
+                      i === 0 ? "bg-lime-300 text-ink" : "bg-white text-ink",
+                    )}
                     style={{ animationDelay: `${i * 90}ms` }}
                   >
-                    <span className="w-7 text-center font-semibold text-muted">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold text-white">{p.nickname}</span>
+                    <span className="w-7 text-center font-bold text-ink/50">{i + 1}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">{p.nickname}</span>
                     {p.streak >= 2 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-sm font-medium text-amber-300 ring-1 ring-inset ring-amber-500/30">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#ff6145] px-2.5 py-0.5 text-base font-bold text-white">
                         <Flame className="h-3.5 w-3.5" aria-hidden /> {p.streak}
                       </span>
                     )}
-                    {a && a.points > 0 && <span className="text-base font-medium text-emerald-400">+{a.points}</span>}
-                    <span className="w-24 text-right font-bold tabular-nums text-white">{p.score}</span>
+                    {a && a.points > 0 && <span className="text-lg font-semibold text-[#0b7469]">+{a.points}</span>}
+                    <span className="w-24 text-right font-bold tabular-nums">{p.score}</span>
                   </li>
                 );
               })}
             </ol>
-            {players.length === 0 && <p className="mt-8 text-muted">No players left in this game.</p>}
+            {players.length === 0 && <p className="mt-8 text-muted">Nuk ka mbetur asnjë lojtar.</p>}
             <div className="mt-8">
-              <Button size="lg" onClick={next} loading={busy}>
-                Next question {!busy && <ArrowRight className="h-4 w-4" aria-hidden />}
+              <Button variant="accent" size="lg" onClick={next} loading={busy}>
+                Pyetja tjetër {!busy && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
               </Button>
             </div>
           </div>
@@ -581,12 +588,12 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Finished ---------------- */}
         {game.status === "finished" && (
           <div className="flex flex-1 flex-col items-center">
-            <p className="text-xs font-semibold uppercase tracking-[0.25em] text-muted">Game over</p>
-            <h1 className="mt-2 text-4xl font-semibold tracking-tight text-white">Podium</h1>
-            <p className="mt-1 text-muted">{game.quiz_title}</p>
+            <p className="font-display text-lg font-semibold text-lime-300">Loja mbaroi!</p>
+            <h1 className="mt-1 text-5xl font-bold text-white">Podiumi</h1>
+            <p className="mt-1 text-white/70">{game.quiz_title}</p>
 
             {players.length === 0 ? (
-              <p className="mt-10 text-muted">Nobody played this game.</p>
+              <p className="mt-10 text-muted">Askush nuk e luajti këtë lojë.</p>
             ) : (
               <>
                 <div className="mt-10 flex w-full max-w-2xl items-end justify-center gap-3 sm:gap-5">
@@ -594,22 +601,18 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     const p = players[place];
                     if (!p) return <div key={place} className="flex-1" />;
                     const shown = podiumStep >= 3 - place;
-                    const heights = ["h-44", "h-32", "h-24"];
-                    const colors = [
-                      "bg-gradient-to-b from-amber-300 to-amber-500",
-                      "bg-gradient-to-b from-slate-200 to-slate-400",
-                      "bg-gradient-to-b from-orange-300 to-orange-500",
-                    ];
+                    const heights = ["h-52", "h-36", "h-28"];
+                    const colors = ["bg-[#ffbf1f]", "bg-[#dcd3f0]", "bg-[#ff9a6b]"];
                     return (
                       <div key={place} className="flex flex-1 flex-col items-center">
                         <div className={cn("flex w-full flex-col items-center transition-all duration-500", shown ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0")}>
                           {place === 0 && <Crown className="mb-1 h-8 w-8 text-amber-400" aria-hidden />}
-                          <p className="w-full truncate text-center text-lg font-semibold text-white sm:text-xl">{p.nickname}</p>
-                          <p className="text-sm tabular-nums text-muted">{p.score} pts</p>
+                          <p className="w-full truncate text-center font-display text-xl font-bold text-white sm:text-2xl">{p.nickname}</p>
+                          <p className="font-bold tabular-nums text-white/70">{p.score} pikë</p>
                         </div>
                         <div
                           className={cn(
-                            "mt-2 flex w-full items-start justify-center rounded-t-xl pt-3 text-3xl font-bold text-slate-900 transition-all duration-700",
+                            "mt-2 flex w-full items-start justify-center rounded-t-2xl pt-3 font-display text-4xl font-bold text-ink shadow-[inset_0_-8px_0_0_rgb(0_0_0/0.12)] transition-all duration-700",
                             shown ? heights[place] : "h-4",
                             colors[place],
                           )}
@@ -624,7 +627,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 {players.length > 3 && podiumStep >= 3 && (
                   <ol className="mt-8 w-full max-w-2xl space-y-2" start={4}>
                     {players.slice(3).map((p, i) => (
-                      <li key={p.id} className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-2.5">
+                      <li key={p.id} className="flex items-center gap-4 rounded-xl bg-white/10 px-4 py-2.5 font-display text-lg">
                         <span className="w-6 text-center font-semibold text-muted">{i + 4}</span>
                         <span className="min-w-0 flex-1 truncate">{p.nickname}</span>
                         <span className="font-semibold tabular-nums">{p.score}</span>
@@ -638,21 +641,21 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             <div className="mt-10 flex flex-wrap justify-center gap-2">
               {game.quiz_id && (
                 <Button onClick={hostAgain} loading={busy}>
-                  {!busy && <RotateCcw className="h-4 w-4" aria-hidden />} Host again
+                  {!busy && <RotateCcw className="h-4 w-4" aria-hidden />} Luaj përsëri
                 </Button>
               )}
               <Link href={`/reports/${game.id}`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
-                <BarChart3 className="h-4 w-4" aria-hidden /> View report
+                <BarChart3 className="h-4 w-4" aria-hidden /> Shiko raportin
               </Link>
               <Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
-                <LayoutDashboard className="h-4 w-4" aria-hidden /> Back to dashboard
+                <LayoutDashboard className="h-4 w-4" aria-hidden /> Kryefaqja
               </Link>
             </div>
           </div>
         )}
 
         {game.status !== "finished" && game.status !== "lobby" && (
-          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Space or → to continue · F full screen · M mute</p>
+          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Hapësira ose → për të vazhduar · F ekran i plotë · M pa zë</p>
         )}
       </main>
     </Stage>
@@ -663,13 +666,13 @@ function PointsBadge({ points, className }: { points?: number | null; className?
   if (points === 2)
     return (
       <span className={cn("inline-flex rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300 ring-1 ring-inset ring-amber-500/30", className)}>
-        Double points
+        Pikë të dyfishta
       </span>
     );
   if (points === 0)
     return (
       <span className={cn("inline-flex rounded-full bg-white/[0.06] px-2.5 py-0.5 text-xs font-semibold text-muted ring-1 ring-inset ring-white/10", className)}>
-        No points
+        Pa pikë
       </span>
     );
   return null;

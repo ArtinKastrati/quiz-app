@@ -1,21 +1,22 @@
 import type { Metadata, Viewport } from "next";
-import { Inter } from "next/font/google";
+import { Fredoka, Nunito } from "next/font/google";
 import Script from "next/script";
 import "./globals.css";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const display = Fredoka({ subsets: ["latin", "latin-ext"], weight: ["500", "600", "700"], variable: "--font-fredoka", display: "swap" });
+const body = Nunito({ subsets: ["latin", "latin-ext"], variable: "--font-nunito", display: "swap" });
 
 export const metadata: Metadata = {
-  title: { default: "QuizDesk", template: "%s · QuizDesk" },
-  description: "Create, import, play and host quizzes.",
+  title: { default: "Quizzo", template: "%s · Quizzo" },
+  description: "Krijo kuize, luaj live me klasën dhe shiko rezultatet.",
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#f6f7f9" },
-    { media: "(prefers-color-scheme: dark)", color: "#0c0e14" },
+    { media: "(prefers-color-scheme: light)", color: "#f7f3fe" },
+    { media: "(prefers-color-scheme: dark)", color: "#120a26" },
   ],
 };
 
@@ -24,8 +25,8 @@ const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t===
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={inter.variable} suppressHydrationWarning>
-      <body className="min-h-screen font-sans text-sm">
+    <html lang="sq" className={`${display.variable} ${body.variable}`} suppressHydrationWarning>
+      <body className="min-h-screen font-sans text-[15px]">
         <Script id="theme" strategy="beforeInteractive">
           {themeScript}
         </Script>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ArrowRight } from "lucide-react";
 
-/** Compact "enter a game code" box used on the home page. */
+/** Big "enter a game code" card used on the home page. */
 export function JoinCodeCard() {
   const router = useRouter();
   const [code, setCode] = useState("");
@@ -13,39 +13,44 @@ export function JoinCodeCard() {
   function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!/^\d{6}$/.test(code)) {
-      setError("Enter the 6-digit code from the host's screen.");
+      setError("Shkruaj kodin me 6 shifra nga ekrani i mësuesit.");
       return;
     }
     router.push(`/join?code=${code}`);
   }
 
   return (
-    <form onSubmit={submit} noValidate className="rounded-2xl border border-white/10 bg-white/[0.05] p-5 shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-6">
-      <label htmlFor="home-code" className="text-sm font-medium text-white">
-        Join a game
+    <form
+      onSubmit={submit}
+      noValidate
+      className="relative rotate-1 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
+    >
+      <span className="absolute -top-4 left-6 -rotate-3 rounded-full bg-lime-300 px-3 py-1 font-display text-sm font-bold text-ink ring-[3px] ring-ink">
+        Për nxënësit
+      </span>
+      <label htmlFor="home-code" className="block font-display text-2xl font-bold">
+        Hyr në lojë
       </label>
-      <p className="mt-0.5 text-[13px] text-white/60">No account needed — just the code on the host&apos;s screen.</p>
-      <div className="mt-4 flex gap-2">
-        <input
-          id="home-code"
-          inputMode="numeric"
-          autoComplete="off"
-          placeholder="Game code"
-          value={code}
-          onChange={(e) => {
-            setError(null);
-            setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
-          }}
-          className="h-12 min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.07] px-4 text-lg font-semibold tracking-[0.25em] text-white placeholder:text-base placeholder:font-normal placeholder:tracking-normal placeholder:text-white/40 focus:border-indigo-400 focus:outline-none focus:ring-4 focus:ring-indigo-500/20"
-        />
-        <button
-          type="submit"
-          className="inline-flex h-12 shrink-0 items-center gap-2 rounded-xl bg-indigo-500 px-5 font-semibold text-white shadow-lg shadow-indigo-950/40 transition-colors hover:bg-indigo-400"
-        >
-          Join <ArrowRight className="h-4 w-4" aria-hidden />
-        </button>
-      </div>
-      {error && <p className="mt-2 text-[13px] text-red-300">{error}</p>}
+      <p className="mt-1 text-[15px] text-[#5b4f75]">Pa llogari. Vetëm kodi në ekranin e mësuesit.</p>
+      <input
+        id="home-code"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="Kodi i lojës"
+        value={code}
+        onChange={(e) => {
+          setError(null);
+          setCode(e.target.value.replace(/\D/g, "").slice(0, 6));
+        }}
+        className="mt-5 h-16 w-full rounded-2xl border-[3px] border-ink/15 bg-[#f4effd] px-4 text-center font-display text-3xl font-bold tracking-[0.3em] text-ink placeholder:text-xl placeholder:font-semibold placeholder:tracking-normal placeholder:text-[#9a8fb5] focus:border-indigo-500 focus:outline-none"
+      />
+      <button
+        type="submit"
+        className="mt-3 inline-flex h-14 w-full items-center justify-center gap-2 rounded-2xl bg-indigo-600 font-display text-xl font-bold text-white shadow-[0_5px_0_0_var(--color-indigo-800)] transition-transform hover:bg-indigo-500 active:translate-y-[3px] active:shadow-none"
+      >
+        Hyr <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />
+      </button>
+      {error && <p className="mt-3 text-center text-[14px] font-bold text-red-600">{error}</p>}
     </form>
   );
 }

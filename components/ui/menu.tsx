@@ -14,7 +14,7 @@ export interface MenuItem {
 }
 
 /** Small "⋯" dropdown menu. Closes on outside click, Escape or selection. */
-export function Menu({ items, label = "More actions" }: { items: MenuItem[]; label?: string }) {
+export function Menu({ items, label = "Më shumë veprime" }: { items: MenuItem[]; label?: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -48,7 +48,7 @@ export function Menu({ items, label = "More actions" }: { items: MenuItem[]; lab
       {open && (
         <div
           role="menu"
-          className="absolute bottom-full right-0 z-30 mb-1.5 min-w-44 rounded-lg border border-border bg-surface p-1 shadow-raised"
+          className="absolute bottom-full right-0 z-30 mb-1.5 min-w-48 rounded-xl border-2 border-border bg-surface p-1.5 shadow-raised"
         >
           {items.map(({ label: itemLabel, icon: Icon, onSelect, danger, disabled }) => (
             <button
@@ -61,7 +61,7 @@ export function Menu({ items, label = "More actions" }: { items: MenuItem[]; lab
                 onSelect();
               }}
               className={cn(
-                "flex w-full items-center gap-2.5 rounded-md px-2.5 py-1.5 text-left text-[13px] font-medium transition-colors disabled:opacity-50",
+                "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[14px] font-bold transition-colors disabled:opacity-50",
                 danger ? "text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-950/40" : "text-fg hover:bg-surface-2",
               )}
             >

@@ -7,11 +7,12 @@ import { ArrowLeft, ArrowRight, Check, Send } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { scoreAttempt, storeAttempt, type PlayableQuestion } from "@/lib/attempt";
 import { createClient } from "@/lib/supabase/client";
 
-const LETTERS = "ABCDEF";
+
 
 interface Props {
   quizId: string;
@@ -44,7 +45,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   const submit = useCallback(async () => {
     if (answers.some((a) => a === null)) {
       const firstUnanswered = answers.findIndex((a) => a === null);
-      setError(`Please answer question ${firstUnanswered + 1} before submitting.`);
+      setError(`Përgjigju pyetjes ${firstUnanswered + 1} përpara se ta dorëzosh.`);
       setIndex(firstUnanswered);
       return;
     }
@@ -102,36 +103,36 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
     <div className="mx-auto max-w-2xl">
       <div className="mb-6">
         <div className="flex items-center justify-between gap-4">
-          <p className="truncate text-[13px] font-medium text-muted">{title}</p>
-          <Link href="/dashboard" className="shrink-0 text-[13px] font-medium text-muted hover:text-fg">
-            Exit
+          <p className="truncate text-[14px] font-bold text-muted">{title}</p>
+          <Link href="/dashboard" className="shrink-0 text-[14px] font-bold text-muted hover:text-fg">
+            Dil
           </Link>
         </div>
-        <div className="mt-2 flex items-center justify-between text-sm">
-          <span className="font-semibold">
-            Question {index + 1} of {total}
+        <div className="mt-2 flex items-center justify-between">
+          <span className="font-display text-lg font-semibold">
+            Pyetja {index + 1} nga {total}
           </span>
-          <span className="text-muted">{answeredCount} answered</span>
+          <span className="text-[14px] font-bold text-muted">{answeredCount} të përgjigjura</span>
         </div>
         <div
-          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-border/70"
+          className="mt-2.5 h-3 overflow-hidden rounded-full bg-border/70"
           role="progressbar"
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
-          aria-label="Quiz progress"
+          aria-label="Përparimi"
         >
-          <div className="h-full rounded-full bg-indigo-600 transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-lime-400 transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
       </div>
 
       {error && <Alert tone="error" className="mb-4">{error}</Alert>}
 
       <Card className="p-5 sm:p-7">
-        <p className="inline-flex rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-medium text-muted ring-1 ring-inset ring-border">
-          {question.question_type === "true_false" ? "True or false" : "Multiple choice"}
+        <p className="inline-flex rounded-full bg-surface-2 px-2.5 py-0.5 text-[12px] font-extrabold text-muted">
+          {question.question_type === "true_false" ? "E vërtetë apo e gabuar?" : "Zgjidh përgjigjen"}
         </p>
-        <h1 className="mt-2 whitespace-pre-wrap text-lg font-semibold leading-snug sm:text-xl">{question.question_text}</h1>
+        <h1 className="mt-2 whitespace-pre-wrap text-2xl font-semibold leading-snug sm:text-3xl">{question.question_text}</h1>
         {question.image_url && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -142,9 +143,10 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
           />
         )}
 
-        <div className="mt-6 space-y-2.5" role="radiogroup" aria-label="Answer options">
+        <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Përgjigjet">
           {question.options.map((option, i) => {
             const active = selected === i;
+            const style = ANSWER_STYLES[i];
             return (
               <button
                 key={i}
@@ -154,21 +156,20 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
                 onClick={() => select(i)}
                 disabled={submitting}
                 className={cn(
-                  "flex w-full items-center gap-3 rounded-lg border px-4 py-3 text-left transition-colors",
-                  active
-                    ? "border-indigo-500 bg-indigo-50 ring-1 ring-indigo-500 dark:bg-indigo-950/40"
-                    : "border-border hover:border-indigo-300 hover:bg-surface-2",
+                  "relative flex min-h-20 w-full items-center gap-3 rounded-2xl px-4 py-3 text-left font-display text-lg font-semibold transition-[transform,opacity] active:translate-y-[3px] active:shadow-none",
+                  style.tile,
+                  style.text,
+                  selected !== null && !active && "opacity-45",
+                  active && "ring-4 ring-ink/70 ring-offset-2 ring-offset-surface dark:ring-white/80",
                 )}
               >
-                <span
-                  className={cn(
-                    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md border text-xs font-semibold",
-                    active ? "border-indigo-600 bg-indigo-600 text-white" : "border-border text-muted",
-                  )}
-                >
-                  {active ? <Check className="h-4 w-4" /> : LETTERS[i]}
-                </span>
-                <span className="min-w-0 break-words">{option}</span>
+                <AnswerIcon index={i} className="h-10 w-10" />
+                <span className="min-w-0 flex-1 break-words">{optionLabel(option)}</span>
+                {active && (
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-ink">
+                    <Check className="h-5 w-5" strokeWidth={3.5} />
+                  </span>
+                )}
               </button>
             );
           })}
@@ -177,22 +178,22 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
 
       <div className="mt-6 flex items-center justify-between gap-3">
         <Button variant="secondary" onClick={() => setIndex((i) => i - 1)} disabled={index === 0 || submitting}>
-          <ArrowLeft className="h-4 w-4" aria-hidden /> Previous
+          <ArrowLeft className="h-4 w-4" aria-hidden /> Mbrapa
         </Button>
         <Button onClick={next} disabled={selected === null} loading={submitting}>
           {isLast ? (
             <>
-              {!submitting && <Send className="h-4 w-4" aria-hidden />} Submit quiz
+              {!submitting && <Send className="h-4 w-4" aria-hidden />} Dorëzo
             </>
           ) : (
             <>
-              Next question <ArrowRight className="h-4 w-4" aria-hidden />
+              Pyetja tjetër <ArrowRight className="h-4 w-4" aria-hidden />
             </>
           )}
         </Button>
       </div>
-      <p className="mt-4 hidden text-center text-xs text-muted sm:block">
-        Tip: press 1–{question.options.length} to choose an answer and Enter to continue.
+      <p className="mt-4 hidden text-center text-[13px] text-muted sm:block">
+        Këshillë: shtyp 1–{question.options.length} për të zgjedhur dhe Enter për të vazhduar.
       </p>
     </div>
   );

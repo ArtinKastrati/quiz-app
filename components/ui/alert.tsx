@@ -29,10 +29,10 @@ export function Alert({
 }) {
   const { box, Icon } = tones[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("flex gap-3 rounded-lg border p-3 text-sm", box, className)}>
+    <div role={tone === "error" ? "alert" : "status"} className={cn("flex gap-3 rounded-xl border-2 p-3.5 text-[14px] font-medium", box, className)}>
       <Icon className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
       <div className="min-w-0 space-y-1">
-        {title && <p className="font-medium">{title}</p>}
+        {title && <p className="font-bold">{title}</p>}
         {children && <div className="break-words">{children}</div>}
       </div>
     </div>

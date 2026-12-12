@@ -1,3 +1,4 @@
+import { optionLabel } from "./answers";
 import type { GameMode, LiveStatus } from "./live";
 
 export interface GameHistoryRow {
@@ -51,7 +52,6 @@ export function questionStats(report: GameReport) {
   });
 }
 
-const LETTERS = "ABCDEF";
 
 /** Rows of [header, ...] for spreadsheet / CSV export. */
 export function reportTables(report: GameReport) {
@@ -63,7 +63,7 @@ export function reportTables(report: GameReport) {
   });
 
   const leaderboard: (string | number)[][] = [
-    ["Rank", "Player", "Score", "Correct", "Answered", "Accuracy %", "Avg. answer time (s)"],
+    ["Vendi", "Lojtari", "Pikët", "Të sakta", "Të përgjigjura", "Saktësia %", "Koha mesatare (s)"],
     ...report.players.map((p) => [
       p.rank,
       p.nickname,
@@ -76,21 +76,21 @@ export function reportTables(report: GameReport) {
   ];
 
   const answers: (string | number)[][] = [
-    ["Player", ...played.map((q) => `Q${q.index + 1}`), "Score"],
+    ["Lojtari", ...played.map((q) => `P${q.index + 1}`), "Pikët"],
     ...report.players.map((p) => [
       p.nickname,
       ...played.map((q) => {
         const a = byPlayer.get(p.id)?.get(q.index);
         if (!a) return "—";
-        return `${LETTERS[a.option_index]}: ${q.options[a.option_index] ?? ""} ${a.is_correct ? "✓" : "✗"}`;
+        return `${a.option_index + 1}. ${optionLabel(q.options[a.option_index] ?? "")} ${a.is_correct ? "✓" : "✗"}`;
       }),
       p.score,
     ]),
   ];
 
   const questions: (string | number)[][] = [
-    ["#", "Question", "Correct answer", "Answered", "Correct", "% correct"],
-    ...questionStats(report).map((q) => [q.index + 1, q.text, q.correct, q.answered, q.correctCount, q.pctCorrect]),
+    ["#", "Pyetja", "Përgjigja e saktë", "Të përgjigjur", "Të saktë", "% e saktë"],
+    ...questionStats(report).map((q) => [q.index + 1, q.text, optionLabel(q.correct), q.answered, q.correctCount, q.pctCorrect]),
   ];
 
   return { leaderboard, answers, questions };
@@ -111,9 +111,9 @@ export async function exportReportXlsx(report: GameReport) {
     ws["!cols"] = widths.map((wch) => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
-  add(leaderboard, "Leaderboard", [6, 22, 10, 9, 10, 11, 20]);
-  add(answers, "Answers", [22, ...answers[0].slice(1, -1).map(() => 24), 10]);
-  add(questions, "Questions", [5, 50, 24, 10, 9, 10]);
+  add(leaderboard, "Renditja", [6, 22, 10, 9, 10, 11, 20]);
+  add(answers, "Përgjigjet", [22, ...answers[0].slice(1, -1).map(() => 24), 10]);
+  add(questions, "Pyetjet", [5, 50, 24, 10, 9, 10]);
   XLSX.writeFile(wb, `${fileBase(report)}.xlsx`);
 }
 

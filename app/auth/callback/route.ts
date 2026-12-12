@@ -24,7 +24,7 @@ export async function GET(request: NextRequest) {
     const { error } = await supabase.auth.verifyOtp({ token_hash: tokenHash, type });
     if (error) errorMessage = error.message;
   } else {
-    errorMessage = searchParams.get("error_description") ?? "Invalid or expired confirmation link.";
+    errorMessage = searchParams.get("error_description") ?? "Lidhja e konfirmimit është e pavlefshme ose ka skaduar.";
   }
 
   if (errorMessage) {

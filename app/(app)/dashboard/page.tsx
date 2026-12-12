@@ -1,135 +1,80 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, ChevronRight, FileUp, HelpCircle, Library, PlusCircle, Radio, Trophy } from "lucide-react";
-import { LinkButton } from "@/components/ui/button";
-import { Card, CardHeader } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { QuizAvatar } from "@/components/quiz/quiz-avatar";
+import { BarChart3, FileUp, HelpCircle, Library, Plus, Trophy } from "lucide-react";
+import { FloatingShapes, GrapeBackdrop } from "@/components/decor";
+import { buttonClasses } from "@/components/ui/button";
 import { QuizList } from "@/components/quiz/quiz-list";
 import { getAttemptCount, getQuizSummaries } from "@/lib/data";
-import { formatDate } from "@/lib/quiz";
+import { cn } from "@/lib/cn";
 
-export const metadata: Metadata = { title: "Dashboard" };
-
-const QUICK_ACTIONS = [
-  { href: "/quizzes/create", icon: PlusCircle, title: "Create a quiz", text: "Write questions from scratch" },
-  { href: "/quizzes/import", icon: FileUp, title: "Import a file", text: "JSON, CSV or Excel" },
-  { href: "/quizzes", icon: Radio, title: "Host a live game", text: "Pick a quiz and press Host live" },
-];
+export const metadata: Metadata = { title: "Kryefaqja" };
 
 export default async function DashboardPage() {
   const [quizzes, attempts] = await Promise.all([getQuizSummaries(), getAttemptCount()]);
   const totalQuestions = quizzes.reduce((sum, q) => sum + q.question_count, 0);
-  const recent = quizzes.slice(0, 5);
-  const avg = quizzes.length ? Math.round((totalQuestions / quizzes.length) * 10) / 10 : 0;
 
   const stats = [
-    { label: "Total quizzes", value: quizzes.length, note: "In your library", icon: Library },
-    { label: "Total questions", value: totalQuestions, note: `${avg} per quiz on average`, icon: HelpCircle },
-    { label: "Quiz attempts", value: attempts, note: "Solo plays recorded", icon: Trophy },
+    { label: "Kuize", value: quizzes.length, icon: Library, color: "bg-[#7432ee]" },
+    { label: "Pyetje", value: totalQuestions, icon: HelpCircle, color: "bg-[#ff6145]" },
+    { label: "Provime vetë", value: attempts, icon: Trophy, color: "bg-[#0fae9e]" },
   ];
 
   return (
     <>
-      <PageHeader
-        title="Dashboard"
-        description="An overview of your quiz library."
-        actions={
-          <>
-            <LinkButton href="/quizzes/import" variant="secondary">
-              <FileUp className="h-4 w-4" aria-hidden /> Import
-            </LinkButton>
-            <LinkButton href="/quizzes/create">
-              <PlusCircle className="h-4 w-4" aria-hidden /> Create quiz
-            </LinkButton>
-          </>
-        }
-      />
+      {/* Welcome banner */}
+      <section className="relative overflow-hidden rounded-[28px] px-6 py-8 text-white sm:px-10 sm:py-10">
+        <GrapeBackdrop />
+        <FloatingShapes faint />
+        <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <div>
+            <p className="font-display text-lg font-medium text-lime-300">Mirë se erdhe!</p>
+            <h1 className="mt-1 text-4xl font-bold sm:text-5xl">Çfarë do të luajmë sot?</h1>
+            <p className="mt-2 max-w-md text-white/75">Krijo një kuiz të ri, ose zgjidh një nga më poshtë dhe kliko “Nis lojën”.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Link href="/quizzes/create" className={buttonClasses("accent", "lg")}>
+              <Plus className="h-5 w-5" strokeWidth={3} aria-hidden /> Krijo kuiz
+            </Link>
+            <Link
+              href="/quizzes/import"
+              className="inline-flex h-12 items-center gap-2 rounded-2xl border-2 border-white/25 px-5 font-display text-[17px] font-semibold text-white hover:bg-white/10"
+            >
+              <FileUp className="h-5 w-5" aria-hidden /> Importo
+            </Link>
+          </div>
+        </div>
+      </section>
 
-      <div className="grid grid-cols-3 gap-3 sm:gap-4">
-        {stats.map(({ label, value, note, icon: Icon }) => (
-          <Card key={label} className="p-3.5 sm:p-5">
-            <div className="flex items-start justify-between gap-2">
-              <p className="text-xs font-medium text-muted sm:text-[13px]">{label}</p>
-              <span className="hidden h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-surface-2 text-muted ring-1 ring-inset ring-border sm:flex">
-                <Icon className="h-4 w-4" aria-hidden />
-              </span>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+        {stats.map(({ label, value, icon: Icon, color }) => (
+          <div key={label} className="flex items-center gap-3 rounded-2xl border-2 border-border bg-surface p-4 shadow-card">
+            <span className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white", color)}>
+              <Icon className="h-5 w-5" aria-hidden />
+            </span>
+            <div>
+              <p className="font-display text-2xl font-bold tabular-nums leading-none text-fg">{value}</p>
+              <p className="mt-1 text-[13px] font-bold text-muted">{label}</p>
             </div>
-            <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums sm:mt-2 sm:text-3xl">{value}</p>
-            <p className="mt-1 hidden text-xs text-muted sm:block">{note}</p>
-          </Card>
+          </div>
         ))}
-      </div>
-
-      <div className="mt-6 grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader
-            title="Recently created"
-            description="Your latest quizzes"
-            action={
-              quizzes.length > 0 && (
-                <Link
-                  href="/quizzes"
-                  className="inline-flex items-center gap-1 text-[13px] font-medium text-indigo-600 hover:text-indigo-700 dark:text-indigo-400"
-                >
-                  View all <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                </Link>
-              )
-            }
-          />
-          {recent.length === 0 ? (
-            <p className="px-5 py-10 text-center text-sm text-muted">Nothing here yet. Create or import your first quiz.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {recent.map((quiz) => (
-                <li key={quiz.id}>
-                  <Link
-                    href={`/quizzes/${quiz.id}/play`}
-                    className="group flex items-center gap-3.5 px-5 py-3 transition-colors last:rounded-b-xl hover:bg-surface-2/60"
-                  >
-                    <QuizAvatar id={quiz.id} title={quiz.title} size="sm" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-medium text-fg">{quiz.title}</p>
-                      <p className="text-xs text-muted">
-                        {quiz.question_count} {quiz.question_count === 1 ? "question" : "questions"}
-                      </p>
-                    </div>
-                    <span className="hidden text-xs text-muted sm:block">{formatDate(quiz.created_at)}</span>
-                    <ChevronRight className="h-4 w-4 shrink-0 text-muted/60 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-
-        <Card>
-          <CardHeader title="Quick actions" description="Jump right in" />
-          <ul className="space-y-1 p-2">
-            {QUICK_ACTIONS.map(({ href, icon: Icon, title, text }) => (
-              <li key={title}>
-                <Link href={href} className="group flex items-center gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-surface-2/70">
-                  <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 ring-1 ring-inset ring-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-900">
-                    <Icon className="h-4 w-4" aria-hidden />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13.5px] font-medium text-fg">{title}</span>
-                    <span className="block text-xs text-muted">{text}</span>
-                  </span>
-                  <ChevronRight className="h-4 w-4 text-muted/60 transition-transform group-hover:translate-x-0.5" aria-hidden />
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </Card>
+        <Link
+          href="/reports"
+          className="group flex items-center gap-3 rounded-2xl border-2 border-border bg-surface p-4 shadow-card transition-colors hover:border-indigo-300"
+        >
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#ffbf1f] text-[#2a1800]">
+            <BarChart3 className="h-5 w-5" aria-hidden />
+          </span>
+          <div>
+            <p className="font-display text-lg font-semibold leading-none text-fg group-hover:text-indigo-600">Raportet</p>
+            <p className="mt-1 text-[13px] font-bold text-muted">Rezultatet e lojërave</p>
+          </div>
+        </Link>
       </div>
 
       <section className="mt-10">
-        <div className="mb-4 flex items-end justify-between">
-          <div>
-            <h2 className="text-lg font-semibold tracking-tight">All quizzes</h2>
-            <p className="mt-0.5 text-[13px] text-muted">Search, play, edit or host any quiz.</p>
-          </div>
+        <div className="mb-4">
+          <h2 className="text-2xl font-bold">Kuizet e tua</h2>
+          <p className="mt-0.5 text-muted">Nis një lojë live, provoje vetë, ndryshoje ose dyfishoje.</p>
         </div>
         <QuizList quizzes={quizzes} />
       </section>

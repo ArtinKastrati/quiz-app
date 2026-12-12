@@ -17,14 +17,15 @@ export function SoundToggle({ showLabel = false }: { showLabel?: boolean }) {
   return (
     <Button
       variant="ghost"
+      className="text-white/75 hover:bg-white/10 hover:text-white"
       size="sm"
       onClick={() => setSoundEnabled(!on)}
-      title={on ? "Mute sounds (M)" : "Turn sounds on (M)"}
-      aria-label={on ? "Mute sounds" : "Turn sounds on"}
+      title={on ? "Hiq zërin (M)" : "Aktivizo zërin (M)"}
+      aria-label={on ? "Hiq zërin" : "Aktivizo zërin"}
       aria-pressed={!on}
     >
       {on ? <Volume2 className="h-3.5 w-3.5" aria-hidden /> : <VolumeX className="h-3.5 w-3.5" aria-hidden />}
-      {showLabel && <span className="hidden sm:inline">{on ? "Sound on" : "Muted"}</span>}
+      {showLabel && <span className="hidden sm:inline">{on ? "Me zë" : "Pa zë"}</span>}
     </Button>
   );
 }

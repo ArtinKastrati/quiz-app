@@ -71,8 +71,8 @@ export function loadAttempt(quizId: string): Attempt | null {
 }
 
 export function gradeLabel(percentage: number) {
-  if (percentage >= 90) return "Excellent!";
-  if (percentage >= 75) return "Great job!";
-  if (percentage >= 50) return "Good effort";
-  return "Keep practicing";
+  if (percentage >= 90) return "Shkëlqyeshëm!";
+  if (percentage >= 75) return "Të lumtë!";
+  if (percentage >= 50) return "Përpjekje e mirë";
+  return "Vazhdo të ushtrohesh";
 }

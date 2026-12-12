@@ -22,7 +22,7 @@ export function JoinQrCode({ url, size = 184 }: { url: string; size?: number }) 
       className="rounded-2xl bg-white p-2.5 shadow-lg shadow-black/30 [&_svg]:h-full [&_svg]:w-full"
       style={{ width: size, height: size }}
       role="img"
-      aria-label={`QR code to join: ${url}`}
+      aria-label={`Kodi QR për të hyrë: ${url}`}
       dangerouslySetInnerHTML={svg ? { __html: svg } : undefined}
     />
   );

@@ -34,7 +34,7 @@ function optionColumnOrder(header: string): number | null {
 export function parseTable(rows: unknown[][]): { title?: string; description?: string; raw: RawQuestion[] } {
   const nonEmpty = (r: unknown[]) => r.some((c) => cellToString(c) !== "");
   const headerIndex = rows.findIndex(nonEmpty);
-  if (headerIndex < 0) throw new ImportError("The file is empty.");
+  if (headerIndex < 0) throw new ImportError("Skedari është bosh.");
 
   const header = rows[headerIndex].map(norm);
   const find = (keys: string[]) => header.findIndex((h) => keys.includes(h));
@@ -42,7 +42,7 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
   const qCol = find(QUESTION_KEYS);
   if (qCol < 0) {
     throw new ImportError(
-      'Missing a "question" column. The first row must be a header row such as: question, type, option_1, option_2, option_3, option_4, correct_answer.',
+      'Mungon kolona "question". Rreshti i parë duhet të ketë emrat e kolonave, p.sh.: question, type, option_1, option_2, option_3, option_4, correct_answer.',
     );
   }
   const typeCol = find(TYPE_KEYS);
@@ -62,11 +62,11 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
 
   if (optionCols.length === 0 && listCol < 0 && typeCol < 0) {
     throw new ImportError(
-      'No answer option columns found. Add columns named option_1, option_2, … (or a single "options" column separated by "|").',
+      'Nuk u gjetën kolona për përgjigjet. Shto kolonat option_1, option_2, … (ose një kolonë "options" me përgjigjet të ndara me "|").',
     );
   }
   if (correctCol < 0) {
-    throw new ImportError('Missing a "correct_answer" column.');
+    throw new ImportError('Mungon kolona "correct_answer".');
   }
 
   let title: string | undefined;
@@ -86,7 +86,7 @@ export function parseTable(rows: unknown[][]): { title?: string; description?: s
     }
 
     raw.push({
-      label: `Row ${r + 1}`,
+      label: `Rreshti ${r + 1}`,
       text: row[qCol],
       type: typeCol >= 0 ? row[typeCol] : undefined,
       options,

@@ -7,15 +7,15 @@ import { Button, LinkButton } from "@/components/ui/button";
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <div className="mx-auto max-w-lg space-y-4 py-10">
-      <Alert tone="error" title="Something went wrong">
-        {error.message || "An unexpected error occurred."}
+      <Alert tone="error" title="Diçka shkoi keq">
+        {error.message || "Ndodhi një gabim i papritur."}
       </Alert>
       <div className="flex gap-2">
         <Button onClick={reset}>
-          <RotateCcw className="h-4 w-4" aria-hidden /> Try again
+          <RotateCcw className="h-4 w-4" aria-hidden /> Provo përsëri
         </Button>
         <LinkButton href="/dashboard" variant="secondary">
-          Back to dashboard
+          Kryefaqja
         </LinkButton>
       </div>
     </div>

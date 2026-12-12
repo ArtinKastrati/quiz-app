@@ -1,23 +1,23 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { LocalTime } from "@/components/ui/local-time";
 import { Check, Crown, FileSpreadsheet, FileText, Radio, Timer, Users, X } from "lucide-react";
 import { BackLink } from "@/components/ui/back-link";
 import { Button, LinkButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
+import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
-import { formatDateTime } from "@/lib/quiz";
 import { exportReportCsv, exportReportXlsx, questionStats, type GameReport } from "@/lib/report";
 import { StatusBadge } from "./status-badge";
 
-const LETTERS = "ABCDEF";
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <Card className="p-4">
-      <p className="text-xs font-medium text-muted">{label}</p>
-      <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">{value}</p>
+      <p className="text-[13px] font-extrabold text-muted">{label}</p>
+      <p className="mt-1 font-display text-3xl font-bold tabular-nums">{value}</p>
     </Card>
   );
 }
@@ -45,17 +45,17 @@ export function ReportView({ report }: { report: GameReport }) {
   return (
     <>
       <PageHeader
-        eyebrow={<BackLink href="/reports">Reports</BackLink>}
+        eyebrow={<BackLink href="/reports">Raportet</BackLink>}
         title={report.game.quiz_title}
         description={
           <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-            <span>{formatDateTime(report.game.created_at)}</span>
+            <LocalTime iso={report.game.created_at} />
             <span className="text-border-strong">·</span>
-            <span>Code {report.game.code}</span>
+            <span>Kodi {report.game.code}</span>
             {report.game.mode === "challenge" && report.game.ends_at && (
               <>
                 <span className="text-border-strong">·</span>
-                <span>Challenge until {formatDateTime(report.game.ends_at)}</span>
+                <span>Sfidë deri më <LocalTime iso={report.game.ends_at} /></span>
               </>
             )}
             <StatusBadge status={report.game.status} />
@@ -65,7 +65,7 @@ export function ReportView({ report }: { report: GameReport }) {
           <>
             {report.game.status !== "finished" && (
               <LinkButton href={`/live/host/${report.game.id}`} variant="secondary">
-                <Radio className="h-4 w-4" aria-hidden /> Open game
+                <Radio className="h-4 w-4" aria-hidden /> Hap lojën
               </LinkButton>
             )}
             <Button variant="secondary" onClick={() => exportReportCsv(report)} disabled={players.length === 0}>
@@ -83,32 +83,32 @@ export function ReportView({ report }: { report: GameReport }) {
               loading={exporting}
               disabled={players.length === 0}
             >
-              {!exporting && <FileSpreadsheet className="h-4 w-4" aria-hidden />} Export to Excel
+              {!exporting && <FileSpreadsheet className="h-4 w-4" aria-hidden />} Eksporto në Excel
             </Button>
           </>
         }
       />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Players" value={players.length} />
-        <Stat label="Questions played" value={`${played} / ${report.questions.length}`} />
-        <Stat label="Average score" value={avgScore} />
-        <Stat label="Average accuracy" value={`${accuracy}%`} />
+        <Stat label="Lojtarë" value={players.length} />
+        <Stat label="Pyetje të luajtura" value={`${played} / ${report.questions.length}`} />
+        <Stat label="Pikë mesatare" value={avgScore} />
+        <Stat label="Saktësia mesatare" value={`${accuracy}%`} />
       </div>
 
       <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* Leaderboard */}
         <Card className="overflow-hidden">
-          <CardHeader title="Leaderboard" description="Final scores and accuracy per player" />
+          <CardHeader title="Renditja" description="Pikët dhe saktësia e çdo lojtari" />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface-2/50 text-left text-xs font-medium text-muted">
                   <th className="px-5 py-2.5 font-medium">#</th>
-                  <th className="px-3 py-2.5 font-medium">Player</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Score</th>
-                  <th className="px-3 py-2.5 text-right font-medium">Correct</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Avg. time</th>
+                  <th className="px-3 py-2.5 font-medium">Lojtari</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Pikët</th>
+                  <th className="px-3 py-2.5 text-right font-medium">Të sakta</th>
+                  <th className="px-5 py-2.5 text-right font-medium">Koha mes.</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -138,7 +138,7 @@ export function ReportView({ report }: { report: GameReport }) {
 
         {/* Question breakdown */}
         <Card className="overflow-hidden">
-          <CardHeader title="Questions" description="How the class answered each question" />
+          <CardHeader title="Pyetjet" description="Si u përgjigj klasa në çdo pyetje" />
           <ul className="divide-y divide-border">
             {stats.map((q) => (
               <li key={q.index} className="px-5 py-4">
@@ -157,7 +157,7 @@ export function ReportView({ report }: { report: GameReport }) {
                           : "bg-red-50 text-red-700 ring-red-200 dark:bg-red-950/50 dark:text-red-300 dark:ring-red-900",
                     )}
                   >
-                    {q.pctCorrect}% correct
+                    {q.pctCorrect}% të saktë
                   </span>
                 </div>
                 <div className="mt-3 space-y-1.5">
@@ -167,17 +167,14 @@ export function ReportView({ report }: { report: GameReport }) {
                     return (
                       <div key={i} className="flex items-center gap-3 text-[13px]">
                         <span
-                          className={cn(
-                            "flex h-5 w-5 shrink-0 items-center justify-center rounded text-[10px] font-semibold",
-                            isCorrect ? "bg-emerald-500 text-white" : "bg-surface-2 text-muted ring-1 ring-inset ring-border",
-                          )}
+                          className={cn("flex h-6 w-6 shrink-0 items-center justify-center rounded-md", ANSWER_STYLES[i].tile.split(" ")[0], ANSWER_STYLES[i].text)}
                         >
-                          {isCorrect ? <Check className="h-3 w-3" strokeWidth={3} /> : LETTERS[i]}
+                          {isCorrect ? <Check className="h-4 w-4" strokeWidth={3.5} /> : <AnswerIcon index={i} className="h-full w-full bg-transparent" iconClassName="h-3.5 w-3.5" />}
                         </span>
-                        <span className={cn("w-32 shrink-0 truncate sm:w-40", isCorrect ? "font-medium" : "text-muted")}>{option}</span>
-                        <span className="relative h-2 flex-1 overflow-hidden rounded-full bg-surface-2">
+                        <span className={cn("w-32 shrink-0 truncate sm:w-40", isCorrect ? "font-bold" : "text-muted")}>{optionLabel(option)}</span>
+                        <span className="relative h-2.5 flex-1 overflow-hidden rounded-full bg-surface-2">
                           <span
-                            className={cn("absolute inset-y-0 left-0 rounded-full", isCorrect ? "bg-emerald-500" : "bg-border-strong")}
+                            className={cn("absolute inset-y-0 left-0 rounded-full", isCorrect ? "bg-lime-500" : "bg-border-strong")}
                             style={{ width: `${pct}%` }}
                           />
                         </span>
@@ -187,11 +184,11 @@ export function ReportView({ report }: { report: GameReport }) {
                   })}
                 </div>
                 {q.answered < players.length && (
-                  <p className="mt-2 text-xs text-muted">{players.length - q.answered} did not answer</p>
+                  <p className="mt-2 text-xs text-muted">{players.length - q.answered} nuk u përgjigjën</p>
                 )}
               </li>
             ))}
-            {stats.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted">No questions were played.</li>}
+            {stats.length === 0 && <li className="px-5 py-10 text-center text-sm text-muted">Nuk u luajt asnjë pyetje.</li>}
           </ul>
         </Card>
       </div>
@@ -199,18 +196,18 @@ export function ReportView({ report }: { report: GameReport }) {
       {/* Answer grid */}
       {players.length > 0 && played > 0 && (
         <Card className="mt-6 overflow-hidden">
-          <CardHeader title="Answers by player" description="Every player's answer to every question" />
+          <CardHeader title="Përgjigjet sipas lojtarit" description="Përgjigja e çdo lojtari në çdo pyetje" />
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 <tr className="border-b border-border bg-surface-2/50 text-xs font-medium text-muted">
-                  <th className="sticky left-0 bg-surface px-5 py-2.5 text-left font-medium">Player</th>
+                  <th className="sticky left-0 bg-surface px-5 py-2.5 text-left font-medium">Lojtari</th>
                   {stats.map((q) => (
                     <th key={q.index} className="px-2 py-2.5 text-center font-medium" title={q.text}>
-                      Q{q.index + 1}
+                      P{q.index + 1}
                     </th>
                   ))}
-                  <th className="px-5 py-2.5 text-right font-medium">Score</th>
+                  <th className="px-5 py-2.5 text-right font-medium">Pikët</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -223,7 +220,7 @@ export function ReportView({ report }: { report: GameReport }) {
                         <td key={q.index} className="px-2 py-2 text-center">
                           {a ? (
                             <span
-                              title={`${q.options[a.option_index]} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
+                              title={`${optionLabel(q.options[a.option_index] ?? "")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
                               className={cn(
                                 "inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-1 text-[11px] font-semibold",
                                 a.is_correct
@@ -231,7 +228,7 @@ export function ReportView({ report }: { report: GameReport }) {
                                   : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
                               )}
                             >
-                              {LETTERS[a.option_index]}
+                              {a.option_index + 1}
                               {a.is_correct ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
                             </span>
                           ) : (
@@ -248,10 +245,10 @@ export function ReportView({ report }: { report: GameReport }) {
           </div>
           <p className="flex flex-wrap items-center gap-4 border-t border-border px-5 py-3 text-xs text-muted">
             <span className="inline-flex items-center gap-1">
-              <Users className="h-3.5 w-3.5" aria-hidden /> Hover an answer to see the option, time and points.
+              <Users className="h-3.5 w-3.5" aria-hidden /> Kalo miun mbi një përgjigje për të parë tekstin, kohën dhe pikët.
             </span>
             <span className="inline-flex items-center gap-1">
-              <Timer className="h-3.5 w-3.5" aria-hidden /> Time limit: {report.game.time_limit}s per question
+              <Timer className="h-3.5 w-3.5" aria-hidden /> Koha bazë: {report.game.time_limit} sek për pyetje
             </span>
           </p>
         </Card>

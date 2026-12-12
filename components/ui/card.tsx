@@ -1,7 +1,7 @@
 import { cn } from "@/lib/cn";
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn("rounded-xl border border-border bg-surface shadow-card", className)} {...props} />;
+  return <div className={cn("rounded-2xl border-2 border-border bg-surface shadow-card", className)} {...props} />;
 }
 
 export function CardHeader({
@@ -16,10 +16,10 @@ export function CardHeader({
   className?: string;
 }) {
   return (
-    <div className={cn("flex items-start justify-between gap-4 border-b border-border px-5 py-4", className)}>
+    <div className={cn("flex items-start justify-between gap-4 border-b-2 border-border px-5 py-4", className)}>
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold tracking-tight text-fg">{title}</h2>
-        {description && <p className="mt-0.5 text-[13px] text-muted">{description}</p>}
+        <h2 className="text-[17px] font-semibold text-fg">{title}</h2>
+        {description && <p className="mt-0.5 text-[14px] text-muted">{description}</p>}
       </div>
       {action}
     </div>

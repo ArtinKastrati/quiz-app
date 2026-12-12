@@ -33,7 +33,7 @@ export function parseJsonQuiz(text: string): { title?: string; description?: str
   try {
     data = JSON.parse(text.replace(/^﻿/, ""));
   } catch (e) {
-    throw new ImportError(`The file is not valid JSON: ${(e as Error).message}`);
+    throw new ImportError(`Skedari nuk është JSON i vlefshëm: ${(e as Error).message}`);
   }
 
   let title: string | undefined;
@@ -48,21 +48,21 @@ export function parseJsonQuiz(text: string): { title?: string; description?: str
     description = typeof quiz.description === "string" ? quiz.description : undefined;
     list = quiz.questions;
     if (list === undefined) {
-      throw new ImportError('The JSON file must contain a "questions" array. Download the template to see the expected format.');
+      throw new ImportError('Skedari JSON duhet të ketë listën "questions". Shkarko shabllonin për të parë formatin.');
     }
   } else {
-    throw new ImportError("The JSON file must contain an object with a \"questions\" array, or an array of questions.");
+    throw new ImportError("Skedari JSON duhet të ketë një objekt me listën \"questions\", ose një listë pyetjesh.");
   }
 
-  if (!Array.isArray(list)) throw new ImportError('"questions" must be an array.');
+  if (!Array.isArray(list)) throw new ImportError('"questions" duhet të jetë listë.');
 
   const raw = list.map((item, i): RawQuestion => {
-    const label = `Question ${i + 1}`;
-    if (!isObj(item)) throw new ImportError(`${label} must be an object.`);
+    const label = `Pyetja ${i + 1}`;
+    if (!isObj(item)) throw new ImportError(`${label} duhet të jetë objekt.`);
 
     const optionsValue = pick(item, ["options", "answers", "choices"]);
     if (optionsValue !== undefined && !Array.isArray(optionsValue)) {
-      throw new ImportError(`${label}: "options" must be an array.`);
+      throw new ImportError(`${label}: "options" duhet të jetë listë.`);
     }
     const optionItems = (optionsValue as unknown[] | undefined) ?? [];
 

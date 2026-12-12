@@ -4,7 +4,7 @@ import { ReportView } from "@/components/reports/report-view";
 import type { GameReport } from "@/lib/report";
 import { createClient } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Game report" };
+export const metadata: Metadata = { title: "Raporti i lojës" };
 
 export default async function GameReportPage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
@@ -14,7 +14,7 @@ export default async function GameReportPage({ params }: { params: Promise<{ gam
   const { data, error } = await supabase.rpc("host_game_report", { p_game_id: gameId });
   if (error) {
     if (/not found/i.test(error.message)) notFound();
-    throw new Error(`Could not load the report: ${error.message}`);
+    throw new Error(`Raporti nuk u ngarkua: ${error.message}`);
   }
 
   return <ReportView report={data as GameReport} />;

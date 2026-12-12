@@ -6,7 +6,7 @@ import type { HostGame as HostGameRow } from "@/lib/live";
 import { HOST_GAME_COLUMNS } from "@/lib/live-columns";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Live game" };
+export const metadata: Metadata = { title: "Lojë live" };
 
 export default async function HostGamePage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;
@@ -22,7 +22,7 @@ export default async function HostGamePage({ params }: { params: Promise<{ gameI
     .eq("id", gameId)
     .maybeSingle();
 
-  if (error) throw new Error(`Could not load the game: ${error.message}`);
+  if (error) throw new Error(`Loja nuk u ngarkua: ${error.message}`);
   if (!data) notFound();
 
   const game = data as HostGameRow;

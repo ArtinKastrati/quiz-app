@@ -7,9 +7,9 @@ export default function NotFound() {
     <main className="mx-auto max-w-lg px-4 py-20">
       <EmptyState
         icon={SearchX}
-        title="Page not found"
-        description="The page you are looking for does not exist."
-        action={<LinkButton href="/dashboard">Go to dashboard</LinkButton>}
+        title="Faqja nuk u gjet"
+        description="Faqja që kërkon nuk ekziston."
+        action={<LinkButton href="/dashboard">Shko te kryefaqja</LinkButton>}
       />
     </main>
   );

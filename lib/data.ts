@@ -11,7 +11,7 @@ export async function getQuizSummaries(): Promise<QuizSummary[]> {
     .select("id, title, description, created_at, updated_at, questions(count)")
     .order("created_at", { ascending: false });
 
-  if (error) throw new Error(`Could not load quizzes: ${error.message}`);
+  if (error) throw new Error(`Kuizet nuk u ngarkuan: ${error.message}`);
 
   return (data ?? []).map((q) => ({
     id: q.id,
@@ -40,9 +40,9 @@ export async function getQuizWithQuestions(id: string): Promise<{ quiz: QuizRow;
     supabase.from("questions").select("*").eq("quiz_id", id).order("position", { ascending: true }),
   ]);
 
-  if (quizRes.error) throw new Error(`Could not load quiz: ${quizRes.error.message}`);
+  if (quizRes.error) throw new Error(`Kuizi nuk u ngarkua: ${quizRes.error.message}`);
   if (!quizRes.data) notFound();
-  if (questionsRes.error) throw new Error(`Could not load questions: ${questionsRes.error.message}`);
+  if (questionsRes.error) throw new Error(`Pyetjet nuk u ngarkuan: ${questionsRes.error.message}`);
 
   return { quiz: quizRes.data as QuizRow, questions: (questionsRes.data ?? []) as QuestionRow[] };
 }
@@ -51,7 +51,7 @@ export async function getQuiz(id: string): Promise<QuizRow> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) notFound();
   const supabase = await createClient();
   const { data, error } = await supabase.from("quizzes").select("*").eq("id", id).maybeSingle();
-  if (error) throw new Error(`Could not load quiz: ${error.message}`);
+  if (error) throw new Error(`Kuizi nuk u ngarkua: ${error.message}`);
   if (!data) notFound();
   return data as QuizRow;
 }
@@ -64,6 +64,6 @@ export async function getQuizResults(quizId: string, limit = 20): Promise<QuizRe
     .eq("quiz_id", quizId)
     .order("created_at", { ascending: false })
     .limit(limit);
-  if (error) throw new Error(`Could not load results: ${error.message}`);
+  if (error) throw new Error(`Rezultatet nuk u ngarkuan: ${error.message}`);
   return (data ?? []).map((r) => ({ ...r, percentage: Number(r.percentage) })) as QuizResultRow[];
 }

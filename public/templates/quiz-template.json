@@ -1,33 +1,33 @@
 {
-  "title": "General Knowledge",
-  "description": "A sample quiz showing the import format. Each question needs a type, options and the correct answer.",
+  "title": "Njohuri të përgjithshme",
+  "description": "Kuiz shembull që tregon formatin e importimit. Çdo pyetje ka llojin, përgjigjet dhe përgjigjen e saktë.",
   "questions": [
     {
-      "question": "What is the capital of France?",
+      "question": "Cili është kryeqyteti i Francës?",
       "type": "multiple_choice",
       "options": [
-        "Berlin",
-        "Madrid",
-        "Paris",
-        "Rome"
+        "Berlini",
+        "Madridi",
+        "Parisi",
+        "Roma"
       ],
-      "correct_answer": "Paris",
+      "correct_answer": "Parisi",
       "time_limit": 20
     },
     {
-      "question": "Which planet is known as the Red Planet?",
+      "question": "Cili planet quhet Planeti i Kuq?",
       "type": "multiple_choice",
       "options": [
-        "Venus",
-        "Mars",
-        "Jupiter"
+        "Venusi",
+        "Marsi",
+        "Jupiteri"
       ],
-      "correct_answer": "Mars",
+      "correct_answer": "Marsi",
       "time_limit": 30,
       "points": "double"
     },
     {
-      "question": "How many continents are there?",
+      "question": "Sa kontinente ka Toka?",
       "type": "multiple_choice",
       "options": [
         "5",
@@ -38,14 +38,14 @@
       "correct_answer": "7"
     },
     {
-      "question": "The Pacific is the largest ocean on Earth.",
+      "question": "Oqeani Paqësor është oqeani më i madh në Tokë.",
       "type": "true_false",
-      "correct_answer": "True"
+      "correct_answer": "E vërtetë"
     },
     {
-      "question": "Lightning never strikes the same place twice.",
+      "question": "Rrufeja nuk bie kurrë dy herë në të njëjtin vend.",
       "type": "true_false",
-      "correct_answer": "False"
+      "correct_answer": "E gabuar"
     }
   ]
 }

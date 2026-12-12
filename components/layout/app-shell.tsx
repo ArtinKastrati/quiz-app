@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, ExternalLink, FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, PlusCircle, X } from "lucide-react";
+import { BarChart3, ExternalLink, FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, Plus, X } from "lucide-react";
 import { Brand } from "@/components/brand";
+import { buttonClasses } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/client";
 import { ThemeToggle } from "./theme-toggle";
@@ -12,19 +13,18 @@ import { ThemeToggle } from "./theme-toggle";
 const SECTIONS = [
   {
     label: null,
-    items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
+    items: [{ href: "/dashboard", label: "Kryefaqja", icon: LayoutDashboard }],
   },
   {
-    label: "Library",
+    label: "Kuizet",
     items: [
-      { href: "/quizzes", label: "My quizzes", icon: Library },
-      { href: "/quizzes/create", label: "Create quiz", icon: PlusCircle },
-      { href: "/quizzes/import", label: "Import quiz", icon: FileUp },
+      { href: "/quizzes", label: "Kuizet e mia", icon: Library },
+      { href: "/quizzes/import", label: "Importo kuiz", icon: FileUp },
     ],
   },
   {
-    label: "Live",
-    items: [{ href: "/reports", label: "Reports", icon: BarChart3 }],
+    label: "Lojërat",
+    items: [{ href: "/reports", label: "Raportet", icon: BarChart3 }],
   },
 ];
 
@@ -55,11 +55,17 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
         <Brand />
       </div>
 
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-3" aria-label="Main">
+      <div className="px-3 pt-2">
+        <Link href="/quizzes/create" onClick={onNavigate} className={buttonClasses("primary", "md", "w-full")}>
+          <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> Krijo kuiz
+        </Link>
+      </div>
+
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-5" aria-label="Kryesore">
         {SECTIONS.map((section, si) => (
           <div key={si}>
             {section.label && (
-              <p className="mb-1.5 px-3 text-[11px] font-semibold uppercase tracking-wider text-muted/80">{section.label}</p>
+              <p className="mb-1.5 px-3 text-[12px] font-extrabold uppercase tracking-wider text-muted/80">{section.label}</p>
             )}
             <div className="space-y-0.5">
               {section.items.map(({ href, label, icon: Icon }) => {
@@ -71,14 +77,12 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
                     onClick={onNavigate}
                     aria-current={active ? "page" : undefined}
                     className={cn(
-                      "group flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium transition-colors",
-                      active
-                        ? "bg-surface text-fg shadow-card ring-1 ring-border"
-                        : "text-muted hover:bg-surface-2 hover:text-fg",
+                      "group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold transition-colors",
+                      active ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200" : "text-muted hover:bg-surface-2 hover:text-fg",
                     )}
                   >
                     <Icon
-                      className={cn("h-4 w-4", active ? "text-indigo-600 dark:text-indigo-400" : "text-muted group-hover:text-fg")}
+                      className={cn("h-[18px] w-[18px]", active ? "text-indigo-600 dark:text-indigo-300" : "text-muted group-hover:text-fg")}
                       aria-hidden
                     />
                     {label}
@@ -94,24 +98,24 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
             href="/join"
             target="_blank"
             rel="noreferrer"
-            className="group flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] font-medium text-muted transition-colors hover:bg-surface-2 hover:text-fg"
+            className="group flex items-center gap-3 rounded-xl px-3 py-2.5 text-[15px] font-bold text-muted transition-colors hover:bg-surface-2 hover:text-fg"
           >
-            <ExternalLink className="h-4 w-4 text-muted group-hover:text-fg" aria-hidden />
-            Player join page
+            <ExternalLink className="h-[18px] w-[18px] text-muted group-hover:text-fg" aria-hidden />
+            Faqja e lojtarëve
           </a>
         </div>
       </nav>
 
-      <div className="border-t border-border p-3">
-        <div className="flex items-center gap-3 rounded-lg px-2 py-2">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-[13px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+      <div className="border-t-2 border-border p-3">
+        <div className="flex items-center gap-3 rounded-xl px-2 py-2">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-lime-300 font-display text-[15px] font-bold text-ink">
             {initial}
           </span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-medium text-fg" title={email}>
+            <p className="truncate text-[14px] font-bold text-fg" title={email}>
               {email}
             </p>
-            <p className="text-[11px] text-muted">Signed in</p>
+            <p className="text-[12px] text-muted">Mësues</p>
           </div>
           <ThemeToggle />
           <button
@@ -119,8 +123,8 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
             onClick={signOut}
             disabled={signingOut}
             className="rounded-md p-1.5 text-muted transition-colors hover:bg-surface-2 hover:text-fg disabled:opacity-60"
-            aria-label="Sign out"
-            title="Sign out"
+            aria-label="Dil"
+            title="Dil nga llogaria"
           >
             {signingOut ? <Loader2 className="h-4 w-4 animate-spin" /> : <LogOut className="h-4 w-4" />}
           </button>
@@ -146,18 +150,18 @@ export function AppShell({ email, children }: { email: string; children: React.R
   return (
     <div className="min-h-screen">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r border-border bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r-2 border-border bg-sidebar lg:block">
         <SidebarContent email={email} />
       </aside>
 
       {/* Mobile top bar */}
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-border bg-surface/90 px-4 backdrop-blur-md lg:hidden">
+      <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b-2 border-border bg-surface/90 px-4 backdrop-blur-md lg:hidden">
         <Brand />
         <button
           type="button"
           onClick={() => setOpen(true)}
           className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
-          aria-label="Open menu"
+          aria-label="Hap menunë"
           aria-expanded={open}
         >
           <Menu className="h-5 w-5" />
@@ -166,14 +170,14 @@ export function AppShell({ email, children }: { email: string; children: React.R
 
       {/* Mobile drawer */}
       {open && (
-        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menu">
-          <div className="absolute inset-0 bg-slate-950/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
+        <div className="fixed inset-0 z-40 lg:hidden" role="dialog" aria-modal="true" aria-label="Menuja">
+          <div className="absolute inset-0 bg-indigo-950/40 backdrop-blur-[2px]" onClick={() => setOpen(false)} />
           <div className="absolute inset-y-0 left-0 w-72 max-w-[85%] border-r border-border bg-sidebar shadow-xl">
             <button
               type="button"
               onClick={() => setOpen(false)}
               className="absolute right-3 top-3.5 rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg"
-              aria-label="Close menu"
+              aria-label="Mbyll menunë"
             >
               <X className="h-5 w-5" />
             </button>

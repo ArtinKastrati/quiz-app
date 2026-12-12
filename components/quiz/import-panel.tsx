@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Download, FileJson, FileSpreadsheet, FileText, FileUp, Loader2, RefreshCw } from "lucide-react";
+import { FileJson, FileSpreadsheet, FileText, FileUp, Loader2 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -29,9 +29,7 @@ export function ImportPanel() {
     } catch (e) {
       setResult(null);
       setError(
-        e instanceof ImportError
-          ? e.message
-          : "The file could not be read. Make sure it is a valid JSON, CSV or Excel (.xlsx) file.",
+        e instanceof ImportError ? e.message : "Skedari nuk u lexua. Sigurohu që është një skedar i vlefshëm JSON, CSV ose Excel (.xlsx).",
       );
     } finally {
       setParsing(false);
@@ -39,52 +37,41 @@ export function ImportPanel() {
     }
   }
 
-  function reset() {
-    setResult(null);
-    setError(null);
-  }
-
   if (result) {
     const { draft, warnings, format, fileName } = result;
+    const notice =
+      warnings.length > 0 ? (
+        <Alert
+          tone="warning"
+          title={`${fileName}: ${warnings.length} ${warnings.length === 1 ? "gjë duhet parë" : "gjëra duhen parë"} përpara se të ruash`}
+        >
+          <ul className="max-h-40 list-inside list-disc overflow-y-auto pr-6">
+            {warnings.map((w, i) => (
+              <li key={i}>{w}</li>
+            ))}
+          </ul>
+        </Alert>
+      ) : (
+        <Alert tone="success" title={`${fileName} u lexua (${FORMAT_LABEL[format]})`}>
+          U gjetën {draft.questions.length} pyetje. Shiko ato, ndrysho çfarë të duash dhe pastaj ruaje kuizin.
+        </Alert>
+      );
     return (
-      <div className="space-y-6">
-        <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-center gap-3">
-            <div className="rounded-lg bg-emerald-50 p-2.5 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
-              <FileUp className="h-5 w-5" aria-hidden />
-            </div>
-            <div className="min-w-0">
-              <p className="truncate font-medium">{fileName}</p>
-              <p className="text-sm text-muted">
-                {FORMAT_LABEL[format]} · {draft.questions.length} {draft.questions.length === 1 ? "question" : "questions"} found.
-                Review and edit below, then save.
-              </p>
-            </div>
-          </div>
-          <Button variant="secondary" size="sm" onClick={reset}>
-            <RefreshCw className="h-4 w-4" aria-hidden /> Choose another file
-          </Button>
-        </Card>
-
-        {warnings.length > 0 && (
-          <Alert tone="warning" title={`${warnings.length} ${warnings.length === 1 ? "issue needs" : "issues need"} your attention`}>
-            <ul className="max-h-48 list-inside list-disc overflow-y-auto">
-              {warnings.map((w, i) => (
-                <li key={i}>{w}</li>
-              ))}
-            </ul>
-          </Alert>
-        )}
-
-        <QuizEditor key={result.nonce} initial={draft} validateOnMount={warnings.length > 0} onCancel={reset} saveLabel="Save quiz" />
-      </div>
+      <QuizEditor
+        key={result.nonce}
+        initial={draft}
+        validateOnMount={warnings.length > 0}
+        notice={notice}
+        onCancel={() => setResult(null)}
+        saveLabel="Ruaj kuizin"
+      />
     );
   }
 
   return (
     <div className="space-y-6">
       {error && (
-        <Alert tone="error" title="Import failed">
+        <Alert tone="error" title="Importimi dështoi">
           {error}
         </Alert>
       )}
@@ -101,24 +88,24 @@ export function ImportPanel() {
           handleFile(e.dataTransfer.files?.[0]);
         }}
         className={cn(
-          "flex flex-col items-center justify-center rounded-xl border-2 border-dashed bg-surface px-6 py-14 text-center transition-colors",
-          dragging ? "border-indigo-500 bg-indigo-50/50 dark:bg-indigo-950/20" : "border-border",
+          "flex flex-col items-center justify-center rounded-3xl border-2 border-dashed bg-surface px-6 py-16 text-center transition-colors",
+          dragging ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/30" : "border-border-strong",
         )}
       >
         {parsing ? (
           <>
-            <Loader2 className="h-8 w-8 animate-spin text-indigo-600" aria-hidden />
-            <p className="mt-3 font-medium">Reading file…</p>
+            <Loader2 className="h-9 w-9 animate-spin text-indigo-600" aria-hidden />
+            <p className="mt-3 font-display text-lg font-semibold">Duke lexuar skedarin…</p>
           </>
         ) : (
           <>
-            <div className="rounded-full bg-indigo-50 p-3 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
-              <FileUp className="h-6 w-6" aria-hidden />
+            <div className="-rotate-6 rounded-2xl bg-indigo-600 p-4 text-white shadow-[0_5px_0_0_var(--color-indigo-800)]">
+              <FileUp className="h-8 w-8" aria-hidden />
             </div>
-            <p className="mt-3 font-medium">Drag and drop a file here</p>
-            <p className="mt-1 text-sm text-muted">JSON, CSV or Excel (.xlsx), up to 5 MB</p>
-            <Button className="mt-5" onClick={() => inputRef.current?.click()}>
-              Choose file
+            <p className="mt-5 font-display text-xl font-semibold">Tërhiq një skedar këtu</p>
+            <p className="mt-1 text-muted">JSON, CSV ose Excel (.xlsx), deri në 5 MB</p>
+            <Button className="mt-6" size="lg" onClick={() => inputRef.current?.click()}>
+              Zgjidh skedarin
             </Button>
           </>
         )}
@@ -128,20 +115,20 @@ export function ImportPanel() {
           accept={`${ACCEPTED_EXTENSIONS.join(",")},application/json,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet`}
           className="sr-only"
           onChange={(e) => handleFile(e.target.files?.[0])}
-          aria-label="Quiz file"
+          aria-label="Skedari i kuizit"
         />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card className="p-5">
-          <h2 className="font-semibold">Download a template</h2>
-          <p className="mt-1 text-sm text-muted">Start from a sample file with the expected structure.</p>
+          <h2 className="text-lg font-semibold">Shkarko një shabllon</h2>
+          <p className="mt-1 text-muted">Fillo nga një skedar shembull me strukturën e duhur.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             <a href="/templates/quiz-template.json" download className={buttonClasses("secondary", "sm")}>
-              <FileJson className="h-4 w-4" aria-hidden /> JSON template
+              <FileJson className="h-4 w-4" aria-hidden /> JSON
             </a>
             <a href="/templates/quiz-template.csv" download className={buttonClasses("secondary", "sm")}>
-              <FileText className="h-4 w-4" aria-hidden /> CSV template
+              <FileText className="h-4 w-4" aria-hidden /> CSV
             </a>
             <Button
               variant="secondary"
@@ -156,40 +143,36 @@ export function ImportPanel() {
                 }
               }}
             >
-              {!xlsxBusy && <FileSpreadsheet className="h-4 w-4" aria-hidden />} Excel template
+              {!xlsxBusy && <FileSpreadsheet className="h-4 w-4" aria-hidden />} Excel
             </Button>
           </div>
         </Card>
 
-        <Card className="p-5 text-sm">
-          <h2 className="font-semibold">File format</h2>
+        <Card className="p-5 text-[14px]">
+          <h2 className="text-lg font-semibold">Formati i skedarit</h2>
           <ul className="mt-2 space-y-1.5 text-muted">
             <li>
-              <span className="font-medium text-fg">JSON:</span> an object with <code>title</code>, <code>description</code> and a{" "}
-              <code>questions</code> array. Each question has <code>question</code>, <code>type</code>, <code>options</code> and{" "}
+              <span className="font-bold text-fg">JSON:</span> një objekt me <code>title</code>, <code>description</code> dhe listën{" "}
+              <code>questions</code>. Çdo pyetje ka <code>question</code>, <code>type</code>, <code>options</code> dhe{" "}
               <code>correct_answer</code>.
             </li>
             <li>
-              <span className="font-medium text-fg">CSV / Excel:</span> a header row with <code>question</code>, <code>type</code>,{" "}
-              <code>option_1</code> … <code>option_6</code> and <code>correct_answer</code>. The first sheet is used.
+              <span className="font-bold text-fg">CSV / Excel:</span> rreshti i parë me kolonat <code>question</code>, <code>type</code>,{" "}
+              <code>option_1</code> … <code>option_6</code> dhe <code>correct_answer</code>. Përdoret fleta e parë.
             </li>
             <li>
-              <span className="font-medium text-fg">Types:</span> <code>multiple_choice</code> (2–6 options) or <code>true_false</code>{" "}
-              (options not needed).
+              <span className="font-bold text-fg">Llojet:</span> <code>multiple_choice</code> (2–6 përgjigje) ose <code>true_false</code>{" "}
+              (pa përgjigje, mjafton <code>E vërtetë</code> / <code>E gabuar</code>).
             </li>
             <li>
-              <span className="font-medium text-fg">Optional:</span> <code>time_limit</code> (5–240 seconds),{" "}
-              <code>points</code> (<code>standard</code>, <code>double</code> or <code>none</code>) and <code>image_url</code> (a web
-              link to a picture).
+              <span className="font-bold text-fg">Opsionale:</span> <code>time_limit</code> (5–240 sekonda), <code>points</code>{" "}
+              (<code>standard</code>, <code>double</code> ose <code>none</code>) dhe <code>image_url</code> (lidhje fotoje).
             </li>
             <li>
-              <span className="font-medium text-fg">Correct answer:</span> the option text, a letter (A–F) or a number (1–6). For
-              true/false use True or False.
+              <span className="font-bold text-fg">Përgjigja e saktë:</span> teksti i përgjigjes, një shkronjë (A–F) ose një numër (1–6).
             </li>
           </ul>
-          <p className="mt-3 inline-flex items-center gap-1 text-xs text-muted">
-            <Download className="h-3.5 w-3.5" aria-hidden /> Nothing is saved until you review the preview and click Save.
-          </p>
+          <p className="mt-3 text-[13px] text-muted">Asgjë nuk ruhet pa e parë dhe pa klikuar Ruaj.</p>
         </Card>
       </div>
     </div>

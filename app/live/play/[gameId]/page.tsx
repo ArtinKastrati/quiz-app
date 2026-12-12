@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PlayerGame } from "@/components/live/player-game";
 
-export const metadata: Metadata = { title: "Playing" };
+export const metadata: Metadata = { title: "Duke luajtur" };
 
 export default async function PlayLiveGamePage({ params }: { params: Promise<{ gameId: string }> }) {
   const { gameId } = await params;

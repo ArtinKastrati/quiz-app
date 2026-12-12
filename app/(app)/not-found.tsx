@@ -6,9 +6,9 @@ export default function NotFound() {
   return (
     <EmptyState
       icon={SearchX}
-      title="Quiz not found"
-      description="It may have been deleted, or it belongs to another account."
-      action={<LinkButton href="/dashboard">Back to dashboard</LinkButton>}
+      title="Kuizi nuk u gjet"
+      description="Mund të jetë fshirë, ose i përket një llogarie tjetër."
+      action={<LinkButton href="/dashboard">Kryefaqja</LinkButton>}
     />
   );
 }

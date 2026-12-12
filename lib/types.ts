@@ -2,7 +2,7 @@ export type QuestionType = "multiple_choice" | "true_false";
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;
-export const TRUE_FALSE_OPTIONS = ["True", "False"] as const;
+export const TRUE_FALSE_OPTIONS = ["E vërtetë", "E gabuar"] as const;
 
 /** 0 = no points, 1 = standard, 2 = double points. */
 export type QuestionPoints = 0 | 1 | 2;

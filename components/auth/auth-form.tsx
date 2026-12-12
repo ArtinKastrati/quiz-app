@@ -29,12 +29,12 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   function validate() {
     const errs: Record<string, string> = {};
-    if (!EMAIL_RE.test(email.trim())) errs.email = "Enter a valid email address.";
+    if (!EMAIL_RE.test(email.trim())) errs.email = "Shkruaj një email të vlefshëm.";
     if (isRegister) {
-      if (password.length < 8) errs.password = "Password must be at least 8 characters.";
-      if (confirm !== password) errs.confirm = "Passwords do not match.";
+      if (password.length < 8) errs.password = "Fjalëkalimi duhet të ketë të paktën 8 karaktere.";
+      if (confirm !== password) errs.confirm = "Fjalëkalimet nuk përputhen.";
     } else if (!password) {
-      errs.password = "Enter your password.";
+      errs.password = "Shkruaj fjalëkalimin.";
     }
     setFieldErrors(errs);
     return Object.keys(errs).length === 0;
@@ -58,7 +58,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         if (error) throw error;
         if (!data.session) {
           // Email confirmation is enabled in Supabase.
-          setNotice("Account created. Check your inbox and click the confirmation link, then sign in.");
+          setNotice("Llogaria u krijua! Hap email-in, kliko lidhjen e konfirmimit dhe pastaj hyr.");
           setPassword("");
           setConfirm("");
           return;
@@ -78,9 +78,9 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
   return (
     <div>
-      <h1 className="text-2xl font-semibold tracking-tight">{isRegister ? "Create your account" : "Welcome back"}</h1>
-      <p className="mt-2 text-[15px] text-muted">
-        {isRegister ? "Start building, importing and hosting quizzes." : "Sign in to manage your quizzes."}
+      <h1 className="text-4xl font-bold">{isRegister ? "Krijo llogarinë" : "Mirë se u ktheve!"}</h1>
+      <p className="mt-2 text-[16px] text-muted">
+        {isRegister ? "Fillo të krijosh dhe të luash kuize me klasën." : "Hyr për të menaxhuar kuizet e tua."}
       </p>
 
       <form onSubmit={onSubmit} noValidate className="mt-8 space-y-5">
@@ -96,13 +96,13 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             invalid={!!fieldErrors.email}
-            placeholder="you@example.com"
+            placeholder="emri@shembull.com"
           />
           <FieldError>{fieldErrors.email}</FieldError>
         </div>
 
         <div>
-          <Label htmlFor="password">Password</Label>
+          <Label htmlFor="password">Fjalëkalimi</Label>
           <Input
             id="password"
             type="password"
@@ -110,14 +110,14 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             invalid={!!fieldErrors.password}
-            placeholder={isRegister ? "At least 8 characters" : undefined}
+            placeholder={isRegister ? "Të paktën 8 karaktere" : undefined}
           />
           <FieldError>{fieldErrors.password}</FieldError>
         </div>
 
         {isRegister && (
           <div>
-            <Label htmlFor="confirm">Confirm password</Label>
+            <Label htmlFor="confirm">Përsërit fjalëkalimin</Label>
             <Input
               id="confirm"
               type="password"
@@ -131,23 +131,23 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
         )}
 
         <Button type="submit" size="lg" className="w-full" loading={loading}>
-          {isRegister ? "Create account" : "Sign in"}
+          {isRegister ? "Krijo llogarinë" : "Hyr"}
         </Button>
       </form>
 
-      <p className="mt-8 text-center text-sm text-muted">
-        {isRegister ? "Already have an account? " : "Don't have an account? "}
+      <p className="mt-8 text-center text-[15px] text-muted">
+        {isRegister ? "Ke llogari? " : "Nuk ke llogari? "}
         <Link
           href={`${isRegister ? "/login" : "/register"}${next !== "/dashboard" ? `?next=${encodeURIComponent(next)}` : ""}`}
-          className="font-medium text-indigo-600 hover:underline dark:text-indigo-400"
+          className="font-bold text-indigo-600 hover:underline dark:text-indigo-400"
         >
-          {isRegister ? "Sign in" : "Create one"}
+          {isRegister ? "Hyr" : "Krijo një falas"}
         </Link>
       </p>
-      <div className="mt-6 rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm shadow-card">
-        <span className="text-muted">Joining a game as a player? </span>
-        <Link href="/join" className="font-medium text-indigo-600 hover:underline dark:text-indigo-400">
-          Enter a game code
+      <div className="mt-6 rounded-2xl border-2 border-border bg-surface px-4 py-3.5 text-center text-[15px] shadow-card">
+        <span className="text-muted">Je nxënës? </span>
+        <Link href="/join" className="font-bold text-indigo-600 hover:underline dark:text-indigo-400">
+          Shkruaj kodin e lojës
         </Link>
       </div>
     </div>

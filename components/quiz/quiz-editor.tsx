@@ -1,17 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { Plus, Save } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { AlertTriangle, ArrowLeft, Check, CircleCheck, Copy, ImageIcon, ListChecks, Plus, Save, Settings2, Star, Timer, ToggleLeft, Trash2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { FieldError, Input, Label, Textarea } from "@/components/ui/form";
+import { BrandMark } from "@/components/brand";
+import { ANSWER_STYLES, AnswerIcon } from "@/lib/answers";
+import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
-import { draftToPayload, emptyQuestion, validateDraft } from "@/lib/quiz";
+import { changeQuestionType, draftToPayload, emptyQuestion, isImageUrl, newKey, validateDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
-import type { QuestionDraft, QuizDraft } from "@/lib/types";
-import { QuestionEditor } from "./question-editor";
+import { MAX_OPTIONS, MIN_OPTIONS, QUESTION_TIME_LIMITS, type QuestionDraft, type QuestionPoints, type QuestionType, type QuizDraft } from "@/lib/types";
 
 interface Props {
   initial: QuizDraft;
@@ -20,59 +20,133 @@ interface Props {
   saveLabel?: string;
   /** Show validation errors immediately (used for imported quizzes). */
   validateOnMount?: boolean;
+  /** Extra content above the canvas, e.g. import warnings. */
+  notice?: React.ReactNode;
   onCancel?: () => void;
 }
 
-export function QuizEditor({ initial, quizId, saveLabel = "Save quiz", validateOnMount = false, onCancel }: Props) {
+const TYPE_LABEL: Record<QuestionType, string> = {
+  multiple_choice: "Zgjedhje e shumëfishtë",
+  true_false: "E vërtetë / E gabuar",
+};
+
+function formatSeconds(t: number) {
+  if (t >= 60 && t % 60 === 0) return `${t / 60} min`;
+  return `${t} sek`;
+}
+
+export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validateOnMount = false, notice, onCancel }: Props) {
   const router = useRouter();
   const [draft, setDraft] = useState<QuizDraft>(initial);
+  const [current, setCurrent] = useState(0);
   const [showErrors, setShowErrors] = useState(validateOnMount);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [dirty, setDirty] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [dragFrom, setDragFrom] = useState<number | null>(null);
+  const [showNotice, setShowNotice] = useState(true);
+  const titleRef = useRef<HTMLInputElement>(null);
 
   const validation = useMemo(() => validateDraft(draft), [draft]);
   const invalidCount = Object.keys(validation.questionErrors).length;
+  const index = Math.min(current, draft.questions.length - 1);
+  const q = draft.questions[index];
+  const qErrors = showErrors ? validation.questionErrors[index] : undefined;
 
   // Warn before leaving with unsaved changes.
   useEffect(() => {
     if (!dirty) return;
-    const handler = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
+    const handler = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
   }, [dirty]);
+
+  // The builder is full screen: stop the page behind it from scrolling.
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, []);
 
   function update(fn: (d: QuizDraft) => QuizDraft) {
     setDraft(fn);
     setDirty(true);
   }
 
-  function updateQuestion(index: number, q: QuestionDraft) {
-    update((d) => ({ ...d, questions: d.questions.map((old, i) => (i === index ? q : old)) }));
+  function setQuestion(patch: Partial<QuestionDraft> | ((q: QuestionDraft) => QuestionDraft)) {
+    update((d) => ({
+      ...d,
+      questions: d.questions.map((old, i) => (i === index ? (typeof patch === "function" ? patch(old) : { ...old, ...patch }) : old)),
+    }));
   }
 
-  function removeQuestion(index: number) {
-    update((d) => ({ ...d, questions: d.questions.filter((_, i) => i !== index) }));
-  }
-
-  function moveQuestion(index: number, dir: -1 | 1) {
+  function addQuestion(type: QuestionType) {
+    const at = index + 1;
     update((d) => {
-      const target = index + dir;
-      if (target < 0 || target >= d.questions.length) return d;
       const questions = [...d.questions];
-      [questions[index], questions[target]] = [questions[target], questions[index]];
+      const fresh = emptyQuestion(type);
+      // New questions keep the timer and points of the current one.
+      fresh.timeLimit = q?.timeLimit ?? null;
+      fresh.points = q?.points ?? 1;
+      questions.splice(at, 0, fresh);
       return { ...d, questions };
     });
+    setCurrent(at);
+    setAddOpen(false);
   }
 
-  function addQuestion() {
-    const lastType = draft.questions.at(-1)?.type ?? "multiple_choice";
-    update((d) => ({ ...d, questions: [...d.questions, emptyQuestion(lastType)] }));
-    requestAnimationFrame(() => {
-      document.getElementById(`question-${draft.questions.length}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+  function duplicate() {
+    update((d) => {
+      const questions = [...d.questions];
+      questions.splice(index + 1, 0, { ...q, key: newKey(), options: [...q.options] });
+      return { ...d, questions };
     });
+    setCurrent(index + 1);
+  }
+
+  function remove() {
+    if (draft.questions.length === 1) return;
+    update((d) => ({ ...d, questions: d.questions.filter((_, i) => i !== index) }));
+    setCurrent(Math.max(0, index - 1));
+  }
+
+  function move(from: number, to: number) {
+    if (to < 0 || to >= draft.questions.length || from === to) return;
+    update((d) => {
+      const questions = [...d.questions];
+      const [item] = questions.splice(from, 1);
+      questions.splice(to, 0, item);
+      return { ...d, questions };
+    });
+    setCurrent(to);
+  }
+
+  function setOption(i: number, value: string) {
+    setQuestion((old) => {
+      const options = [...old.options];
+      options[i] = value;
+      return { ...old, options };
+    });
+  }
+
+  function removeOption(i: number) {
+    setQuestion((old) => {
+      const options = old.options.filter((_, idx) => idx !== i);
+      let correctIndex = old.correctIndex;
+      if (correctIndex === i) correctIndex = null;
+      else if (correctIndex !== null && correctIndex > i) correctIndex -= 1;
+      return { ...old, options, correctIndex };
+    });
+  }
+
+  function leave() {
+    if (dirty && !window.confirm("Ke ndryshime të paruajtura. Të dalësh pa i ruajtur?")) return;
+    setDirty(false);
+    if (onCancel) onCancel();
+    else router.back();
   }
 
   async function save() {
@@ -81,127 +155,447 @@ export function QuizEditor({ initial, quizId, saveLabel = "Save quiz", validateO
 
     if (!validation.valid) {
       if (validation.quizErrors.length) {
-        window.scrollTo({ top: 0, behavior: "smooth" });
+        titleRef.current?.focus();
       } else {
-        const first = Number(Object.keys(validation.questionErrors)[0]);
-        document.getElementById(`question-${first}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        setCurrent(Number(Object.keys(validation.questionErrors)[0]));
       }
       return;
     }
 
     setSaving(true);
-    let data: unknown = null;
-    let error: unknown = null;
     try {
-      const res = await createClient().rpc("save_quiz", {
+      const { data, error } = await createClient().rpc("save_quiz", {
         p_quiz_id: quizId ?? null,
         p_title: draft.title.trim(),
         p_description: draft.description.trim(),
         p_questions: draftToPayload(draft),
       });
-      data = res.data;
-      error = res.error;
+      if (error) throw error;
+      setDirty(false);
+      const id = (data as string) ?? quizId;
+      router.push(`/quizzes?saved=${encodeURIComponent(id)}`);
+      router.refresh();
     } catch (e) {
-      error = e;
-    }
-
-    if (error) {
       setSaving(false);
-      setSaveError(friendlyError(error, "Could not save the quiz. Please try again."));
-      window.scrollTo({ top: 0, behavior: "smooth" });
-      return;
+      setSaveError(friendlyError(e, "Kuizi nuk u ruajt. Provo përsëri."));
     }
-
-    setDirty(false);
-    const id = (data as string) ?? quizId;
-    router.push(`/quizzes?saved=${encodeURIComponent(id)}`);
-    router.refresh();
   }
 
+  const titleMissing = showErrors && !draft.title.trim();
+  const image = q.imageUrl.trim();
+  const imageValid = image && isImageUrl(image);
+  const timeOptions = [...new Set([...QUESTION_TIME_LIMITS, ...(q.timeLimit ? [q.timeLimit] : [])])].sort((a, b) => a - b);
+
   return (
-    <div className="space-y-6 pb-24">
-      {showErrors && validation.quizErrors.length > 0 && (
-        <Alert tone="error" title="Please fix the following">
-          <ul className="list-inside list-disc">
-            {validation.quizErrors.map((e) => (
-              <li key={e}>{e}</li>
-            ))}
-          </ul>
-        </Alert>
-      )}
-      {saveError && <Alert tone="error" title="Save failed">{saveError}</Alert>}
-
-      <Card className="space-y-5 p-4 sm:p-6">
-        <div>
-          <Label htmlFor="quiz-title">Title</Label>
-          <Input
-            id="quiz-title"
-            value={draft.title}
-            onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
-            placeholder="e.g. World Capitals"
-            maxLength={200}
-            invalid={showErrors && !draft.title.trim()}
-          />
-          <FieldError>{showErrors && !draft.title.trim() ? "Quiz title is required." : null}</FieldError>
-        </div>
-        <div>
-          <Label htmlFor="quiz-description">
-            Description <span className="font-normal text-muted">(optional)</span>
-          </Label>
-          <Textarea
-            id="quiz-description"
-            value={draft.description}
-            onChange={(e) => update((d) => ({ ...d, description: e.target.value }))}
-            placeholder="What is this quiz about?"
-            maxLength={2000}
-            rows={2}
-          />
-        </div>
-      </Card>
-
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold tracking-tight">
-          Questions <span className="ml-1 rounded-full bg-surface-2 px-2 py-0.5 text-xs font-medium text-muted ring-1 ring-inset ring-border">{draft.questions.length}</span>
-        </h2>
-      </div>
-
-      <div className="space-y-4">
-        {draft.questions.map((q, i) => (
-          <QuestionEditor
-            key={q.key}
-            question={q}
-            index={i}
-            total={draft.questions.length}
-            errors={showErrors ? validation.questionErrors[i] : undefined}
-            onChange={(nq) => updateQuestion(i, nq)}
-            onRemove={() => removeQuestion(i)}
-            onMove={(dir) => moveQuestion(i, dir)}
-          />
-        ))}
-      </div>
-
-      <Button variant="secondary" onClick={addQuestion} className="h-11 w-full border-dashed shadow-none hover:border-indigo-300 hover:text-indigo-600 dark:hover:border-indigo-800 dark:hover:text-indigo-400">
-        <Plus className="h-4 w-4" aria-hidden /> Add question
-      </Button>
-
-      {/* Sticky action bar */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface/90 shadow-[0_-4px_12px_-6px_rgb(16_24_40/0.08)] backdrop-blur-md lg:left-64">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
-          <p className="hidden text-sm text-muted sm:block">
-            {showErrors && invalidCount > 0
-              ? `${invalidCount} ${invalidCount === 1 ? "question needs" : "questions need"} attention`
-              : `${draft.questions.length} ${draft.questions.length === 1 ? "question" : "questions"}`}
-          </p>
-          <div className="ml-auto flex gap-2">
-            <Button variant="secondary" onClick={onCancel ?? (() => router.back())} disabled={saving}>
-              Cancel
+    <div className="fixed inset-0 z-40 flex flex-col bg-bg">
+      {/* ---------------- Top bar ---------------- */}
+      <header className="flex h-16 shrink-0 items-center gap-3 border-b-2 border-border bg-surface px-3 sm:px-5">
+        <button
+          type="button"
+          onClick={leave}
+          className="rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-fg"
+          aria-label="Kthehu"
+          title="Kthehu"
+        >
+          <ArrowLeft className="h-5 w-5" />
+        </button>
+        <BrandMark className="hidden h-8 w-8 sm:block" />
+        <input
+          ref={titleRef}
+          value={draft.title}
+          onChange={(e) => update((d) => ({ ...d, title: e.target.value }))}
+          placeholder="Shkruaj titullin e kuizit…"
+          maxLength={200}
+          aria-label="Titulli i kuizit"
+          className={cn(
+            "h-11 min-w-0 flex-1 rounded-xl border-2 bg-surface-2 px-4 font-display text-lg font-semibold text-fg placeholder:font-medium placeholder:text-muted/70 focus:border-indigo-500 focus:bg-surface focus:outline-none sm:max-w-md",
+            titleMissing ? "border-red-400" : "border-transparent hover:border-border",
+          )}
+        />
+        <div className="ml-auto flex items-center gap-2">
+          {showErrors && invalidCount > 0 && (
+            <span className="hidden items-center gap-1.5 rounded-full bg-red-50 px-3 py-1 text-[13px] font-bold text-red-700 md:inline-flex dark:bg-red-950/50 dark:text-red-300">
+              <AlertTriangle className="h-4 w-4" aria-hidden /> {invalidCount} {invalidCount === 1 ? "pyetje ka" : "pyetje kanë"} gabime
+            </span>
+          )}
+          <span className="hidden sm:block">
+            <Button variant="secondary" onClick={leave} disabled={saving}>
+              Anulo
             </Button>
-            <Button onClick={save} loading={saving}>
-              {!saving && <Save className="h-4 w-4" aria-hidden />}
-              {saveLabel}
+          </span>
+          <Button onClick={save} loading={saving}>
+            {!saving && <Save className="h-4 w-4" aria-hidden />}
+            <span className="hidden sm:inline">{saveLabel}</span>
+            <span className="sm:hidden">Ruaj</span>
+          </Button>
+        </div>
+      </header>
+
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto lg:flex-row lg:overflow-hidden">
+        {/* ---------------- Slide rail ---------------- */}
+        <aside className="sticky top-0 z-10 flex shrink-0 border-b-2 border-border bg-surface lg:static lg:w-56 lg:flex-col lg:border-b-0 lg:border-r-2">
+          <ol className="flex min-w-0 flex-1 gap-2 overflow-x-auto p-3 lg:flex-col lg:overflow-y-auto lg:overflow-x-visible" aria-label="Pyetjet">
+            {draft.questions.map((item, i) => {
+              const hasError = showErrors && !!validation.questionErrors[i];
+              return (
+                <li
+                  key={item.key}
+                  draggable
+                  onDragStart={() => setDragFrom(i)}
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={() => {
+                    if (dragFrom !== null) move(dragFrom, i);
+                    setDragFrom(null);
+                  }}
+                  onDragEnd={() => setDragFrom(null)}
+                  className={cn("shrink-0", dragFrom === i && "opacity-40")}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setCurrent(i)}
+                    aria-current={i === index ? "step" : undefined}
+                    className={cn(
+                      "group relative flex w-36 flex-col gap-1.5 rounded-2xl border-2 p-2 text-left transition-colors lg:w-full",
+                      i === index ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40" : "border-border bg-surface hover:border-border-strong",
+                      hasError && "border-red-400",
+                    )}
+                  >
+                    <span className="flex items-center justify-between text-[12px] font-extrabold text-muted">
+                      <span>
+                        {i + 1}. {item.type === "true_false" ? "V / G" : "Kuiz"}
+                      </span>
+                      {hasError ? (
+                        <AlertTriangle className="h-3.5 w-3.5 text-red-500" aria-label="Ka gabime" />
+                      ) : item.points === 2 ? (
+                        <span className="rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-900/50 dark:text-amber-200">x2</span>
+                      ) : null}
+                    </span>
+                    <span className="line-clamp-2 min-h-8 text-[12.5px] font-bold leading-4 text-fg">
+                      {item.text.trim() || <span className="font-semibold text-muted/70">Pyetje e re</span>}
+                    </span>
+                    <span className="grid grid-cols-2 gap-1">
+                      {item.options.map((o, oi) => (
+                        <span
+                          key={oi}
+                          className={cn(
+                            "h-2.5 rounded-sm",
+                            ANSWER_STYLES[oi].tile.split(" ")[0],
+                            !o.trim() && "opacity-35",
+                            item.correctIndex === oi && "ring-2 ring-lime-400 ring-offset-1 ring-offset-surface",
+                          )}
+                        />
+                      ))}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+          <div className="relative shrink-0 p-3 lg:border-t-2 lg:border-border">
+            <Button variant="accent" onClick={() => setAddOpen((o) => !o)} className="h-full w-full lg:h-11" aria-expanded={addOpen}>
+              <Plus className="h-4 w-4" strokeWidth={3} aria-hidden /> <span className="hidden sm:inline">Shto pyetje</span>
+            </Button>
+            {addOpen && (
+              <div className="absolute right-3 top-full z-10 mt-2 w-64 rounded-2xl border-2 border-border bg-surface p-1.5 shadow-raised lg:bottom-full lg:left-3 lg:right-auto lg:top-auto lg:mb-2 lg:mt-0">
+                <button
+                  type="button"
+                  onClick={() => addQuestion("multiple_choice")}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-indigo-100 p-2 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                    <ListChecks className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">Zgjedhje e shumëfishtë</span>
+                    <span className="block text-[13px] text-muted">2–6 përgjigje</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addQuestion("true_false")}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-lime-100 p-2 text-lime-800 dark:bg-lime-950 dark:text-lime-300">
+                    <ToggleLeft className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">E vërtetë / E gabuar</span>
+                    <span className="block text-[13px] text-muted">Dy përgjigje</span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* ---------------- Canvas ---------------- */}
+        <main className="shrink-0 lg:min-h-0 lg:flex-1 lg:shrink lg:overflow-y-auto">
+          <div className="mx-auto flex w-full max-w-4xl flex-col gap-5 p-4 sm:p-6 lg:p-8">
+            {notice && showNotice && (
+              <div className="relative">
+                {notice}
+                <button
+                  type="button"
+                  onClick={() => setShowNotice(false)}
+                  className="absolute right-2 top-2 rounded-lg p-1 text-muted hover:text-fg"
+                  aria-label="Mbyll njoftimin"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+            {saveError && <Alert tone="error" title="Ruajtja dështoi">{saveError}</Alert>}
+            {showErrors && validation.quizErrors.length > 0 && (
+              <Alert tone="error" title="Rregullo këto përpara se të ruash">
+                <ul className="list-inside list-disc">
+                  {validation.quizErrors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </Alert>
+            )}
+
+            <textarea
+              value={q.text}
+              onChange={(e) => setQuestion({ text: e.target.value })}
+              placeholder="Shkruaj pyetjen këtu…"
+              aria-label={`Teksti i pyetjes ${index + 1}`}
+              maxLength={1000}
+              rows={2}
+              className={cn(
+                "w-full resize-none rounded-3xl border-2 bg-surface px-6 py-5 text-center font-display text-2xl font-semibold leading-snug text-fg shadow-card placeholder:text-muted/60 focus:border-indigo-500 focus:outline-none focus:ring-4 focus:ring-indigo-500/15 sm:text-3xl",
+                showErrors && !q.text.trim() ? "border-red-400" : "border-border",
+              )}
+            />
+
+            {/* Image */}
+            <div className="flex justify-center">
+              {imageValid ? (
+                <div className="group relative">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={image}
+                    alt=""
+                    referrerPolicy="no-referrer"
+                    className="max-h-56 rounded-2xl border-2 border-border bg-surface object-contain shadow-card"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setQuestion({ imageUrl: "" })}
+                    className="absolute right-2 top-2 rounded-xl bg-white/90 p-1.5 text-red-600 shadow hover:bg-white"
+                    aria-label="Hiq foton"
+                    title="Hiq foton"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <div className="flex w-full max-w-md flex-col items-center gap-2 rounded-3xl border-2 border-dashed border-border-strong bg-surface/60 px-5 py-5 text-center">
+                  <ImageIcon className="h-7 w-7 text-muted" aria-hidden />
+                  <input
+                    value={q.imageUrl}
+                    onChange={(e) => setQuestion({ imageUrl: e.target.value })}
+                    placeholder="Ngjit lidhjen e një fotoje (https://…)"
+                    aria-label="Lidhja e fotos"
+                    maxLength={2000}
+                    className={cn(
+                      "h-10 w-full rounded-xl border-2 bg-surface px-3 text-center text-[14px] focus:border-indigo-500 focus:outline-none",
+                      image && !imageValid ? "border-red-400" : "border-border",
+                    )}
+                  />
+                  <p className="text-[13px] text-muted">Opsionale. Fotoja shfaqet në ekranin e madh.</p>
+                </div>
+              )}
+            </div>
+
+            {/* Answers */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {q.options.map((option, i) => {
+                const style = ANSWER_STYLES[i];
+                const correct = q.correctIndex === i;
+                const tf = q.type === "true_false";
+                return (
+                  <div
+                    key={i}
+                    className={cn(
+                      "relative flex min-h-24 items-center gap-3 rounded-2xl px-4 py-3 transition-opacity",
+                      style.tile,
+                      style.text,
+                      !option.trim() && !tf && "opacity-80",
+                    )}
+                  >
+                    <AnswerIcon index={i} className="h-11 w-11" iconClassName="h-6 w-6" />
+                    {tf ? (
+                      <span className="flex-1 font-display text-xl font-semibold">{option}</span>
+                    ) : (
+                      <input
+                        value={option}
+                        onChange={(e) => setOption(i, e.target.value)}
+                        placeholder={`Përgjigja ${i + 1}${i < 2 ? "" : " (opsionale)"}`}
+                        aria-label={`Përgjigja ${i + 1}`}
+                        maxLength={500}
+                        className="min-w-0 flex-1 bg-transparent font-display text-xl font-semibold placeholder:text-current placeholder:opacity-60 focus:outline-none"
+                      />
+                    )}
+                    {!tf && q.options.length > MIN_OPTIONS && (
+                      <button
+                        type="button"
+                        onClick={() => removeOption(i)}
+                        className="rounded-lg p-1 opacity-60 hover:bg-black/15 hover:opacity-100"
+                        aria-label={`Hiq përgjigjen ${i + 1}`}
+                        title="Hiq përgjigjen"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setQuestion({ correctIndex: i })}
+                      aria-pressed={correct}
+                      aria-label={`Shëno përgjigjen ${i + 1} si të saktë`}
+                      title={correct ? "Përgjigja e saktë" : "Shëno si të saktë"}
+                      className={cn(
+                        "flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[3px] transition-transform active:scale-90",
+                        correct ? "border-white bg-lime-400 text-ink" : "border-white/80 bg-transparent hover:bg-white/20",
+                      )}
+                    >
+                      {correct && <Check className="h-6 w-6" strokeWidth={3.5} />}
+                    </button>
+                  </div>
+                );
+              })}
+              {q.type === "multiple_choice" && q.options.length < MAX_OPTIONS && (
+                <button
+                  type="button"
+                  onClick={() => setQuestion((old) => ({ ...old, options: [...old.options, ""] }))}
+                  className="flex min-h-24 items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-border-strong font-display text-lg font-semibold text-muted hover:border-indigo-400 hover:text-indigo-600"
+                >
+                  <Plus className="h-5 w-5" aria-hidden /> Shto përgjigje
+                </button>
+              )}
+            </div>
+
+            {qErrors ? (
+              <Alert tone="error" title={`Pyetja ${index + 1}`}>
+                <ul className="list-inside list-disc">
+                  {qErrors.map((e) => (
+                    <li key={e}>{e}</li>
+                  ))}
+                </ul>
+              </Alert>
+            ) : (
+              <p className="flex items-center justify-center gap-1.5 text-center text-[14px] text-muted">
+                <CircleCheck className="h-4 w-4" aria-hidden /> Kliko rrethin në një përgjigje për ta shënuar si të saktë.
+              </p>
+            )}
+          </div>
+        </main>
+
+        {/* ---------------- Settings panel ---------------- */}
+        <aside className="shrink-0 border-t-2 border-border bg-surface p-4 lg:w-72 lg:overflow-y-auto lg:border-l-2 lg:border-t-0">
+          <h2 className="mb-3 flex items-center gap-2 text-[15px] font-semibold">
+            <Settings2 className="h-4 w-4 text-indigo-600" aria-hidden /> Pyetja {index + 1}
+          </h2>
+          <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-1">
+            <label className="block">
+              <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wide text-muted">
+                <ListChecks className="h-3.5 w-3.5" aria-hidden /> Lloji
+              </span>
+              <select
+                value={q.type}
+                onChange={(e) => setQuestion((old) => changeQuestionType(old, e.target.value as QuestionType))}
+                className="h-11 w-full rounded-xl border-2 border-border bg-surface px-3 font-bold focus:border-indigo-500 focus:outline-none"
+              >
+                {(Object.keys(TYPE_LABEL) as QuestionType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {TYPE_LABEL[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="block">
+              <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wide text-muted">
+                <Timer className="h-3.5 w-3.5" aria-hidden /> Koha
+              </span>
+              <select
+                value={q.timeLimit ?? ""}
+                onChange={(e) => setQuestion({ timeLimit: e.target.value ? Number(e.target.value) : null })}
+                className="h-11 w-full rounded-xl border-2 border-border bg-surface px-3 font-bold focus:border-indigo-500 focus:outline-none"
+              >
+                <option value="">Sipas lojës (parazgjedhje)</option>
+                {timeOptions.map((t) => (
+                  <option key={t} value={t}>
+                    {formatSeconds(t)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div>
+              <span className="mb-1.5 flex items-center gap-1.5 text-[13px] font-extrabold uppercase tracking-wide text-muted">
+                <Star className="h-3.5 w-3.5" aria-hidden /> Pikët
+              </span>
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-surface-2 p-1" role="radiogroup" aria-label="Pikët">
+                {([
+                  [1, "Normale"],
+                  [2, "Dyfishe"],
+                  [0, "Pa pikë"],
+                ] as [QuestionPoints, string][]).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={q.points === value}
+                    onClick={() => setQuestion({ points: value })}
+                    className={cn(
+                      "rounded-lg px-1 py-2 text-[13px] font-extrabold transition-colors",
+                      q.points === value ? "bg-surface text-fg shadow-card" : "text-muted hover:text-fg",
+                    )}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-2 border-t-2 border-border pt-4">
+            <Button variant="secondary" size="sm" onClick={() => move(index, index - 1)} disabled={index === 0}>
+              <ChevronUp className="h-4 w-4" aria-hidden /> Lart
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => move(index, index + 1)} disabled={index === draft.questions.length - 1}>
+              <ChevronDown className="h-4 w-4" aria-hidden /> Poshtë
+            </Button>
+            <Button variant="secondary" size="sm" onClick={duplicate}>
+              <Copy className="h-4 w-4" aria-hidden /> Dyfisho
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={remove}
+              disabled={draft.questions.length === 1}
+              className="text-red-600 hover:text-red-700 dark:text-red-400"
+            >
+              <Trash2 className="h-4 w-4" aria-hidden /> Fshi
             </Button>
           </div>
-        </div>
+
+          <div className="mt-5 border-t-2 border-border pt-4">
+            <label className="block">
+              <span className="mb-1.5 block text-[13px] font-extrabold uppercase tracking-wide text-muted">Përshkrimi i kuizit</span>
+              <textarea
+                value={draft.description}
+                onChange={(e) => update((d) => ({ ...d, description: e.target.value }))}
+                placeholder="Për çfarë është ky kuiz? (opsionale)"
+                maxLength={2000}
+                rows={3}
+                className="w-full resize-y rounded-xl border-2 border-border bg-surface px-3 py-2 text-[14px] focus:border-indigo-500 focus:outline-none"
+              />
+            </label>
+            <p className="mt-2 text-[13px] text-muted">
+              {draft.questions.length} {draft.questions.length === 1 ? "pyetje" : "pyetje"} · tërhiqi kartat majtas për t&apos;i renditur
+            </p>
+          </div>
+        </aside>
       </div>
     </div>
   );

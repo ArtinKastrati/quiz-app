@@ -116,17 +116,6 @@ export function clearCredentials(gameId: string) {
   } catch {}
 }
 
-/** Tile colours for answer options A–F. */
-export const OPTION_STYLES = [
-  "bg-indigo-600 hover:bg-indigo-500",
-  "bg-emerald-600 hover:bg-emerald-500",
-  "bg-amber-500 hover:bg-amber-400",
-  "bg-rose-600 hover:bg-rose-500",
-  "bg-sky-600 hover:bg-sky-500",
-  "bg-violet-600 hover:bg-violet-500",
-];
-export const LETTERS = "ABCDEF";
-
 /**
  * Keeps a screen in sync with a live game. Realtime broadcast messages are
  * only a hint ("something changed, refetch"); the database is the source of
@@ -188,9 +177,9 @@ export function useQuestionClock(startedAt: string | null, timeLimit: number, ac
   };
 }
 
-const NICK_A = ["Swift", "Brave", "Clever", "Sunny", "Cosmic", "Lucky", "Mighty", "Happy", "Zippy", "Bold", "Witty", "Jolly"];
-const NICK_B = ["Panda", "Falcon", "Otter", "Tiger", "Comet", "Rocket", "Koala", "Fox", "Dolphin", "Owl", "Lynx", "Gecko"];
-/** A friendly random nickname such as "CosmicOtter". */
+const NICK_A = ["Shqiponja", "Ylli", "Rrufeja", "Ariu", "Delfini", "Raketa", "Luani", "Dhelpra", "Kometa", "Bufi", "Tigri", "Flutura"];
+const NICK_B = ["Trim", "Shpejtë", "Zgjuar", "Gaz", "Fat", "Fortë", "Diell", "Hënë", "Shkëlqim", "Kampion", "Vrap", "Zjarr"];
+/** A friendly random nickname such as "ShqiponjaTrim". */
 export function randomNickname() {
   const pick = (list: string[]) => list[Math.floor(Math.random() * list.length)];
   return `${pick(NICK_A)}${pick(NICK_B)}`;

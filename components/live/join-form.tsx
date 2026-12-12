@@ -12,7 +12,7 @@ import { clearCredentials, loadCredentials, randomNickname, saveCredentials, typ
 import { createClient } from "@/lib/supabase/client";
 
 const inputClass =
-  "h-14 w-full rounded-xl border border-white/10 bg-white/[0.06] px-4 text-center text-xl font-semibold text-white placeholder:font-normal placeholder:text-muted/60 transition focus:border-indigo-400 focus:bg-white/[0.08] focus:outline-none focus:ring-4 focus:ring-indigo-500/20";
+  "h-16 w-full rounded-2xl border-[3px] border-ink/15 bg-[#f4effd] px-4 text-center font-display text-2xl font-bold text-ink placeholder:text-xl placeholder:font-semibold placeholder:tracking-normal placeholder:text-[#9a8fb5] transition focus:border-indigo-500 focus:outline-none";
 
 interface FoundGame {
   game_id: string;
@@ -46,7 +46,7 @@ export function JoinForm() {
   const lookup = useCallback(
     async (value: string) => {
       setError(null);
-      if (!/^\d{6}$/.test(value)) return setError("The game code has 6 digits.");
+      if (!/^\d{6}$/.test(value)) return setError("Kodi i lojës ka 6 shifra.");
       setLoading(true);
       try {
         const supabase = createClient();
@@ -67,7 +67,7 @@ export function JoinForm() {
 
         if (game.locked) {
           setLoading(false);
-          return setError("The host has locked this game. Ask them to unlock it.");
+          return setError("Mësuesi e ka kyçur lojën. Kërkoji ta hapë.");
         }
         setFound(game);
         setLoading(false);
@@ -90,7 +90,7 @@ export function JoinForm() {
   async function join(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!nickname.trim()) return setError("Please enter a nickname.");
+    if (!nickname.trim()) return setError("Shkruaj një emër.");
     setLoading(true);
     try {
       const { data, error } = await createClient().rpc("join_game", { p_code: code, p_nickname: nickname.trim() });
@@ -109,7 +109,7 @@ export function JoinForm() {
     <Stage>
       <main className="flex flex-1 flex-col items-center justify-center px-4 py-12">
         <div className="mb-10">
-          <Brand href="/" />
+          <Brand href="/" light />
         </div>
 
         {!found ? (
@@ -119,11 +119,11 @@ export function JoinForm() {
               lookup(code);
             }}
             noValidate
-            className="w-full max-w-sm space-y-5 rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-8"
+            className="w-full max-w-sm space-y-5 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
           >
             <div className="text-center">
-              <h1 className="text-2xl font-semibold tracking-tight text-white">Join a game</h1>
-              <p className="mt-1.5 text-sm text-muted">Enter the code on the host&apos;s screen.</p>
+              <h1 className="text-4xl font-bold text-ink">Hyr në lojë</h1>
+              <p className="mt-1.5 text-[#5b4f75]">Shkruaj kodin nga ekrani i mësuesit.</p>
             </div>
             {error && (
               <Alert tone="error">
@@ -132,51 +132,51 @@ export function JoinForm() {
               </Alert>
             )}
             <div>
-              <label htmlFor="code" className="mb-1.5 block text-[13px] font-medium text-muted">
-                Game code
+              <label htmlFor="code" className="sr-only">
+                Kodi i lojës
               </label>
               <input
                 id="code"
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder="123456"
+                placeholder="Kodi i lojës"
                 value={code}
                 onChange={(e) => setCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                className={`${inputClass} font-mono tracking-[0.3em]`}
+                className={`${inputClass} tracking-[0.3em]`}
                 autoFocus
               />
             </div>
-            <Button type="submit" size="lg" className="h-14 w-full text-lg" loading={loading}>
-              Enter
+            <Button type="submit" size="lg" className="h-14 w-full text-xl" loading={loading}>
+              Vazhdo
             </Button>
-            <p className="text-center text-xs text-muted">No account needed.</p>
+            <p className="text-center text-[14px] font-bold text-[#5b4f75]">Nuk duhet llogari.</p>
           </form>
         ) : (
           <form
             onSubmit={join}
             noValidate
-            className="w-full max-w-sm space-y-5 rounded-3xl border border-white/10 bg-white/[0.04] p-6 shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-8"
+            className="w-full max-w-sm space-y-5 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
           >
             <div className="text-center">
-              <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted">Game {code}</p>
-              <h1 className="mt-1 truncate text-2xl font-semibold tracking-tight text-white">{found.quiz_title}</h1>
+              <p className="font-display font-semibold text-indigo-600">Loja {code}</p>
+              <h1 className="mt-1 truncate text-3xl font-bold text-ink">{found.quiz_title}</h1>
               {found.mode === "challenge" && (
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-medium text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
-                  <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Play at your own pace
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-full bg-lime-300 px-3 py-1 text-[13px] font-bold text-ink">
+                  <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Luaj me ritmin tënd
                 </p>
               )}
             </div>
             {error && <Alert tone="error">{error}</Alert>}
             <div>
-              <label htmlFor="nickname" className="mb-1.5 block text-[13px] font-medium text-muted">
-                Nickname
+              <label htmlFor="nickname" className="mb-1.5 block text-center font-display text-lg font-semibold text-ink">
+                Si të quajmë?
               </label>
               <div className="relative">
                 <input
                   id="nickname"
                   autoComplete="off"
                   maxLength={20}
-                  placeholder="Your name"
+                  placeholder="Emri yt"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
                   className={`${inputClass} pr-12`}
@@ -185,16 +185,16 @@ export function JoinForm() {
                 <button
                   type="button"
                   onClick={() => setNickname(randomNickname())}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-2 text-muted transition hover:bg-white/10 hover:text-white"
-                  title="Pick a random name"
-                  aria-label="Pick a random name"
+                  className="absolute right-2 top-1/2 -translate-y-1/2 rounded-xl p-2 text-indigo-600 transition hover:bg-indigo-100"
+                  title="Zgjidh një emër rastësor"
+                  aria-label="Zgjidh një emër rastësor"
                 >
                   <Dices className="h-5 w-5" />
                 </button>
               </div>
             </div>
-            <Button type="submit" size="lg" className="h-14 w-full text-lg" loading={loading}>
-              {found.mode === "challenge" ? "Join challenge" : "Join"}
+            <Button type="submit" size="lg" className="h-14 w-full text-xl" loading={loading}>
+              {found.mode === "challenge" ? "Hyr në sfidë" : "Hyr në lojë"}
             </Button>
             <button
               type="button"
@@ -202,9 +202,9 @@ export function JoinForm() {
                 setFound(null);
                 setError(null);
               }}
-              className="mx-auto flex items-center gap-1.5 text-sm text-muted hover:text-white"
+              className="mx-auto flex items-center gap-1.5 font-bold text-[#5b4f75] hover:text-ink"
             >
-              <ArrowLeft className="h-4 w-4" aria-hidden /> Different code
+              <ArrowLeft className="h-4 w-4" aria-hidden /> Kod tjetër
             </button>
           </form>
         )}

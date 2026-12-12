@@ -1,13 +1,5 @@
+import { ANSWER_STYLES } from "@/lib/answers";
 import { cn } from "@/lib/cn";
-
-const PALETTE = [
-  "bg-indigo-50 text-indigo-700 ring-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 dark:ring-indigo-900",
-  "bg-emerald-50 text-emerald-700 ring-emerald-100 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-900",
-  "bg-amber-50 text-amber-700 ring-amber-100 dark:bg-amber-950/60 dark:text-amber-300 dark:ring-amber-900",
-  "bg-rose-50 text-rose-700 ring-rose-100 dark:bg-rose-950/60 dark:text-rose-300 dark:ring-rose-900",
-  "bg-sky-50 text-sky-700 ring-sky-100 dark:bg-sky-950/60 dark:text-sky-300 dark:ring-sky-900",
-  "bg-violet-50 text-violet-700 ring-violet-100 dark:bg-violet-950/60 dark:text-violet-300 dark:ring-violet-900",
-];
 
 function hash(s: string) {
   let h = 0;
@@ -15,20 +7,43 @@ function hash(s: string) {
   return Math.abs(h);
 }
 
+function initialsOf(title: string) {
+  const words = title
+    .trim()
+    .split(/\s+/)
+    .map((w) => w.replace(/[^\p{L}\p{N}]/gu, ""))
+    .filter(Boolean);
+  return ((words[0]?.[0] ?? "Q") + (words[1]?.[0] ?? "")).toUpperCase();
+}
+
 /** Coloured tile with the quiz's initials; the colour is stable per quiz. */
 export function QuizAvatar({ id, title, size = "md" }: { id: string; title: string; size?: "sm" | "md" }) {
-  const words = title.trim().split(/\s+/).filter((w) => /[a-z0-9]/i.test(w)).map((w) => w.replace(/[^a-z0-9]/gi, ""));
-  const initials = ((words[0]?.[0] ?? "Q") + (words[1]?.[0] ?? "")).toUpperCase();
+  const style = ANSWER_STYLES[hash(id) % ANSWER_STYLES.length];
   return (
     <span
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-lg font-semibold ring-1 ring-inset",
-        size === "sm" ? "h-9 w-9 text-xs" : "h-10 w-10 text-[13px]",
-        PALETTE[hash(id) % PALETTE.length],
+        "flex shrink-0 items-center justify-center rounded-xl font-display font-bold",
+        size === "sm" ? "h-10 w-10 text-sm" : "h-11 w-11 text-[15px]",
+        style.tile.split(" ")[0],
+        style.text,
       )}
       aria-hidden
     >
-      {initials}
+      {initialsOf(title)}
     </span>
+  );
+}
+
+/** Playful cover for quiz cards: the quiz colour, its icon and a pattern. */
+export function QuizCover({ id, title, children }: { id: string; title: string; children?: React.ReactNode }) {
+  const i = hash(id) % ANSWER_STYLES.length;
+  const { Icon, text } = ANSWER_STYLES[i];
+  return (
+    <div className={cn("relative h-28 overflow-hidden rounded-t-[14px]", ANSWER_STYLES[i].tile.split(" ")[0], text)}>
+      <Icon className="absolute -right-4 -top-6 h-32 w-32 rotate-12 fill-current opacity-20" aria-hidden />
+      <Icon className="absolute bottom-3 left-[38%] h-8 w-8 -rotate-12 fill-current opacity-15" aria-hidden />
+      <span className="absolute bottom-3 left-4 font-display text-4xl font-bold opacity-95 drop-shadow-sm">{initialsOf(title)}</span>
+      {children}
+    </div>
   );
 }

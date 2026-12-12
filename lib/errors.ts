@@ -1,13 +1,52 @@
-/** Turn Supabase / network errors into a message suitable for users. */
-export function friendlyError(err: unknown, fallback = "Something went wrong. Please try again."): string {
+/** Known server / auth messages and their Albanian text. */
+const TRANSLATIONS: [RegExp, string][] = [
+  [/A quiz needs at least one question/i, "Kuizi duhet të ketë të paktën një pyetje."],
+  [/Could not create a game code/i, "Nuk u krijua kodi i lojës. Provo përsëri."],
+  [/^Game not found/i, "Loja nuk u gjet."],
+  [/Invalid answer/i, "Përgjigje e pavlefshme."],
+  [/No game found with that code/i, "Nuk ka lojë me këtë kod. Kontrollo kodin dhe provo përsëri."],
+  [/Pick a deadline/i, "Zgjidh një afat nga 5 minuta deri në 60 ditë nga tani."],
+  [/Please enter a nickname/i, "Shkruaj një emër."],
+  [/^Quiz not found/i, "Kuizi nuk u gjet."],
+  [/Quiz title is required/i, "Shkruaj titullin e kuizit."],
+  [/nickname is already taken/i, "Ky emër është zënë. Provo një tjetër."],
+  [/locked this game/i, "Mësuesi e ka kyçur lojën. Kërkoji ta hapë."],
+  [/can only be changed before the game starts/i, "Këto cilësime ndryshohen vetëm para fillimit të lojës."],
+  [/This game has ended/i, "Kjo lojë ka mbaruar."],
+  [/This game is full/i, "Loja është plot."],
+  [/This quiz has no questions/i, "Ky kuiz nuk ka pyetje."],
+  [/Unknown game mode/i, "Lloj i panjohur loje."],
+  [/no longer in this game/i, "Nuk je më në këtë lojë."],
+  [/Invalid login credentials/i, "Email-i ose fjalëkalimi është i gabuar."],
+  [/Email not confirmed/i, "Konfirmo email-in tënd përpara se të hysh. Kontrollo kutinë postare."],
+  [/User already registered|already been registered/i, "Ekziston tashmë një llogari me këtë email. Hyr në llogari."],
+  [/Password should be at least (\d+)/i, "Fjalëkalimi duhet të ketë të paktën $1 karaktere."],
+  [/Unable to validate email|invalid format|email address .* is invalid/i, "Kjo adresë email-i nuk është e vlefshme."],
+  [/rate limit|only request this after/i, "Shumë përpjekje. Prit pak dhe provo përsëri."],
+  [/row-level security|permission denied/i, "Nuk ke leje për këtë veprim."],
+];
+
+/** Turn Supabase / network errors into an Albanian message suitable for users. */
+export function friendlyError(err: unknown, fallback = "Diçka shkoi keq. Provo përsëri."): string {
   const message =
     typeof err === "string" ? err : err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "";
   if (!message) return fallback;
   if (/failed to fetch|networkerror|load failed|fetch failed/i.test(message)) {
-    return "Could not reach the server. Check your internet connection and try again.";
+    return "Nuk u lidh me serverin. Kontrollo internetin dhe provo përsëri.";
   }
-  if (/jwt expired|invalid jwt|not authenticated|signed in/i.test(message)) {
-    return "Your session has expired. Please sign in again.";
+  if (/jwt expired|invalid jwt|not authenticated|must be signed in/i.test(message)) {
+    return "Seanca ka skaduar. Hyr përsëri në llogari.";
+  }
+  for (const [re, text] of TRANSLATIONS) {
+    const m = message.match(re);
+    if (m) return text.replace("$1", m[1] ?? "");
   }
   return message;
+}
+
+/** True when the error means this player was removed from the game. */
+export function isRemovedError(err: unknown) {
+  if (!err || typeof err !== "object") return false;
+  const e = err as { message?: string; hint?: string };
+  return e.hint === "removed" || /no longer in this game/i.test(e.message ?? "");
 }
