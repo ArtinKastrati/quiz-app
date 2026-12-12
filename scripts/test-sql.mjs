@@ -430,5 +430,46 @@ console.log("extra time + review");
   ok("review needs the player's token", !!r.error, r);
 }
 
+// ---- Sharing and tags (0009)
+console.log("sharing + tags");
+{
+  const sq = (await as(A, "select save_quiz(null, 'Për ndarje', 'përshkrim', $1::jsonb) as id", [JSON.stringify([
+    { question_text: "Planetë?", question_type: "multiple_choice", options: ["Marsi", "Hëna", "Venusi"], correct_answer: "Marsi", correct_answers: ["Marsi", "Venusi"], select_all: true, points: 2 },
+    { question_text: "Mendimi?", question_type: "poll", options: ["Po", "Jo"], correct_answer: null, points: 0 },
+  ])])).rows[0].id;
+  r = await as(A, "update quizzes set tags = $2 where id = $1 returning tags", [sq, ["Shkencë", "Klasa 5"]]);
+  ok("owner sets tags", JSON.stringify(r.rows?.[0]?.tags) === '["Shkencë","Klasa 5"]', r);
+  r = await as(A, "update quizzes set tags = $2 where id = $1", [sq, [" x "]]);
+  ok("untrimmed tag rejected", !!r.error, r);
+  r = await as(A, "update quizzes set tags = $2 where id = $1", [sq, Array.from({ length: 11 }, (_, i) => "t" + i)]);
+  ok("more than 10 tags rejected", !!r.error, r);
+  r = await as(B, "select set_quiz_sharing($1, true) as t", [sq]);
+  ok("B cannot share A's quiz", /not found/i.test(r.error ?? ""), r);
+  r = await as(B, "select shared_quiz_preview(null) as p", []);
+  ok("no token, no preview", !!r.error, r);
+  r = await as(A, "select set_quiz_sharing($1, true) as t", [sq]);
+  const token = r.rows?.[0]?.t;
+  ok("A turns sharing on", !!token, r);
+  r = await as(A, "select set_quiz_sharing($1, true) as t", [sq]);
+  ok("turning it on again keeps the same link", r.rows?.[0]?.t === token, r);
+  r = await as(null, "select shared_quiz_preview($1) as p", [token]);
+  ok("signed-out users get no preview", !!r.error, r);
+  r = await as(B, "select shared_quiz_preview($1) as p", [token]);
+  const pv = r.rows?.[0]?.p;
+  ok("B sees the preview", pv?.title === "Për ndarje" && pv.mine === false && pv.questions.length === 2 && pv.questions[0].select_all === true, r);
+  r = await as(B, "select copy_shared_quiz($1) as id", [token]);
+  const copyId = r.rows?.[0]?.id;
+  ok("B copies it", !!copyId, r);
+  r = await as(B, "select q.title, q.tags, q.share_token, (select count(*)::int from questions where quiz_id = q.id) n from quizzes q where id = $1", [copyId]);
+  ok("the copy belongs to B with questions and tags, not shared", r.rows?.[0]?.n === 2 && r.rows[0].title === "Për ndarje" && JSON.stringify(r.rows[0].tags) === '["Shkencë","Klasa 5"]' && r.rows[0].share_token === null, r);
+  r = await as(B, "select correct_answers, select_all, points from questions where quiz_id = $1 order by position", [copyId]);
+  ok("copy keeps several correct answers and points", JSON.stringify(r.rows?.[0]?.correct_answers) === '["Marsi","Venusi"]' && r.rows[0].select_all === true && r.rows[0].points === 2, r);
+  r = await as(B, "update questions set question_text = 'ndryshuar' where quiz_id = $1 returning id", [sq]);
+  ok("B still cannot change A's original", r.rows?.length === 0, r);
+  await as(A, "select set_quiz_sharing($1, false)", [sq]);
+  r = await as(B, "select shared_quiz_preview($1) as p", [token]);
+  ok("turned off: the old link stops working", /does not work/i.test(r.error ?? ""), r);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

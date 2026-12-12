@@ -8,7 +8,8 @@ export async function getQuizSummaries(): Promise<QuizSummary[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("quizzes")
-    .select("id, title, description, created_at, updated_at, questions(count)")
+    // "*" so the list still loads on a database without the newer columns.
+    .select("*, questions(count)")
     .order("created_at", { ascending: false });
 
   if (error) throw new Error(`Kuizet nuk u ngarkuan: ${error.message}`);
@@ -20,6 +21,8 @@ export async function getQuizSummaries(): Promise<QuizSummary[]> {
     created_at: q.created_at,
     updated_at: q.updated_at,
     question_count: (q.questions as unknown as { count: number }[])?.[0]?.count ?? 0,
+    tags: Array.isArray(q.tags) ? (q.tags as string[]) : [],
+    share_token: (q.share_token as string | null | undefined) ?? null,
   }));
 }
 

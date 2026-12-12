@@ -23,6 +23,9 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Account:** change your password, sign out of every device, and reset a forgotten password by email.
 - **Polls (Sondazh):** ask the class's opinion. No correct answer and no points; everyone sees the results, and a poll never breaks an answer streak.
 - **Upload pictures** for a question from your computer or phone, drag them in, or paste them with Ctrl+V. Photos are shrunk before upload so they load fast. Pasting a link still works.
+- **Share with other teachers:** turn on a share link for a quiz (menu → Ndaj me mësues). Any signed-in teacher who opens it sees the questions and can add a copy to their own quizzes. The original never changes, and the link can be turned off at any time.
+- **Tags:** label quizzes by subject, class or topic (menu → Etiketat) and filter the list by tag.
+- **Who hasn't answered:** during a live question, click the answered counter next to the timer to see who is still thinking.
 - **Print or save as PDF:** a clean test sheet from any quiz (menu → Printo / PDF), with a name line and the answer key on its own page, marked on the questions, or left out.
 - **Extra time:** during a live question the host can give everyone 10 more seconds (button or **T**), up to the question's full time.
 - **Answer review for players:** when the game is over, players can open "Shiko përgjigjet e mia" on their phone to see every question with their answer and the correct one.
@@ -59,7 +62,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap, 0008 extra time + answer review
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap, 0008 extra time + answer review, 0009 sharing + tags
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -86,6 +89,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 6. [`supabase/migrations/0006_polls_and_images.sql`](supabase/migrations/0006_polls_and_images.sql): poll questions, and the `quiz-images` Storage bucket for uploading pictures
 7. [`supabase/migrations/0007_points_cap.sql`](supabase/migrations/0007_points_cap.sql): live scoring tops out at 1000 points (2000 on double points)
 8. [`supabase/migrations/0008_extra_time_and_review.sql`](supabase/migrations/0008_extra_time_and_review.sql): "+10 sek" for the host and the answer review for players
+9. [`supabase/migrations/0009_sharing_and_tags.sql`](supabase/migrations/0009_sharing_and_tags.sql): share links between teachers and tags on quizzes
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 

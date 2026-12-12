@@ -56,6 +56,10 @@ export interface QuizSummary {
   created_at: string;
   updated_at: string;
   question_count: number;
+  /** Tags (empty until migration 0009 is run). */
+  tags: string[];
+  /** Share link token when sharing is on (migration 0009). */
+  share_token: string | null;
 }
 
 /**

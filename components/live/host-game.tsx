@@ -490,7 +490,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               </div>
               {game.status === "question" ? (
                 <div className="flex items-center gap-3">
-                  <AnsweredPill answered={answers.length} total={players.length} />
+                  <AnsweredPill
+                    answered={answers.length}
+                    total={players.length}
+                    waiting={players.filter((p) => !answers.some((a) => a.player_id === p.id)).map((p) => p.nickname)}
+                  />
                   <TimerRing key={game.question_started_at ?? ""} limit={limit} elapsedMs={elapsedMs} remaining={remaining} />
                 </div>
               ) : (
@@ -763,28 +767,50 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   );
 }
 
-/** Compact "answered" counter next to the timer. */
-function AnsweredPill({ answered, total }: { answered: number; total: number }) {
+/** Compact "answered" counter next to the timer; click it to see who is still thinking. */
+function AnsweredPill({ answered, total, waiting }: { answered: number; total: number; waiting: string[] }) {
+  const [open, setOpen] = useState(false);
   const pct = total ? Math.min(100, (answered / total) * 100) : 0;
   return (
-    <div
-      className="flex animate-enter items-center gap-2.5 rounded-full bg-white/10 py-1.5 pl-3 pr-4 text-white ring-1 ring-inset ring-white/15 backdrop-blur-sm"
-      aria-label={`${answered} nga ${total} u përgjigjën`}
-      title="U përgjigjën"
-    >
-      <Users className="h-4 w-4 text-white/70" aria-hidden />
-      <span className="font-display text-lg font-bold tabular-nums leading-none">
-        <span key={answered} className="inline-block animate-pop-in">
-          {answered}
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex animate-enter items-center gap-2.5 rounded-full bg-white/10 py-1.5 pl-3 pr-4 text-white ring-1 ring-inset ring-white/15 backdrop-blur-sm hover:bg-white/15"
+        aria-label={`${answered} nga ${total} u përgjigjën. Kliko për të parë kush mungon.`}
+        title="Kush nuk është përgjigjur ende?"
+      >
+        <Users className="h-4 w-4 text-white/70" aria-hidden />
+        <span className="font-display text-lg font-bold tabular-nums leading-none">
+          <span key={answered} className="inline-block animate-pop-in">
+            {answered}
+          </span>
+          <span className="text-white/50">/{total}</span>
         </span>
-        <span className="text-white/50">/{total}</span>
-      </span>
-      <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-white/15 sm:block" aria-hidden>
-        <span
-          className="motion-transition block h-full rounded-full bg-lime-300 transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
-          style={{ width: `${pct}%` }}
-        />
-      </span>
+        <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-white/15 sm:block" aria-hidden>
+          <span
+            className="motion-transition block h-full rounded-full bg-lime-300 transition-[width] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)]"
+            style={{ width: `${pct}%` }}
+          />
+        </span>
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-20 mt-2 w-64 animate-enter rounded-2xl bg-white p-3 text-ink shadow-2xl">
+          <p className="text-[13px] font-extrabold uppercase tracking-wide text-ink/50">
+            {waiting.length ? `Ende po mendojnë (${waiting.length})` : "Të gjithë u përgjigjën!"}
+          </p>
+          {waiting.length > 0 && (
+            <ul className="mt-2 flex max-h-56 flex-wrap gap-1.5 overflow-y-auto">
+              {waiting.map((name) => (
+                <li key={name} className="rounded-full bg-ink/5 px-2.5 py-1 font-display text-[15px] font-semibold">
+                  {name}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
     </div>
   );
 }
