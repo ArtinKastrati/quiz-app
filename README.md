@@ -15,7 +15,7 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Home page:** at `/`, players can type a game code directly, and teachers can sign in or create an account.
 - **Reports:** every live game is saved. You get a leaderboard, a per-question breakdown, each player's answers, and export to Excel or CSV.
 - **Duplicate:** copy any quiz from the ⋯ menu on its card.
-- **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points, with a bonus for answer streaks. Each question opens with a 3-second "get ready", then shows an answer chart and a scoreboard, and the game ends on a podium. The host can lock the lobby and shuffle questions or answers. Sound effects and lobby music are generated in the browser and can be muted. See [Live games](#live-games).
+- **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points: up to 1000, or 2000 on double-points questions. Each question opens with a 3-second "get ready", then shows an answer chart and a scoreboard, and the game ends on a podium. The host can lock the lobby and shuffle questions or answers. Sound effects and lobby music are generated in the browser and can be muted. See [Live games](#live-games).
 - **Challenges (homework mode):** assign a quiz with a deadline. Players join with the code and play at their own pace, with instant feedback after each answer. You watch their progress live, and the results appear in Reports.
 - **Question settings:** each question can have its own time limit (5–240 seconds), standard, double or no points, and an image (a web link).
 - **Several correct answers:** mark more than one answer as correct. Choose whether any one of them scores, or players must pick all of them (and only those). Players then tick every answer and press Send.
@@ -55,7 +55,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -80,6 +80,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 4. [`supabase/migrations/0004_game_features.sql`](supabase/migrations/0004_game_features.sql): per-question time, points and images, lobby lock, shuffle, rejoin and self-paced challenges
 5. [`supabase/migrations/0005_multiple_answers.sql`](supabase/migrations/0005_multiple_answers.sql): several correct answers per question ("any one" or "pick all"), deleting reports
 6. [`supabase/migrations/0006_polls_and_images.sql`](supabase/migrations/0006_polls_and_images.sql): poll questions, and the `quiz-images` Storage bucket for uploading pictures
+7. [`supabase/migrations/0007_points_cap.sql`](supabase/migrations/0007_points_cap.sql): live scoring tops out at 1000 points (2000 on double points)
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 
@@ -154,7 +155,7 @@ You can also deploy from the CLI with `npx vercel` and add the variables with `v
 
 **Challenges:** click **Host → Assign challenge**, pick a deadline (and shuffling if you like), and share the code or link. Players start whenever they want and see right away whether each answer was right. The challenge page shows each player's progress and score, and **Close challenge** ends it early.
 
-**Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Each answer in a row after the first adds +100, up to +500. Double-points questions score twice that, and no-points questions score 0. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
+**Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Double-points questions score twice that (up to 2000), and no-points questions score 0. Answer streaks are shown but add no extra points. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
 
 **How it works:** the host must be signed in and can only host their own quizzes. Players never get direct access to the tables. Every player action goes through a database function that checks the player's secret token, and correct answers (and the player's own score) are only sent after a question is revealed. Screens stay in sync with Supabase Realtime broadcast messages, with polling every 2 seconds as a fallback, so nothing needs to be configured in Supabase. Games that are inactive for 12 hours can no longer be joined.
 

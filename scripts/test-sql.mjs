@@ -138,7 +138,7 @@ await as(null, "select submit_answer($1,$2,1,1)", [p1.player_id, p1.token]); // 
 await as(null, "select submit_answer($1,$2,1,0)", [p2.player_id, p2.token]); // wrong
 await as(A, "select host_reveal($1, 1)", [gid]);
 r = await as(null, "select player_state($1, $2) as s", [p1.player_id, p1.token]);
-ok("streak bonus applied", r.rows[0].s.streak === 2 && r.rows[0].s.my_answer.points >= 1090, r.rows[0].s);
+ok("streak counted, no bonus: max 1000", r.rows[0].s.streak === 2 && r.rows[0].s.my_answer.points >= 990 && r.rows[0].s.my_answer.points <= 1000, r.rows[0].s);
 r = await as(null, "select player_state($1, $2) as s", [p2.player_id, p2.token]);
 ok("wrong answer: 0 pts, streak reset", r.rows[0].s.my_answer.points === 0 && r.rows[0].s.streak === 0, r.rows[0].s);
 
@@ -213,7 +213,7 @@ await as(null, "select submit_answer($1,$2,0,0)", [z.player_id, z.token]);
 await as(null, "select submit_answer($1,$2,0,1)", [y.player_id, y.token]);
 await as(A, "select host_reveal($1, 0)", [g2]);
 r = await as(null, "select player_state($1, $2) as s", [z.player_id, z.token]);
-ok("double points", r.rows[0].s.my_answer.points >= 1980, r.rows[0].s.my_answer);
+ok("double points: max 2000", r.rows[0].s.my_answer.points >= 1980 && r.rows[0].s.my_answer.points <= 2000, r.rows[0].s.my_answer);
 r = await as(null, "select player_state($1, $2) as s", [y.player_id, y.token]);
 ok("ahead shows leader and gap", r.rows[0].s.ahead?.nickname === "Zed" && r.rows[0].s.ahead.gap >= 1980, r.rows[0].s);
 await as(A, "select host_next($1, 0)", [g2]); await skipLead(g2);
@@ -355,7 +355,7 @@ await as(A, "select host_next($1, 1)", [pg]); await skipLead(pg);
 await as(null, "select submit_answer($1,$2,2,1)", [v1.player_id, v1.token]);
 await as(A, "select host_reveal($1, 2)", [pg]);
 r = await as(null, "select player_state($1, $2) as s", [v1.player_id, v1.token]);
-ok("streak continues after a poll", r.rows[0].s.streak === 2 && r.rows[0].s.my_answer.points >= 1090, r.rows[0].s);
+ok("streak continues after a poll", r.rows[0].s.streak === 2 && r.rows[0].s.my_answer.points >= 990 && r.rows[0].s.my_answer.points <= 1000, r.rows[0].s);
 r = await as(A, "select host_game_report($1) as rep", [pg]);
 const prep = r.rows?.[0]?.rep;
 ok("report: poll has no correct answers", JSON.stringify(prep?.questions?.[1]?.corrects) === "[]" && prep.answers.find((a) => a.question_index === 1)?.is_correct === null, prep?.questions?.[1]);

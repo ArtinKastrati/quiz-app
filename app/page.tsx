@@ -11,7 +11,7 @@ import { getCurrentUser } from "@/lib/supabase/server";
 const STEPS = [
   { icon: PenLine, title: "Krijo", text: "Shkruaj pyetjet në redaktuesin me karta, ose importo nga Excel, CSV apo JSON." },
   { icon: Radio, title: "Luaj live", text: "Hape lojën në projektor. Nxënësit hyjnë me kod ose duke skanuar kodin QR." },
-  { icon: Trophy, title: "Fito", text: "Përgjigjet e shpejta marrin më shumë pikë. Seritë japin bonus. Podiumi pret fituesit." },
+  { icon: Trophy, title: "Fito", text: "Përgjigja më e shpejtë merr deri në 1000 pikë, 2000 me pikë të dyfishta. Podiumi pret fituesit." },
 ];
 
 const FEATURES = [
