@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2, Printer, Share2, Tag, Link2 } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2, Printer, Share2, Tag, Link2, CheckSquare, Square, X } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
 import { QuizCover } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
@@ -19,7 +19,7 @@ import { downloadQuizJson, downloadQuizXlsx } from "@/lib/export";
 import { rowsToDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import { ShareQuizDialog } from "./share-quiz-dialog";
-import { TagsDialog } from "./tags-dialog";
+import { BulkTagDialog, TagsDialog } from "./tags-dialog";
 import { cn } from "@/lib/cn";
 import type { QuestionRow, QuizSummary } from "@/lib/types";
 
@@ -44,6 +44,41 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sharing, setSharing] = useState<QuizSummary | null>(null);
   const [tagging, setTagging] = useState<QuizSummary | null>(null);
+  // Select several quizzes to tag or delete them together.
+  const [selecting, setSelecting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [bulkTagOpen, setBulkTagOpen] = useState(false);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+
+  function toggleSelected(id: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+  function stopSelecting() {
+    setSelecting(false);
+    setSelected(new Set());
+  }
+
+  async function bulkDelete() {
+    const ids = [...selected];
+    setBulkBusy(true);
+    setError(null);
+    const { error, count } = await createClient().from("quizzes").delete({ count: "exact" }).in("id", ids);
+    setBulkBusy(false);
+    setBulkDeleteOpen(false);
+    if (error) return setError(friendlyError(error));
+    if (count !== null && count < ids.length) {
+      setError(count === 0 ? "Asnjë kuiz nuk u fshi. Mund të jenë fshirë tashmë." : `U fshinë ${count} nga ${ids.length} kuize.`);
+    }
+    setQuizzes((list) => list.filter((q) => !selected.has(q.id)));
+    stopSelecting();
+    router.refresh();
+  }
 
   // Every tag in use, most used first.
   const allTags = useMemo(() => {
@@ -174,7 +209,15 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
               className="pl-10"
             />
           </div>
-          <label className="flex items-center gap-2 sm:ml-auto">
+          <button
+            type="button"
+            onClick={() => (selecting ? stopSelecting() : setSelecting(true))}
+            aria-pressed={selecting}
+            className={buttonClasses(selecting ? "primary" : "secondary", "md", "sm:ml-auto")}
+          >
+            <CheckSquare className="h-4 w-4" aria-hidden /> {selecting ? "Mbaro zgjedhjen" : "Zgjidh disa"}
+          </button>
+          <label className="flex items-center gap-2">
             <ArrowDownUp className="h-4 w-4 text-muted" aria-hidden />
             <span className="sr-only">Rendit sipas</span>
             <select
@@ -219,7 +262,31 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.map((quiz) => (
-            <Card key={quiz.id} className="group/card flex flex-col transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-raised">
+            <Card
+              key={quiz.id}
+              className={cn(
+                "group/card relative flex flex-col transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-raised",
+                selecting && selected.has(quiz.id) && "ring-4 ring-indigo-500",
+              )}
+            >
+              {selecting && (
+                <button
+                  type="button"
+                  onClick={() => toggleSelected(quiz.id)}
+                  className="absolute inset-0 z-10 flex items-start justify-start rounded-[inherit] p-3"
+                  aria-pressed={selected.has(quiz.id)}
+                  aria-label={`${selected.has(quiz.id) ? "Hiq nga zgjedhja" : "Zgjidh"} ${quiz.title}`}
+                >
+                  <span
+                    className={cn(
+                      "flex h-8 w-8 items-center justify-center rounded-lg border-2 shadow",
+                      selected.has(quiz.id) ? "border-indigo-600 bg-indigo-600 text-white" : "border-white bg-white/90 text-transparent",
+                    )}
+                  >
+                    {selected.has(quiz.id) ? <CheckSquare className="h-5 w-5" aria-hidden /> : <Square className="h-5 w-5" aria-hidden />}
+                  </span>
+                </button>
+              )}
               <Link href={`/quizzes/${quiz.id}/edit`} aria-label={`Ndrysho ${quiz.title}`}>
                 <QuizCover id={quiz.id} title={quiz.title}>
                   <span className="absolute right-3 top-3 inline-flex items-center gap-1 rounded-full bg-black/25 px-2.5 py-1 text-[13px] font-extrabold text-white backdrop-blur-sm">
@@ -313,6 +380,52 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
         </div>
       )}
 
+      {selecting && (
+        <div className="sticky bottom-4 z-20 mx-auto flex w-fit max-w-full flex-wrap items-center gap-2 rounded-2xl border-2 border-border bg-surface p-2 pl-4 shadow-raised">
+          <span className="font-bold">{selected.size} të zgjedhur{selected.size === 1 ? "" : "a"}</span>
+          <button
+            type="button"
+            onClick={() => setSelected(selected.size === filtered.length ? new Set() : new Set(filtered.map((q) => q.id)))}
+            className="rounded-lg px-2 py-1 text-[14px] font-bold text-indigo-600 hover:bg-surface-2 dark:text-indigo-400"
+          >
+            {selected.size === filtered.length && filtered.length > 0 ? "Hiq të gjitha" : "Zgjidh të gjitha"}
+          </button>
+          <button type="button" onClick={() => setBulkTagOpen(true)} disabled={selected.size === 0} className={buttonClasses("secondary", "sm")}>
+            <Tag className="h-4 w-4" aria-hidden /> Shto etiketë
+          </button>
+          <button
+            type="button"
+            onClick={() => setBulkDeleteOpen(true)}
+            disabled={selected.size === 0}
+            className={buttonClasses("secondary", "sm", "text-red-600 dark:text-red-400")}
+          >
+            <Trash2 className="h-4 w-4" aria-hidden /> Fshi
+          </button>
+          <button type="button" onClick={stopSelecting} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg" aria-label="Mbaro zgjedhjen">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      )}
+      {bulkTagOpen && (
+        <BulkTagDialog
+          quizzes={quizzes.filter((q) => selected.has(q.id))}
+          known={allTags}
+          onClose={() => setBulkTagOpen(false)}
+          onSaved={(updates) => {
+            setQuizzes((list) => list.map((q) => (updates[q.id] ? { ...q, tags: updates[q.id] } : q)));
+            setBulkTagOpen(false);
+          }}
+        />
+      )}
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Të fshij ${selected.size} kuize?`}
+        description="Kuizet e zgjedhura bashkë me pyetjet dhe rezultatet do të fshihen përgjithmonë. Kjo nuk kthehet pas."
+        confirmLabel={`Fshi ${selected.size}`}
+        loading={bulkBusy}
+        onConfirm={bulkDelete}
+        onCancel={() => setBulkDeleteOpen(false)}
+      />
       {sharing && (
         <ShareQuizDialog
           quiz={sharing}

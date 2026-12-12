@@ -7,6 +7,8 @@ const TRANSLATIONS: [RegExp, string][] = [
   [/(?:Could not find the function public\.|function public\.)(set_quiz_sharing|shared_quiz_preview|copy_shared_quiz)\b|column quizzes\.(tags|share_token) does not exist|Could not find the '(tags|share_token)' column/i, "Kjo veçori kërkon migrimin 0009 në Supabase."],
   [/This share link does not work any more/i, "Kjo lidhje nuk punon më. Mund të jetë çaktivizuar nga mësuesi që e ndau."],
   [/(?:Could not find the function public\.|function public\.)(host_add_time|player_review)\b/i, "Kjo veçori kërkon migrimin 0008 në Supabase."],
+  [/(?:Could not find the function public\.|function public\.)(host_set_question_count|host_set_random_names)\b/i, "Kjo veçori kërkon migrimin 0010 në Supabase."],
+  [/Choose at least one question/i, "Zgjidh të paktën një pyetje."],
   [/The review opens when your game is over/i, "Përgjigjet shihen kur të mbarojë loja."],
   [/Could not choose the best candidate function|Could not find the function public\.submit_answer/i, "Databaza nuk është përditësuar. Mësuesi duhet të ekzekutojë migrimin 0006 në Supabase."],
   [/No game found with that code/i, "Nuk ka lojë me këtë kod. Kontrollo kodin dhe provo përsëri."],

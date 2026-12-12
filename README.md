@@ -25,6 +25,9 @@ A bold, playful quiz app for classrooms: build quizzes on slides, import them fr
 - **Upload pictures** for a question from your computer or phone, drag them in, or paste them with Ctrl+V. Photos are shrunk before upload so they load fast. Pasting a link still works.
 - **Share with other teachers:** turn on a share link for a quiz (menu → Ndaj me mësues). Any signed-in teacher who opens it sees the questions and can add a copy to their own quizzes. The original never changes, and the link can be turned off at any time.
 - **Tags:** label quizzes by subject, class or topic (menu → Etiketat) and filter the list by tag.
+- **Play part of a quiz:** in the lobby, choose "Pyetjet → 10 të rastësishme" (or 3, 5, 15 …) to play only some random questions from a big question bank. They stay in the quiz's order.
+- **Random nicknames:** turn on "Emra të rastësishëm" in the lobby and players get a friendly random name (for example "ShqiponjaTrim") instead of typing one. Players who already joined get one too.
+- **Select several quizzes:** "Zgjidh disa" on the quiz list lets you add a tag to, or delete, many quizzes at once.
 - **Who hasn't answered:** during a live question, click the answered counter next to the timer to see who is still thinking.
 - **Print or save as PDF:** a clean test sheet from any quiz (menu → Printo / PDF), with a name line and the answer key on its own page, marked on the questions, or left out.
 - **Extra time:** during a live question the host can give everyone 10 more seconds (button or **T**), up to the question's full time.
@@ -62,7 +65,7 @@ lib/
   quiz.ts    Validation and conversions
   data.ts    Server-side queries
 proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap, 0008 extra time + answer review, 0009 sharing + tags
+supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap, 0008 extra time + answer review, 0009 sharing + tags, 0010 question count + random names
 public/templates/   Downloadable import templates
 scripts/            Tests for importers and SQL/RLS
 ```
@@ -90,6 +93,7 @@ In the Supabase dashboard, open **SQL Editor → New query** and run each file i
 7. [`supabase/migrations/0007_points_cap.sql`](supabase/migrations/0007_points_cap.sql): live scoring tops out at 1000 points (2000 on double points)
 8. [`supabase/migrations/0008_extra_time_and_review.sql`](supabase/migrations/0008_extra_time_and_review.sql): "+10 sek" for the host and the answer review for players
 9. [`supabase/migrations/0009_sharing_and_tags.sql`](supabase/migrations/0009_sharing_and_tags.sql): share links between teachers and tags on quizzes
+10. [`supabase/migrations/0010_question_count_and_random_names.sql`](supabase/migrations/0010_question_count_and_random_names.sql): play only some questions, and random nicknames
 
 If you already ran the earlier files, run only the ones you haven't run yet.
 

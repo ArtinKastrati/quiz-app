@@ -56,6 +56,10 @@ export interface HostGame {
   locked: boolean;
   shuffle_questions: boolean;
   shuffle_answers: boolean;
+  /** Every question of the quiz when only some are played (migration 0010). */
+  question_pool?: LiveQuestion[] | null;
+  /** Players get random nicknames (migration 0010). */
+  random_names?: boolean;
 }
 
 export interface LivePlayer {

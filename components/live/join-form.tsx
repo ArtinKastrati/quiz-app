@@ -19,6 +19,7 @@ interface FoundGame {
   quiz_title: string;
   mode: GameMode;
   locked: boolean;
+  random_names?: boolean;
 }
 
 /** Tell the host screen straight away that something changed. */
@@ -90,7 +91,7 @@ export function JoinForm() {
   async function join(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!nickname.trim()) return setError("Shkruaj një emër.");
+    if (!found?.random_names && !nickname.trim()) return setError("Shkruaj një emër.");
     setLoading(true);
     try {
       const { data, error } = await createClient().rpc("join_game", { p_code: code, p_nickname: nickname.trim() });
@@ -167,6 +168,12 @@ export function JoinForm() {
               )}
             </div>
             {error && <Alert tone="error">{error}</Alert>}
+            {found.random_names ? (
+              <p className="rounded-2xl bg-indigo-50 p-4 text-center text-[15px] font-semibold text-indigo-900">
+                <Dices className="mx-auto mb-1 h-6 w-6 text-indigo-600" aria-hidden />
+                Në këtë lojë mësuesi të jep një emër të rastësishëm. Kliko më poshtë për ta zbuluar!
+              </p>
+            ) : (
             <div>
               <label htmlFor="nickname" className="mb-1.5 block text-center font-display text-lg font-semibold text-ink">
                 Si të quajmë?
@@ -193,6 +200,7 @@ export function JoinForm() {
                 </button>
               </div>
             </div>
+            )}
             <Button type="submit" size="lg" className="h-14 w-full text-xl" loading={loading}>
               {found.mode === "challenge" ? "Hyr në sfidë" : "Hyr në lojë"}
             </Button>

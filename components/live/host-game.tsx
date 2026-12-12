@@ -6,6 +6,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   ArrowUp,
+  Dices,
+  ListOrdered,
   BarChart3,
   Check,
   Crown,
@@ -55,6 +57,8 @@ import { createClient } from "@/lib/supabase/client";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
 const PLAYER_COLUMNS = "id, nickname, score, streak, joined_at, current_index, finished_at";
+
+const QUESTION_COUNTS = [3, 5, 10, 15, 20, 25, 30, 40, 50];
 
 export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const router = useRouter();
@@ -285,6 +289,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   }
 
   const setOption = (args: Record<string, unknown>) => run("host_set_options", { p_game_id: game.id, ...args });
+  const poolSize = game.question_pool?.length ?? game.questions.length;
   const toggleClass = (on: boolean) =>
     cn(
       "inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
@@ -393,6 +398,33 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     ))}
                   </select>
                 </label>
+                <label className="inline-flex items-center gap-2 text-sm text-muted">
+                  <ListOrdered className="h-4 w-4" aria-hidden /> Pyetjet
+                  <select
+                    value={game.question_pool && game.questions.length < game.question_pool.length ? game.questions.length : ""}
+                    onChange={(e) => run("host_set_question_count", { p_game_id: game.id, p_count: e.target.value ? Number(e.target.value) : null })}
+                    disabled={busy}
+                    className="h-10 rounded-lg border border-white/10 bg-white/[0.06] px-2 text-fg"
+                    title="Luaj vetëm disa pyetje të zgjedhura rastësisht"
+                  >
+                    <option value="">Të gjitha ({poolSize})</option>
+                    {QUESTION_COUNTS.filter((n) => n < poolSize).map((n) => (
+                      <option key={n} value={n}>
+                        {n} të rastësishme
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className={toggleClass(!!game.random_names)}
+                  aria-pressed={!!game.random_names}
+                  disabled={busy}
+                  onClick={() => run("host_set_random_names", { p_game_id: game.id, p_enabled: !game.random_names })}
+                  title="Lojtarët marrin një emër të rastësishëm në vend që ta shkruajnë vetë"
+                >
+                  <Dices className="h-4 w-4" aria-hidden /> Emra të rastësishëm
+                </button>
                 <button
                   type="button"
                   className={toggleClass(game.shuffle_questions)}

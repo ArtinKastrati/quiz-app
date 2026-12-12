@@ -119,3 +119,108 @@ export function TagsDialog({
     </Modal>
   );
 }
+
+/** Add one tag to several quizzes at once. */
+export function BulkTagDialog({
+  quizzes,
+  known,
+  onClose,
+  onSaved,
+}: {
+  quizzes: { id: string; title: string; tags: string[] }[];
+  known: string[];
+  onClose: () => void;
+  onSaved: (updates: Record<string, string[]>) => void;
+}) {
+  const [tag, setTag] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const clean = tag.trim().replace(/\s+/g, " ").slice(0, MAX_TAG_LENGTH);
+  const suggestions = known.filter((t) => !clean || t.toLowerCase().includes(clean.toLowerCase())).slice(0, 12);
+
+  async function save(value: string) {
+    if (!value) return setError("Shkruaj etiketën.");
+    setSaving(true);
+    setError(null);
+    const supabase = createClient();
+    const updates: Record<string, string[]> = {};
+    let full = 0;
+    for (const q of quizzes) {
+      if (q.tags.some((t) => t.toLowerCase() === value.toLowerCase())) continue;
+      if (q.tags.length >= MAX_TAGS) {
+        full++;
+        continue;
+      }
+      const tags = [...q.tags, value];
+      const { error } = await supabase.from("quizzes").update({ tags }).eq("id", q.id);
+      if (error) {
+        setSaving(false);
+        onSaved(updates);
+        return setError(friendlyError(error));
+      }
+      updates[q.id] = tags;
+    }
+    setSaving(false);
+    if (full) {
+      // Show the quizzes that did get the tag, and say why the rest didn't.
+      onSaved(updates);
+      return window.alert(`${full} ${full === 1 ? "kuiz ka" : "kuize kanë"} tashmë ${MAX_TAGS} etiketa dhe nuk ${full === 1 ? "e mori" : "e morën"} etiketën e re.`);
+    }
+    onSaved(updates);
+  }
+
+  return (
+    <Modal
+      title="Shto një etiketë"
+      description={`Te ${quizzes.length} ${quizzes.length === 1 ? "kuiz" : "kuize"} të zgjedhur${quizzes.length === 1 ? "" : "a"}. Kuizet që e kanë tashmë nuk ndryshojnë.`}
+      onClose={onClose}
+      className="max-w-lg"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Anulo
+          </Button>
+          <Button onClick={() => save(clean)} loading={saving} disabled={!clean}>
+            Shto etiketën
+          </Button>
+        </>
+      }
+    >
+      {error && (
+        <Alert tone="error" className="mb-3">
+          {error}
+        </Alert>
+      )}
+      <input
+        value={tag}
+        onChange={(e) => setTag(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            save(clean);
+          }
+        }}
+        placeholder="p.sh. Klasa 5"
+        aria-label="Etiketa"
+        maxLength={MAX_TAG_LENGTH}
+        autoFocus
+        className="h-11 w-full rounded-xl border-2 border-border bg-surface-2 px-3 focus:border-indigo-500 focus:bg-surface focus:outline-none"
+      />
+      {suggestions.length > 0 && (
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {suggestions.map((t) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => save(t)}
+              disabled={saving}
+              className="inline-flex items-center gap-1 rounded-full border-2 border-border px-2.5 py-0.5 text-[13px] font-bold text-muted hover:border-indigo-400 hover:text-fg"
+            >
+              <Plus className="h-3 w-3" aria-hidden /> {t}
+            </button>
+          ))}
+        </div>
+      )}
+    </Modal>
+  );
+}

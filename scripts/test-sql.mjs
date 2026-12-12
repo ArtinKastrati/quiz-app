@@ -471,5 +471,45 @@ console.log("sharing + tags");
   ok("turned off: the old link stops working", /does not work/i.test(r.error ?? ""), r);
 }
 
+// ---- Question count and random names (0010)
+console.log("question count + random names");
+{
+  const many = Array.from({ length: 8 }, (_, i) => ({ question_text: `Pyetja ${i + 1}?`, question_type: "true_false", options: ["True", "False"], correct_answer: "True" }));
+  const cq = (await as(A, "select save_quiz(null, 'Bankë', '', $1::jsonb) as id", [JSON.stringify(many)])).rows[0].id;
+  const cg = (await as(A, "select host_create_game($1, 20) as id", [cq])).rows[0].id;
+  const ccode = (await as(A, "select code from live_games where id=$1", [cg])).rows[0].code;
+  r = await as(B, "select host_set_question_count($1, 3)", [cg]);
+  ok("only the host sets the question count", !!r.error, r);
+  await as(A, "select host_set_question_count($1, 3)", [cg]);
+  await db.exec("reset role");
+  r = await db.query("select jsonb_array_length(questions) n, jsonb_array_length(question_pool) p, (select array_agg(v ->> 'text') from jsonb_array_elements(questions) v) t from live_games where id=$1", [cg]);
+  const picked = r.rows[0].t.map((t) => Number(t.match(/\d+/)[0]));
+  ok("3 of 8 questions, pool kept", r.rows[0].n === 3 && r.rows[0].p === 8, r.rows);
+  ok("picked questions keep the quiz order", picked.every((x, i) => i === 0 || x > picked[i - 1]), picked);
+  await as(A, "select host_set_question_count($1, null)", [cg]);
+  await db.exec("reset role");
+  r = await db.query("select jsonb_array_length(questions) n from live_games where id=$1", [cg]);
+  ok("back to all questions", r.rows[0].n === 8, r.rows);
+  r = await as(A, "select host_set_question_count($1, 0)", [cg]);
+  ok("zero questions rejected", !!r.error, r);
+  await as(A, "select host_set_question_count($1, 2)", [cg]);
+  const named = (await as(null, "select join_game($1, 'EmerIKeq') as j", [ccode])).rows[0].j;
+  ok("typed name kept while random names are off", named.nickname === "EmerIKeq", named);
+  await as(A, "select host_set_random_names($1, true)", [cg]);
+  r = await as(A, "select nickname from live_players where game_id=$1", [cg]);
+  ok("turning random names on renames players who joined", r.rows.length === 1 && r.rows[0].nickname !== "EmerIKeq", r.rows);
+  r = await as(null, "select find_game($1) as g", [ccode]);
+  ok("find_game tells the phone names are random", r.rows[0].g.random_names === true, r.rows[0].g);
+  const names = [];
+  for (let i = 0; i < 25; i++) names.push((await as(null, "select join_game($1, '') as j", [ccode])).rows[0].j.nickname);
+  ok("25 players get unique random names, no typing needed", new Set(names.map((n) => n.toLowerCase())).size === 25 && names.every((n) => n.length >= 3 && n.length <= 20), names);
+  await as(A, "select host_next($1, -1)", [cg]);
+  await db.exec("reset role");
+  r = await db.query("select jsonb_array_length(questions) n from live_games where id=$1", [cg]);
+  ok("the game plays 2 questions", r.rows[0].n === 2, r.rows);
+  r = await as(A, "select host_set_question_count($1, 5)", [cg]);
+  ok("count fixed once the game started", /before the game starts/i.test(r.error ?? ""), r);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);
