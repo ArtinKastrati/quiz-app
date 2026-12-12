@@ -218,8 +218,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const joinUrl = origin ? `${origin.replace(/^https?:\/\//, "")}/join` : "/join";
 
   const start = useCallback(() => run("host_next", { p_game_id: game.id, p_from_index: -1 }), [run, game.id]);
+  // The scoreboard stays up until the server moves on: it is tied to the
+  // question index, so it goes away by itself when the next question starts
+  // (clearing it here flashed the previous answer chart for a moment).
   const next = useCallback(() => {
-    setScoreboardFor(null);
     run("host_next", { p_game_id: game.id, p_from_index: game.current_index });
   }, [run, game.id, game.current_index]);
   const reveal = useCallback(
