@@ -16,9 +16,20 @@ grant execute on function auth.uid() to authenticated, anon;
 // Usage: node scripts/test-sql.mjs [migrations-dir]
 const dir = process.argv[2] ?? "supabase/migrations";
 const files = readdirSync(dir).filter((f) => f.endsWith(".sql")).sort();
-for (let pass = 0; pass < 2; pass++) {
-  // second pass: every migration must be safe to re-run
-  for (const f of files) await db.exec(readFileSync(join(dir, f), "utf8"));
+for (const f of files) await db.exec(readFileSync(join(dir, f), "utf8"));
+// Second pass: 0005 and later must be safe to re-run (in order); 0001-0004
+// must refuse to run again, because they would replace newer functions.
+const oldRefused = [];
+for (const f of files) {
+  if (f < "0005") {
+    try {
+      await db.exec(readFileSync(join(dir, f), "utf8"));
+    } catch (e) {
+      if (/Old migration/.test(e.message)) oldRefused.push(f);
+    }
+  } else {
+    await db.exec(readFileSync(join(dir, f), "utf8"));
+  }
 }
 const A = "11111111-1111-1111-1111-111111111111", B = "22222222-2222-2222-2222-222222222222";
 await db.exec(`insert into auth.users values ('${A}','a@x.com'),('${B}','b@x.com');`);
@@ -372,9 +383,9 @@ r = await as(null, "select player_state($1, $2) as s", [w.player_id, w.token]);
 ok("challenge: timed-out poll keeps the streak", r.rows[0].s.current_index === 2 && r.rows[0].s.streak === 1, r.rows[0].s);
 // Re-running an older migration must not bring back the old submit_answer.
 await db.exec("reset role");
-await db.exec(readFileSync(join(dir, files.find((f) => f.startsWith("0004"))), "utf8"));
-r = await db.query("select count(*)::int n from pg_proc where proname = 'submit_answer'");
-ok("only one submit_answer after re-running 0004", r.rows[0].n === 1, r.rows);
-for (const f of files.filter((f) => f > "0004")) await db.exec(readFileSync(join(dir, f), "utf8"));
+ok("0001-0004 refuse to re-run on an updated database", oldRefused.length === files.filter((f) => f < "0005").length, oldRefused);
+r = await as(A, "select save_quiz(null, 'Pick all', '', $1::jsonb) as id", [JSON.stringify([{ question_text: "Planets?", question_type: "multiple_choice", options: ["Mars", "Moon", "Venus"], correct_answer: "Mars", correct_answers: ["Mars", "Venus"], select_all: true }])]);
+r = await as(A, "select correct_answers, select_all from questions where quiz_id = $1", [r.rows[0].id]);
+ok("several correct answers still saved after the re-run attempt", JSON.stringify(r.rows[0].correct_answers) === '["Mars","Venus"]' && r.rows[0].select_all === true, r.rows);
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

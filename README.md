@@ -93,7 +93,7 @@ This creates:
 | `questions`    | Text, type, `options` (JSONB), correct answer, position   |
 | `quiz_results` | Score, total, percentage per attempt (`user_id` nullable) |
 
-It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges, and 0005 adds several correct answers per question and deleting reports. Every script can be run more than once safely, but run them in order: re-running an older file undoes the changes of the newer ones, so run the newer ones again afterwards.
+It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges, and 0005 adds several correct answers per question and deleting reports. Run each file once, in order. Migrations 0005 and later can be run again, in order. Migrations 0001–0004 refuse to run on a database that already has 0005, because they would replace newer functions: for example `save_quiz` would then drop extra correct answers. If an older file was re-run before this check existed, run 0005, 0006 and 0007 again, in that order.
 
 If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
 

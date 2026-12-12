@@ -1,3 +1,16 @@
+-- Stop if this database already has migration 0005 or later: running this
+-- older file again would replace newer functions (for example save_quiz,
+-- which would then drop extra correct answers). Nothing below runs.
+do $guard$
+begin
+  if exists (select 1 from information_schema.columns
+              where table_schema = 'public' and table_name = 'questions' and column_name = 'correct_answers') then
+    raise exception 'Old migration: this database already has migration 0005 or later. Do not run 0001-0004 again. To repair, run 0005, 0006 and 0007 in order.'
+      using hint = 'Migrim i vjetër: databaza ka tashmë migrimet e reja. Mos i ekzekuto sërish 0001-0004. Për ta rregulluar, ekzekuto 0005, 0006 dhe 0007 me radhë.';
+  end if;
+end
+$guard$;
+
 -- =====================================================================
 -- Quiz App - game features
 --  * Per-question time limit, points (none / standard / double) and image
