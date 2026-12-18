@@ -6,6 +6,7 @@ import Papa from "papaparse";
 import { quizToJson, quizToRows } from "../lib/export";
 import { draftToPayload, validateDraft } from "../lib/quiz";
 import { parseQuestionsText, TEXT_IMPORT_EXAMPLE } from "../lib/import/text";
+import { computeAwards, liveBadges } from "../lib/awards";
 
 let failed = 0;
 function check(name: string, cond: boolean, extra?: unknown) {
@@ -112,6 +113,38 @@ const ec = importCsv("question,option_1,option_2,correct_answer,shpjegimi\n2 + 2
 check("csv 'shpjegimi' column is not taken as an option", ec.draft.questions[0].explanation === "Sepse 2 + 2 = 4." && ec.draft.questions[0].options.length === 2, ec.draft.questions[0]);
 const back = importJson(JSON.stringify(quizToJson(ej.draft)), "x");
 check("explanation survives JSON download and re-import", back.draft.questions[0].explanation === "Sepse 2 + 2 = 4.", back.draft.questions[0]);
+
+console.log("class awards");
+{
+  const P = (id: string, score: number) => ({ id, nickname: id, score });
+  const players = [P("Ana", 2700), P("Ben", 2850), P("Cy", 3000), P("Dea", 800)];
+  const ans = (player_id: string, question_index: number, is_correct: boolean | null, points: number, response_ms: number) => ({ player_id, question_index, is_correct, points, response_ms });
+  const answers = [
+    ans("Ana", 0, true, 900, 3000), ans("Ben", 0, true, 950, 1000), ans("Cy", 0, false, 0, 4000), ans("Dea", 0, true, 800, 2000),
+    ans("Ana", 1, true, 900, 3000), ans("Ben", 1, true, 950, 1000), ans("Cy", 1, false, 0, 4000), ans("Dea", 1, false, 0, 2000),
+    ans("Ana", 2, false, 0, 3000), ans("Ben", 2, false, 0, 1000), ans("Cy", 2, true, 1000, 500), ans("Dea", 2, false, 0, 2000),
+    ans("Ana", 3, true, 900, 3000), ans("Ben", 3, true, 950, 1000), ans("Cy", 3, true, 2000, 800),
+    ans("Ana", 4, null, 0, 100), // a poll answer never counts
+  ];
+  const awards = computeAwards(players, answers, 4);
+  const who = (k: string) => awards.find((x) => x.key === k)?.player.id;
+  check("sniper: most right answers, tie broken by score", who("sniper") === "Ben", awards);
+  check("lightning: fastest average on right answers", who("lightning") === "Cy", awards);
+  check("rocket: from 4th place to 1st", who("rocket") === "Cy" && awards.find((x) => x.key === "rocket")?.detail === "u ngjit 3 vende", awards);
+  check("no fire without 3 right in a row", !who("fire"), awards);
+  check("nobody wins more than two awards (Cy would also get the brain)", !who("brain") && awards.filter((x) => x.player.id === "Cy").length === 2, awards);
+  // Ana takes sniper and lightning (4 right, fast) but never 3 in a row; Dea gets 3 in a row.
+  const fire = computeAwards(
+    players,
+    [...[0, 1, 3, 4].map((q) => ans("Ana", q, true, 900, 500)), ...[0, 1, 2].map((q) => ans("Dea", q, true, 500, 2000))],
+    5,
+  );
+  check("fire: three right in a row", fire.some((x) => x.key === "fire" && x.player.id === "Dea" && x.detail === "3 radhazi"), fire);
+  check("no awards without scored answers", computeAwards(players, [ans("Ana", 0, null, 0, 100)], 1).length === 0);
+  const badges = liveBadges({ rank: 1, streak: 4, fastest: true, climbed: 2 }).map((b) => b.emoji).join("");
+  check("live badges: crown, fire, lightning, rocket", badges === "👑🔥⚡🚀", badges);
+  check("no badges for an ordinary round", liveBadges({ rank: 3, streak: 1, fastest: false, climbed: 1 }).length === 0);
+}
 
 console.log("download round trip");
 {

@@ -57,6 +57,10 @@ import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
 import { Explanation } from "@/components/quiz/explanation";
 import { fetchPlayers } from "@/lib/avatars";
+import { PlayerAvatar } from "./avatar";
+import { RaceTrack } from "./race-track";
+import { liveBadges } from "@/lib/awards";
+import { AwardsCeremony } from "./awards-ceremony";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
 
@@ -231,6 +235,40 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     return new Map(before.map((p, i) => [p.id, i]));
   }, [players, answers]);
 
+  // Earned badges on the scoreboard: leader, on fire, fastest right answer, big climb.
+  const fastestId = useMemo(() => {
+    const right = answers.filter((a) => a.is_correct === true).sort((x, y) => y.points - x.points);
+    return right[0]?.player_id ?? null;
+  }, [answers]);
+  const badgesFor = useCallback(
+    (p: LivePlayer, i: number) =>
+      liveBadges({
+        rank: i === 0 && p.score > 0 ? 1 : null,
+        streak: p.streak,
+        fastest: p.id === fastestId,
+        climbed: game.current_index > 0 ? (previousRank.get(p.id) ?? i) - i : 0,
+      }),
+    [fastestId, previousRank, game.current_index],
+  );
+  // The finish line of the race: the best score the whole quiz allows.
+  const finishScore = useMemo(
+    () => game.questions.reduce((sum, q) => sum + (q.type === "poll" ? 0 : 1000 * (q.points ?? 1)), 0),
+    [game.questions],
+  );
+  const [boardView, setBoardView] = useState<"race" | "list">("race");
+  useEffect(() => {
+    if (localStorage.getItem("quizzo-board-view") === "list") setBoardView("list");
+  }, []);
+  const toggleBoardView = useCallback(() => {
+    setBoardView((v) => {
+      const next = v === "race" ? "list" : "race";
+      try {
+        localStorage.setItem("quizzo-board-view", next);
+      } catch {}
+      return next;
+    });
+  }, []);
+
   const correctSet = useMemo(() => correctIndexes(question), [question]);
   const selectAll = isSelectAllQuestion(question);
   const poll = question?.type === "poll";
@@ -276,11 +314,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         addTime();
       } else if (e.key === "m" || e.key === "M") {
         setSoundEnabled(!soundEnabled());
+      } else if ((e.key === "g" || e.key === "G") && showScoreboard) {
+        toggleBoardView();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [primary, busy, addTime, game.status]);
+  }, [primary, busy, addTime, game.status, showScoreboard, toggleBoardView]);
 
   async function hostAgain() {
     if (!game.quiz_id) return;
@@ -679,7 +719,29 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             <p className="animate-enter font-display text-lg font-semibold text-lime-300">
               Pas pyetjes {game.current_index + 1} nga {total}
             </p>
-            <h1 className="mt-1 animate-enter text-5xl font-bold text-white [animation-delay:80ms]">Renditja</h1>
+            <div className="mt-1 flex animate-enter items-center gap-3 [animation-delay:80ms]">
+              <h1 className="text-5xl font-bold text-white">{boardView === "race" ? "Gara" : "Renditja"}</h1>
+              <button
+                type="button"
+                onClick={toggleBoardView}
+                className="rounded-full bg-white/10 px-3 py-1 text-sm font-semibold text-white/80 ring-1 ring-inset ring-white/15 hover:bg-white/15"
+                title="Ndërro pamjen (G)"
+              >
+                {boardView === "race" ? "Shfaq listën" : "Shfaq garën"}
+              </button>
+            </div>
+            {boardView === "race" ? (
+              <div className="mt-10 flex w-full justify-center">
+                <RaceTrack
+                  finishScore={finishScore}
+                  more={Math.max(0, players.length - 8)}
+                  runners={players.slice(0, 8).map((p, i) => {
+                    const gained = answers.find((x) => x.player_id === p.id)?.points ?? 0;
+                    return { id: p.id, nickname: p.nickname, avatar: p.avatar, score: p.score, before: p.score - gained, gained, badges: badgesFor(p, i) };
+                  })}
+                />
+              </div>
+            ) : (
             <ol className="mt-8 w-full max-w-3xl space-y-2.5">
               {players.slice(0, 5).map((p, i) => {
                 const a = answers.find((x) => x.player_id === p.id);
@@ -693,24 +755,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     style={{ animationDelay: `${200 + i * 130}ms` }}
                   >
                     <span className="w-7 text-center font-bold text-ink/50">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">
-                      {p.avatar && <span className="mr-2" aria-hidden>{p.avatar}</span>}
-                      {p.nickname}
-                    </span>
-                    {game.current_index > 0 && (previousRank.get(p.id) ?? i) > i && (
-                      <span
-                        className="inline-flex animate-pop-in items-center gap-0.5 rounded-full bg-[#12b5a5] px-2 py-0.5 text-sm font-bold text-white"
-                        style={{ animationDelay: `${700 + i * 130}ms` }}
-                        title="U ngjit në renditje"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" strokeWidth={3} aria-hidden /> {(previousRank.get(p.id) ?? i) - i}
-                      </span>
-                    )}
-                    {p.streak >= 2 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#ff6145] px-2.5 py-0.5 text-base font-bold text-white">
-                        <Flame className="h-3.5 w-3.5" aria-hidden /> {p.streak}
-                      </span>
-                    )}
+                    <PlayerAvatar avatar={p.avatar} nickname={p.nickname} badges={badgesFor(p, i)} size="sm" badgeDelayMs={800 + i * 130} />
+                    <span className="min-w-0 flex-1 truncate font-semibold">{p.nickname}</span>
                     {a && a.points > 0 && (
                       <span className="animate-fade-in text-lg font-semibold text-[#0b7469]" style={{ animationDelay: `${600 + i * 130}ms` }}>
                         +{a.points}
@@ -723,6 +769,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 );
               })}
             </ol>
+            )}
             {players.length === 0 && <p className="mt-8 text-muted">Nuk ka mbetur asnjë lojtar.</p>}
             <div className="mt-8 animate-fade-in [animation-delay:900ms]">
               <Button variant="accent" size="lg" onClick={next} loading={busy}>
@@ -800,6 +847,9 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     ))}
                   </ol>
                 )}
+                {podiumStep >= 3 && (
+                  <AwardsCeremony gameId={game.id} players={players} totalQuestions={Math.max(1, game.current_index + 1)} />
+                )}
               </>
             )}
 
@@ -820,7 +870,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
 
         {game.status !== "finished" && game.status !== "lobby" && (
-          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda · F ekran i plotë · M pa zë</p>
+          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda · G gara/lista · F ekran i plotë · M pa zë</p>
         )}
       </main>
     </Stage>

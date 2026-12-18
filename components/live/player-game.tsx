@@ -19,6 +19,8 @@ import { PlayerReview } from "./player-review";
 import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
 import { Explanation } from "@/components/quiz/explanation";
+import { AvatarReaction, avatarLine } from "./avatar";
+import { liveBadges } from "@/lib/awards";
 
 function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
   return (
@@ -417,6 +419,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                   : "bg-white/15 text-white shadow-[0_8px_0_0_rgb(0_0_0/0.25)]",
             )}
           >
+            {state.avatar ? (
+              <AvatarReaction
+                avatar={state.avatar}
+                nickname={state.nickname}
+                result={correct ? "right" : mine ? "wrong" : "none"}
+                line={avatarLine(correct ? "right" : mine ? "wrong" : "none", { index: state.current_index, streak: state.streak, double: q.points === 2 })}
+                badges={liveBadges({ rank: state.rank, streak: state.streak, climbed })}
+              />
+            ) : (
             <div className={cn("mx-auto flex h-16 w-16 items-center justify-center rounded-full", correct ? "bg-ink text-lime-300" : "bg-white/25")}>
               {correct ? (
                 <Check className="h-10 w-10" strokeWidth={3.5} aria-hidden />
@@ -426,6 +437,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                 <Hourglass className="h-9 w-9" aria-hidden />
               )}
             </div>
+            )}
             <p className="mt-4 font-display text-4xl font-bold">{correct ? "E saktë!" : mine ? "Gabim!" : "Pa përgjigje"}</p>
             {correct && (
               <p className="mt-1 font-display text-2xl font-semibold tabular-nums">

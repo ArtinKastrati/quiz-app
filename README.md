@@ -58,6 +58,10 @@ The interface is in Albanian. This document is in English.
 - **Speed-based scoring.** A correct answer is worth up to 1000 points (2000 on double-points questions), falling to 500 at the time limit.
 - **Double-points moments.** A double-points question opens with a gold "×2" stamp that slams onto the screen, spinning rays, a screen shake and a drum roll. Phones flash gold and vibrate, the question card glows, and a correct answer shows a "×2" badge.
 - **Avatars.** Students pick an animal when they join. It appears in the lobby, on the scoreboard, on the podium and on their phone.
+- **The race ("Gara").** Between questions the scoreboard is a race: every animal runs in its own lane towards a finish flag that stands for a perfect score, dashing forward by the points it just earned. Press **G** (or the button) to switch to the classic list.
+- **Earned badges.** Avatars collect live badges during the game: 👑 in the lead, 🔥 three or more right in a row (with a glowing fire aura), ⚡ the fastest right answer to the question, 🚀 climbed two or more places.
+- **Talking avatars.** After each question the student's animal jumps for joy or wobbles sadly on their phone and says something in a speech bubble ("Jam zjarr! 3 radhazi 🔥", "Hmm… afër!", "Më zuri gjumi!").
+- **Class awards ("Çmimet e klasës").** After the podium, award cards flip in one by one: 🎯 Snajperi (most right answers), ⚡ Rrufeja (fastest right answers), 🔥 Zjarri (longest streak), 🚀 Raketa (biggest comeback) and 🧠 Truri (cracked the hardest question). Nobody gets more than two, so more of the class is celebrated.
 - **Lobby controls.** Lock the lobby, remove players, shuffle questions or answers, play only *N* random questions from a larger bank, and give every player a random, child-friendly nickname.
 - **During a question.** Give everyone 10 more seconds, reveal the answer early, or see who hasn't answered yet.
 - **On the phone.** Students get instant feedback, points that count up, rank changes, vibration, and a review of all their answers when the game ends.
@@ -207,7 +211,7 @@ You can also deploy from the command line with `npx vercel` and add the variable
 5. After each question, the host sees an answer chart and the scoreboard, while each student sees their result, points and rank.
 6. The game ends on a podium. Click **Shiko raportin** for the full results, or find them later under **Raportet**.
 
-**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `F` full screen, `M` mute.
+**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `F` full screen, `M` mute.
 
 **Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
 
