@@ -8,6 +8,7 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { PlayerCredentials } from "@/lib/live";
+import { QuestionText } from "@/components/quiz/question-text";
 
 interface ReviewItem {
   index: number;
@@ -78,7 +79,7 @@ export function PlayerReview({ creds }: { creds: PlayerCredentials }) {
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="font-display text-lg font-semibold leading-snug">
-                        {item.index + 1}. {item.text}
+                        {item.index + 1}. <QuestionText text={item.text} />
                       </p>
                       <p className="mt-0.5 text-[13px] font-bold text-ink/55">
                         {poll ? "Sondazh" : !item.picked ? "Nuk u përgjigje" : item.is_correct ? `+${item.points} pikë` : "0 pikë"}

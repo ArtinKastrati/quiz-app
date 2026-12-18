@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import type { QuizDraft } from "@/lib/types";
+import { QuestionText } from "@/components/quiz/question-text";
 
 const LETTERS = "abcdef";
 
@@ -74,7 +75,7 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
             return (
               <li key={q.key} className="break-inside-avoid">
                 <p className="text-[16px] font-semibold leading-snug">
-                  {n + 1}. {q.text}
+                  {n + 1}. <QuestionText text={q.text} />
                   <span className="ml-2 text-[12.5px] font-normal italic text-neutral-600">
                     {q.type === "poll"
                       ? "(sondazh: thuaj mendimin tënd)"

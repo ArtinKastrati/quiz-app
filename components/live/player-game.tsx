@@ -17,6 +17,7 @@ import { CountUp } from "./count-up";
 import { TimerRing } from "./timer-ring";
 import { PlayerReview } from "./player-review";
 import { createClient } from "@/lib/supabase/client";
+import { QuestionText } from "@/components/quiz/question-text";
 
 function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
   return (
@@ -472,7 +473,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               <p className="mt-3 -rotate-2 rounded-full bg-[#ffbf1f] px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Pikë të dyfishta!</p>
             )
           )}
-          <p className="mt-5 font-display text-2xl font-semibold text-white">{q.text}</p>
+          <p className="mt-5 font-display text-2xl font-semibold text-white"><QuestionText text={q.text} /></p>
           <div className="mt-10 flex h-28 w-28 animate-pop-in items-center justify-center rounded-full bg-white font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_rgb(0_0_0/0.3)] [animation-delay:250ms]">
             <span key={leadIn} className="animate-count">
               {ready ? leadIn : ""}
@@ -525,7 +526,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     <Shell state={state} screen={`question-${state.current_index}`}>
       {header}
       <h1 className="rounded-3xl bg-white p-5 text-center font-display text-2xl font-semibold leading-snug text-ink shadow-[0_5px_0_0_rgb(0_0_0/0.25)]">
-        {q.text}
+        <QuestionText text={q.text} />
       </h1>
       {q.image_url && (
         // eslint-disable-next-line @next/next/no-img-element

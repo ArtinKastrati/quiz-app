@@ -12,6 +12,7 @@ import { friendlyError } from "@/lib/errors";
 import { rowsToDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import type { QuestionRow, QuizDraft } from "@/lib/types";
+import { QuestionText } from "@/components/quiz/question-text";
 
 interface Preview {
   title: string;
@@ -101,7 +102,7 @@ export function SharedQuizView({ token }: { token: string }) {
           <li key={q.key}>
             <Card className="p-4">
               <p className="font-display text-lg font-semibold">
-                {i + 1}. {q.text}
+                {i + 1}. <QuestionText text={q.text} />
               </p>
               <p className="text-[13px] font-bold text-muted">
                 {q.type === "true_false" ? "E vërtetë / E gabuar" : q.type === "poll" ? "Sondazh" : q.correct.length > 1 ? (q.selectAll ? "Duhen të gjitha" : "Disa të sakta") : "Zgjedhje e shumëfishtë"}

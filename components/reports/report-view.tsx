@@ -16,6 +16,7 @@ import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import { exportReportCsv, exportReportXlsx, pickedOptions, questionStats, scoredPlayed, type GameReport } from "@/lib/report";
 import { StatusBadge } from "./status-badge";
+import { QuestionText } from "@/components/quiz/question-text";
 
 
 function Stat({ label, value }: { label: string; value: React.ReactNode }) {
@@ -199,7 +200,7 @@ export function ReportView({ report }: { report: GameReport }) {
                 <div className="flex items-start justify-between gap-4">
                   <p className="text-[13.5px] font-medium leading-5">
                     <span className="text-muted">{q.index + 1}. </span>
-                    {q.text}
+                    <QuestionText text={q.text} />
                     {q.correctIndexes.length > 1 && (
                       <span className="ml-1.5 text-xs font-bold text-muted">
                         ({q.select_all ? "duheshin të gjitha" : `${q.correctIndexes.length} të sakta`})

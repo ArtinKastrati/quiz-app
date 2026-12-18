@@ -54,6 +54,7 @@ import {
 } from "@/lib/live";
 import { setSoundEnabled, soundEnabled, sounds, startMusic, stopMusic } from "@/lib/sound";
 import { createClient } from "@/lib/supabase/client";
+import { QuestionText } from "@/components/quiz/question-text";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
 const PLAYER_COLUMNS = "id, nickname, score, streak, joined_at, current_index, finished_at";
@@ -500,7 +501,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               <PointsBadge points={question.points} poll={question.type === "poll"} />
             </div>
             <h1 className="mt-6 max-w-4xl animate-enter-slow text-4xl font-bold leading-tight text-white [animation-delay:200ms] sm:text-6xl">
-              {question.text}
+              <QuestionText text={question.text} />
             </h1>
             <div className="mt-12 flex h-28 w-28 animate-pop-in items-center justify-center rounded-full bg-lime-300 font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_#4d7c0f] [animation-delay:350ms]">
               <span key={leadIn} className="animate-count">
@@ -544,7 +545,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             </div>
 
             <h1 className="mt-4 animate-enter rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]">
-              {question.text}
+              <QuestionText text={question.text} />
             </h1>
             {selectAll && (
               <p className="mt-3 animate-enter self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink [animation-delay:150ms]">
