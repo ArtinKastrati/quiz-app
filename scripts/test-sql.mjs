@@ -511,5 +511,62 @@ console.log("question count + random names");
   ok("count fixed once the game started", /before the game starts/i.test(r.error ?? ""), r);
 }
 
+// ---- Explanations and avatars (0011)
+console.log("explanations + avatars");
+{
+  const qs = [
+    { question_text: "Sa është 2 + 2?", question_type: "multiple_choice", options: ["3", "4"], correct_answer: "4", explanation: "2 + 2 = 4, sepse shtojmë dy njësi te dy." },
+    { question_text: "Pa shpjegim?", question_type: "true_false", options: ["True", "False"], correct_answer: "True" },
+  ];
+  const eq = (await as(A, "select save_quiz(null, 'Me shpjegim', '', $1::jsonb) as id", [JSON.stringify(qs)])).rows[0].id;
+  r = await as(A, "select explanation from questions where quiz_id=$1 order by position", [eq]);
+  ok("save_quiz stores the explanation (and null when missing)", r.rows[0].explanation.startsWith("2 + 2 = 4") && r.rows[1].explanation === null, r.rows);
+  r = await as(A, "select save_quiz(null, 'Shumë e gjatë', '', $1::jsonb)", [JSON.stringify([{ ...qs[0], explanation: "x".repeat(501) }])]);
+  ok("explanations over 500 characters are refused", !!r.error, r);
+  await as(A, "update quizzes set tags = '{Matematikë}' where id=$1", [eq]);
+  const dq = (await as(A, "select duplicate_quiz($1) as id", [eq])).rows[0].id;
+  r = await as(A, "select q.tags, (select explanation from questions where quiz_id = q.id and position = 0) e from quizzes q where id=$1", [dq]);
+  ok("duplicate copies explanations and tags", r.rows[0].e?.startsWith("2 + 2") && JSON.stringify(r.rows[0].tags) === '["Matematikë"]', r.rows);
+  const tok = (await as(A, "select set_quiz_sharing($1, true) as t", [eq])).rows[0].t;
+  r = await as(B, "select shared_quiz_preview($1) as p", [tok]);
+  ok("share preview shows the explanation", r.rows[0].p.questions[0].explanation?.startsWith("2 + 2"), r.rows[0].p);
+  const cq = (await as(B, "select copy_shared_quiz($1) as id", [tok])).rows[0].id;
+  r = await as(B, "select explanation from questions where quiz_id=$1 and position=0", [cq]);
+  ok("shared copy keeps the explanation", r.rows[0]?.explanation?.startsWith("2 + 2"), r.rows);
+
+  const g = (await as(A, "select host_create_game($1, 20) as id", [eq])).rows[0].id;
+  const gcode = (await as(A, "select code from live_games where id=$1", [g])).rows[0].code;
+  await db.exec("reset role");
+  r = await db.query("select questions -> 0 ->> 'explanation' e from live_games where id=$1", [g]);
+  ok("the game snapshot has the explanation", r.rows[0].e?.startsWith("2 + 2"), r.rows);
+  r = await as(null, "select join_game($1, 'Pandi', '🐼') as j", [gcode]);
+  const pa = r.rows?.[0]?.j;
+  ok("player joins with the avatar they picked", pa?.avatar === "🐼", r);
+  r = await as(null, "select join_game($1, 'Tjetri', 'not-an-animal') as j", [gcode]);
+  const allowed = (await as(null, "select live_avatars() a")).rows[0].a;
+  ok("an unknown avatar is replaced by a real one", allowed.includes(r.rows?.[0]?.j?.avatar), r);
+  r = await as(null, "select join_game($1, 'PaAvatar') as j", [gcode]);
+  ok("joining without an avatar still works (old phones)", allowed.includes(r.rows?.[0]?.j?.avatar), r);
+  r = await as(A, "select nickname, avatar from live_players where game_id=$1 order by joined_at", [g]);
+  ok("the host can read avatars", r.rows?.[0]?.avatar === "🐼", r);
+  r = await as(A, "select token from live_players where game_id=$1", [g]);
+  ok("the host still cannot read player tokens", !!r.error, r);
+  await as(A, "select host_next($1, -1)", [g]);
+  await skipLead(g);
+  r = await as(null, "select player_state($1, $2) as s", [pa.player_id, pa.token]);
+  ok("no explanation while the question is open", r.rows[0].s.status === "question" && !JSON.stringify(r.rows[0].s).includes("2 + 2 = 4"), r.rows[0].s);
+  ok("phone state has the avatar", r.rows[0].s.avatar === "🐼", r.rows[0].s);
+  await as(null, "select submit_answer($1,$2,0,1)", [pa.player_id, pa.token]);
+  await as(A, "select host_reveal($1, 0)", [g]);
+  r = await as(null, "select player_state($1, $2) as s", [pa.player_id, pa.token]);
+  ok("explanation arrives with the reveal", r.rows[0].s.explanation?.startsWith("2 + 2"), r.rows[0].s);
+  await db.exec("reset role");
+  await db.query("update live_games set status = 'finished', finished_at = now() where id=$1", [g]);
+  r = await as(null, "select player_state($1, $2) as s", [pa.player_id, pa.token]);
+  ok("final leaderboard shows avatars", r.rows[0].s.leaderboard?.some((x) => x.avatar === "🐼"), r.rows[0].s.leaderboard);
+  r = await as(null, "select player_review($1, $2) as v", [pa.player_id, pa.token]);
+  ok("the review includes the explanation", r.rows[0].v[0].explanation?.startsWith("2 + 2"), r.rows[0].v);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

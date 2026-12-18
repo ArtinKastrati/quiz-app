@@ -22,6 +22,7 @@ export function quizToJson(draft: QuizDraft) {
       ...(q.timeLimit ? { time_limit: q.timeLimit } : {}),
       ...(q.points !== 1 && q.type !== "poll" ? { points: POINTS_WORD[q.points] } : {}),
       ...(q.imageUrl ? { image_url: q.imageUrl } : {}),
+      ...(q.explanation.trim() ? { explanation: q.explanation.trim() } : {}),
     })),
   };
 }
@@ -42,6 +43,7 @@ export function quizToRows(draft: QuizDraft): (string | number)[][] {
     "time_limit",
     "points",
     "image_url",
+    "explanation",
     "quiz_title",
     "quiz_description",
   ];
@@ -59,6 +61,7 @@ export function quizToRows(draft: QuizDraft): (string | number)[][] {
       q.timeLimit ?? "",
       q.points !== 1 && q.type !== "poll" ? POINTS_WORD[q.points] : "",
       q.imageUrl,
+      q.explanation.trim(),
       n === 0 ? draft.title : "",
       n === 0 ? draft.description : "",
     ];

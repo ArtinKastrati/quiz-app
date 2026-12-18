@@ -35,6 +35,8 @@ export interface QuestionRow {
   time_limit: number | null;
   points: QuestionPoints;
   image_url: string | null;
+  /** Why the answer is right, shown after the reveal (migration 0011). */
+  explanation?: string | null;
   created_at: string;
 }
 
@@ -82,6 +84,8 @@ export interface QuestionDraft {
   timeLimit: number | null;
   points: QuestionPoints;
   imageUrl: string;
+  /** Why the answer is right, shown after the reveal. Empty for none. */
+  explanation: string;
 }
 
 export interface QuizDraft {
@@ -101,4 +105,5 @@ export interface QuestionPayload {
   time_limit: number | null;
   points: QuestionPoints;
   image_url: string | null;
+  explanation: string | null;
 }

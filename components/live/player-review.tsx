@@ -9,6 +9,7 @@ import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import type { PlayerCredentials } from "@/lib/live";
 import { QuestionText } from "@/components/quiz/question-text";
+import { Explanation } from "@/components/quiz/explanation";
 
 interface ReviewItem {
   index: number;
@@ -20,6 +21,7 @@ interface ReviewItem {
   picked: number[] | null;
   is_correct: boolean | null;
   points: number;
+  explanation?: string | null;
 }
 
 /** After the game: the player's own answers next to the correct ones. */
@@ -107,6 +109,7 @@ export function PlayerReview({ creds }: { creds: PlayerCredentials }) {
                       );
                     })}
                   </ul>
+                  <Explanation variant="stage" text={item.explanation} className="mt-2 bg-amber-50 shadow-none" />
                 </li>
               );
             })}

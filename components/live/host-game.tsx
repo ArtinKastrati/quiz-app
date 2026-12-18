@@ -55,9 +55,10 @@ import {
 import { setSoundEnabled, soundEnabled, sounds, startMusic, stopMusic } from "@/lib/sound";
 import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
+import { Explanation } from "@/components/quiz/explanation";
+import { fetchPlayers } from "@/lib/avatars";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
-const PLAYER_COLUMNS = "id, nickname, score, streak, joined_at, current_index, finished_at";
 
 const QUESTION_COUNTS = [3, 5, 10, 15, 20, 25, 30, 40, 50];
 
@@ -82,12 +83,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     const supabase = createClient();
     const [g, p] = await Promise.all([
       supabase.from("live_games").select(HOST_GAME_COLUMNS).eq("id", initialGame.id).maybeSingle(),
-      supabase
-        .from("live_players")
-        .select(PLAYER_COLUMNS)
-        .eq("game_id", initialGame.id)
-        .order("score", { ascending: false })
-        .order("joined_at", { ascending: true }),
+      fetchPlayers(supabase, initialGame.id),
     ]);
     if (!g.data) return;
     const nextGame = g.data as HostGameRow;
@@ -183,9 +179,15 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   }, [game.status]);
 
   const answering = game.status === "question" && ready && leadIn === 0;
+  const isDouble = question?.points === 2 && question?.type !== "poll";
   useEffect(() => {
-    if (game.status === "question" && leadIn > 0) sounds.tick();
-  }, [game.status, leadIn]);
+    if (game.status === "question" && leadIn > 0 && !isDouble) sounds.tick();
+  }, [game.status, leadIn, isDouble]);
+  // Double points get their own drum roll at the start of the lead-in.
+  useEffect(() => {
+    if (game.status === "question" && ready && leadIn > 0 && isDouble) sounds.double();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per question
+  }, [game.status, game.current_index, ready, isDouble]);
   useEffect(() => {
     if (answering) sounds.question();
   }, [answering, game.current_index]);
@@ -471,6 +473,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     key={p.id}
                     className="group inline-flex animate-pop-in items-center gap-1 rounded-2xl bg-white py-2 pl-4 pr-1.5 font-display text-lg font-semibold text-ink shadow-[0_4px_0_0_rgb(0_0_0/0.25)]"
                   >
+                    {p.avatar && <span className="-ml-1 text-2xl leading-none" aria-hidden>{p.avatar}</span>}
                     {p.nickname}
                     <button
                       type="button"
@@ -489,7 +492,16 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
 
         {/* ---------------- Get ready (lead-in) ---------------- */}
-        {game.status === "question" && question && (!ready || leadIn > 0) && (
+        {game.status === "question" && question && (!ready || leadIn > 0) && isDouble && (
+          <DoublePointsLeadIn
+            key={`lead-${game.current_index}`}
+            label={`Pyetja ${game.current_index + 1} nga ${total}`}
+            isLast={isLast && total > 1}
+            text={question.text}
+            count={ready ? leadIn : null}
+          />
+        )}
+        {game.status === "question" && question && (!ready || leadIn > 0) && !isDouble && (
           <div key={`lead-${game.current_index}`} className="flex flex-1 flex-col items-center justify-center text-center">
             <p className="animate-enter font-display text-xl font-semibold text-lime-300">
               Pyetja {game.current_index + 1} nga {total}
@@ -544,9 +556,17 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               )}
             </div>
 
-            <h1 className="mt-4 animate-enter rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]">
+            <h1
+              className={cn(
+                "mt-4 animate-enter rounded-3xl bg-white px-6 py-5 text-center text-3xl font-bold leading-tight text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)] lg:text-[2.75rem]",
+                isDouble && game.status === "question" && "relative animate-gold-glow",
+              )}
+            >
               <QuestionText text={question.text} />
             </h1>
+            {game.status === "reveal" && (
+              <Explanation variant="stage" text={question.explanation} className="mx-auto mt-3 w-full max-w-3xl animate-enter text-lg" />
+            )}
             {selectAll && (
               <p className="mt-3 animate-enter self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink [animation-delay:150ms]">
                 Zgjidhni të gjitha përgjigjet e sakta
@@ -673,7 +693,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     style={{ animationDelay: `${200 + i * 130}ms` }}
                   >
                     <span className="w-7 text-center font-bold text-ink/50">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold">{p.nickname}</span>
+                    <span className="min-w-0 flex-1 truncate font-semibold">
+                      {p.avatar && <span className="mr-2" aria-hidden>{p.avatar}</span>}
+                      {p.nickname}
+                    </span>
                     {game.current_index > 0 && (previousRank.get(p.id) ?? i) > i && (
                       <span
                         className="inline-flex animate-pop-in items-center gap-0.5 rounded-full bg-[#12b5a5] px-2 py-0.5 text-sm font-bold text-white"
@@ -738,6 +761,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                           )}
                         >
                           {place === 0 && <Crown className="mb-1 h-8 w-8 text-amber-400" aria-hidden />}
+                          {p.avatar && <span className="mb-1 text-5xl leading-none drop-shadow-[0_4px_0_rgb(0_0_0/0.25)] sm:text-6xl" aria-hidden>{p.avatar}</span>}
                           <p className="w-full truncate text-center font-display text-xl font-bold text-white sm:text-2xl">{p.nickname}</p>
                           <p className="font-bold tabular-nums text-white/70">{p.score} pikë</p>
                         </div>
@@ -767,7 +791,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                         style={{ animationDelay: `${600 + i * 100}ms` }}
                       >
                         <span className="w-6 text-center font-semibold text-muted">{i + 4}</span>
-                        <span className="min-w-0 flex-1 truncate">{p.nickname}</span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {p.avatar && <span className="mr-1.5" aria-hidden>{p.avatar}</span>}
+                          {p.nickname}
+                        </span>
                         <span className="font-semibold tabular-nums">{p.score}</span>
                       </li>
                     ))}
@@ -848,6 +875,44 @@ function AnsweredPill({ answered, total, waiting }: { answered: number; total: n
   );
 }
 
+/** The lead-in of a double-points question: a gold stage with a "×2" stamp. */
+function DoublePointsLeadIn({ label, isLast, text, count }: { label: string; isLast: boolean; text: string; count: number | null }) {
+  return (
+    <div className="relative flex flex-1 flex-col items-center justify-center overflow-hidden text-center">
+      {/* Spinning golden rays and a flash when the stamp lands. */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 flex items-center justify-center [mask-image:radial-gradient(circle,black_25%,transparent_70%)]">
+        <div
+          className="aspect-square w-[160vmax] shrink-0 animate-rays-spin opacity-30"
+          style={{ background: "repeating-conic-gradient(from 0deg, rgb(255 210 63 / 0.55) 0deg 9deg, transparent 9deg 24deg)" }}
+        />
+      </div>
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_40%,rgb(255_200_40/0.35),transparent_60%)]" />
+      <div aria-hidden className="pointer-events-none absolute inset-0 animate-gold-flash bg-[#ffe27a]" />
+
+      <div className="relative flex animate-screen-shake flex-col items-center">
+        <p className="animate-enter font-display text-xl font-semibold text-[#ffd23f]">{label}</p>
+        {isLast && (
+          <span className="mt-2 -rotate-2 rounded-full bg-[#ff6145] px-3 py-0.5 font-display text-sm font-bold text-white">Pyetja e fundit!</span>
+        )}
+        <div className="mt-2 animate-double-slam select-none">
+          <span className="gold-text block font-display text-[9rem] font-bold leading-none drop-shadow-[0_8px_0_rgb(120_53_15/0.6)] sm:text-[12rem]">×2</span>
+        </div>
+        <p className="-mt-1 -rotate-2 animate-pop-in rounded-2xl bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-6 py-1.5 font-display text-3xl font-bold uppercase tracking-wide text-[#2a1800] shadow-[0_6px_0_0_#b45309] [animation-delay:700ms] sm:text-4xl">
+          Pikë të dyfishta!
+        </p>
+        <h1 className="mt-8 max-w-4xl animate-enter-slow text-3xl font-bold leading-tight text-white [animation-delay:900ms] sm:text-5xl">
+          <QuestionText text={text} />
+        </h1>
+        <div className="mt-8 flex h-24 w-24 animate-pop-in items-center justify-center rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] font-display text-5xl font-bold tabular-nums text-[#2a1800] shadow-[0_8px_0_0_#b45309] [animation-delay:1000ms]">
+          <span key={count ?? "x"} className="animate-count">
+            {count ?? ""}
+          </span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PointsBadge({ points, poll, className }: { points?: number | null; poll?: boolean; className?: string }) {
   if (poll)
     return (
@@ -857,8 +922,13 @@ function PointsBadge({ points, poll, className }: { points?: number | null; poll
     );
   if (points === 2)
     return (
-      <span className={cn("inline-flex rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-300 ring-1 ring-inset ring-amber-500/30", className)}>
-        Pikë të dyfishta
+      <span
+        className={cn(
+          "inline-flex -rotate-2 items-center gap-1 rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-3 py-0.5 font-display text-sm font-bold text-[#2a1800] shadow-[0_3px_0_0_#b45309]",
+          className,
+        )}
+      >
+        ×2 Pikë të dyfishta
       </span>
     );
   if (points === 0)

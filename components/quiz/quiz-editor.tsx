@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, ListChecks, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, Lightbulb, ListChecks, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand";
@@ -13,7 +13,7 @@ import { ShortcutsDialog } from "./shortcuts-dialog";
 import { ANSWER_STYLES, AnswerIcon } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
-import { changeQuestionType, draftToPayload, emptyQuestion, formatDateTime, newKey, removeOption as withoutOption, toggleCorrect, validateDraft } from "@/lib/quiz";
+import { changeQuestionType, draftToPayload, emptyQuestion, formatDateTime, MAX_EXPLANATION, newKey, removeOption as withoutOption, toggleCorrect, validateDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import { MAX_OPTIONS, MIN_OPTIONS, QUESTION_TIME_LIMITS, type QuestionDraft, type QuestionPoints, type QuestionType, type QuizDraft } from "@/lib/types";
 
@@ -739,6 +739,29 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   </span>
                 </p>
                 <SelectAllToggle value={q.selectAll} onChange={(selectAll) => setQuestion({ selectAll })} />
+              </div>
+            )}
+
+            {/* Explanation, shown to everyone after the answer is revealed */}
+            {!poll && (
+              <div className="rounded-2xl border-2 border-dashed border-border bg-surface px-4 py-3">
+                <label htmlFor={`explanation-${q.key}`} className="flex items-center gap-1.5 text-[14px] font-bold">
+                  <Lightbulb className="h-4 w-4 text-amber-500" aria-hidden /> Shpjegimi <span className="font-semibold text-muted">(opsional)</span>
+                </label>
+                <textarea
+                  id={`explanation-${q.key}`}
+                  value={q.explanation}
+                  onChange={(e) => setQuestion({ explanation: e.target.value }, `explanation:${q.key}`)}
+                  placeholder="Pse është kjo përgjigja e saktë? Klasa e sheh pasi zbulohet përgjigjja."
+                  maxLength={MAX_EXPLANATION}
+                  rows={2}
+                  className="mt-1.5 w-full resize-y rounded-xl border-2 border-border bg-surface-2 px-3 py-2 text-[14.5px] focus:border-indigo-500 focus:bg-surface focus:outline-none"
+                />
+                {q.explanation.length > MAX_EXPLANATION - 80 && (
+                  <p className="text-right text-[12px] font-semibold text-muted">
+                    {q.explanation.length}/{MAX_EXPLANATION}
+                  </p>
+                )}
               </div>
             )}
 

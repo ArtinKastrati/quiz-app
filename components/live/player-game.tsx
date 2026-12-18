@@ -18,6 +18,7 @@ import { TimerRing } from "./timer-ring";
 import { PlayerReview } from "./player-review";
 import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
+import { Explanation } from "@/components/quiz/explanation";
 
 function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
   return (
@@ -27,7 +28,10 @@ function Shell({ children, state, screen }: { children: React.ReactNode; state?:
         <div className="flex items-center gap-2">
           {state && (
             <>
-              <span className="max-w-32 truncate font-display font-semibold text-white">{state.nickname}</span>
+              <span className="max-w-32 truncate font-display font-semibold text-white">
+                {state.avatar && <span className="mr-1" aria-hidden>{state.avatar}</span>}
+                {state.nickname}
+              </span>
               <span className="rounded-xl bg-white px-2.5 py-1 font-display font-bold tabular-nums text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.25)]">
                 {state.score}
               </span>
@@ -103,6 +107,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     state?.status === "question",
     offset,
   );
+
+  // A double-points question shakes the phone as the "×2" lands.
+  const doubleBuzzed = useRef("");
+  useEffect(() => {
+    if (!state || state.status !== "question" || state.question?.points !== 2 || state.question?.type === "poll") return;
+    if (doubleBuzzed.current === questionKey) return;
+    doubleBuzzed.current = questionKey;
+    window.setTimeout(() => buzz([60, 40, 60, 40, 220]), 550);
+  }, [questionKey, state]);
 
   // Sounds for the result of each question and the end of the game.
   const lastSound = useRef("");
@@ -255,9 +268,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     return (
       <Shell state={state} screen={"lobby"}>
         <Centered>
-          <div className="animate-pop-in rounded-full bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
-            <Check className="h-12 w-12" strokeWidth={3.5} aria-hidden />
-          </div>
+          {state.avatar ? (
+            <div className="flex h-24 w-24 animate-pop-in items-center justify-center rounded-full bg-lime-300 text-6xl shadow-[0_6px_0_0_#4d7c0f]" aria-hidden>
+              {state.avatar}
+            </div>
+          ) : (
+            <div className="animate-pop-in rounded-full bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
+              <Check className="h-12 w-12" strokeWidth={3.5} aria-hidden />
+            </div>
+          )}
           <h1 className="mt-7 text-4xl font-bold text-white">Je brenda, {state.nickname}!</h1>
           <p className="mt-2 text-lg text-white/75">Kërko emrin tënd në ekranin e mësuesit.</p>
           <p className="mt-10 inline-flex items-center gap-2 font-display text-lg text-white/80">
@@ -306,7 +325,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               >
                 <span className="w-6 text-center font-bold opacity-60">{row.rank}</span>
                 {row.rank === 1 && <Crown className="h-5 w-5 text-amber-400" aria-hidden />}
-                <span className="min-w-0 flex-1 truncate font-semibold">{row.nickname}</span>
+                <span className="min-w-0 flex-1 truncate font-semibold">
+                  {row.avatar && <span className="mr-1.5" aria-hidden>{row.avatar}</span>}
+                  {row.nickname}
+                </span>
                 <span className="font-bold tabular-nums">{row.score}</span>
               </li>
             ))}
@@ -410,6 +432,11 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                 {mine?.points ? (
                   <>
                     +<CountUp from={0} to={mine.points} duration={1100} delay={350} /> pikë
+                    {q.points === 2 && (
+                      <span className="ml-2 inline-block -rotate-6 animate-pop-in rounded-lg bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-2 align-middle text-xl font-bold text-[#2a1800] shadow-[0_3px_0_0_#b45309] [animation-delay:900ms]">
+                        ×2
+                      </span>
+                    )}
                   </>
                 ) : (
                   "Kjo pyetje s'kishte pikë"
@@ -421,6 +448,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                 {correctList.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}: <span className="font-bold">{correctText}</span>
               </p>
             )}
+            <Explanation variant="stage" text={state.explanation} className="mt-4 w-full max-w-sm animate-enter [animation-delay:600ms]" />
             {(state.streak ?? 0) >= 2 && (
               <p
                 className={cn(
@@ -457,6 +485,38 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   }
 
   // ---------------- Get ready ----------------
+  if (!mine && (!ready || leadIn > 0) && q.points === 2 && q.type !== "poll") {
+    return (
+      <Shell state={state} screen={`ready-${state.current_index}`}>
+        {header}
+        <Centered>
+          <div className="relative flex w-full flex-col items-center overflow-hidden rounded-[2rem] bg-gradient-to-b from-[#ffbf1f]/25 to-transparent px-4 py-8">
+            <div aria-hidden className="pointer-events-none absolute inset-0 animate-gold-flash-quick rounded-[2rem] bg-[#ffe27a]" />
+            <div className="relative flex animate-screen-shake flex-col items-center">
+              <div className="animate-double-slam">
+                <span className="gold-text block font-display text-[7rem] font-bold leading-none drop-shadow-[0_6px_0_rgb(120_53_15/0.6)]">×2</span>
+              </div>
+              <p className="mt-1 -rotate-2 animate-pop-in rounded-2xl bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-4 py-1 font-display text-2xl font-bold uppercase text-[#2a1800] shadow-[0_5px_0_0_#b45309] [animation-delay:550ms]">
+                Pikë të dyfishta!
+              </p>
+              {state.current_index + 1 === state.total_questions && state.total_questions > 1 && (
+                <p className="mt-3 rounded-full bg-[#ff6145] px-4 py-1 font-display text-lg font-bold text-white">Pyetja e fundit!</p>
+              )}
+              <p className="mt-5 animate-enter font-display text-xl font-semibold text-white [animation-delay:700ms]">
+                <QuestionText text={q.text} />
+              </p>
+              <div className="mt-6 flex h-20 w-20 animate-pop-in items-center justify-center rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] font-display text-5xl font-bold tabular-nums text-[#2a1800] shadow-[0_6px_0_0_#b45309] [animation-delay:800ms]">
+                <span key={leadIn} className="animate-count">
+                  {ready ? leadIn : ""}
+                </span>
+              </div>
+            </div>
+          </div>
+        </Centered>
+      </Shell>
+    );
+  }
+
   if (!mine && (!ready || leadIn > 0)) {
     return (
       <Shell state={state} screen={`ready-${state.current_index}`}>

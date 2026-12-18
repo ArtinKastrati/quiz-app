@@ -13,6 +13,7 @@ import { rowsToDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import type { QuestionRow, QuizDraft } from "@/lib/types";
 import { QuestionText } from "@/components/quiz/question-text";
+import { Explanation } from "@/components/quiz/explanation";
 
 interface Preview {
   title: string;
@@ -123,6 +124,7 @@ export function SharedQuizView({ token }: { token: string }) {
                   </li>
                 ))}
               </ul>
+              <Explanation text={q.explanation} className="mt-2" />
             </Card>
           </li>
         ))}

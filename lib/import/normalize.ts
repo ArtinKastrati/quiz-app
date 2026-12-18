@@ -1,4 +1,4 @@
-import { newKey } from "../quiz";
+import { MAX_EXPLANATION, newKey } from "../quiz";
 import { MAX_OPTIONS, TRUE_FALSE_OPTIONS, type QuestionDraft, type QuestionPoints, type QuestionType } from "../types";
 
 export const MAX_IMPORT_QUESTIONS = 500;
@@ -25,6 +25,8 @@ export interface RawQuestion {
   points?: unknown;
   /** Optional image link. */
   image?: unknown;
+  /** Optional explanation shown after the reveal. */
+  explanation?: unknown;
 }
 
 export class ImportError extends Error {
@@ -257,8 +259,17 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       timeLimit: normalizeTimeLimit(r.timeLimit, r.label, warnings),
       points: type === "poll" ? 0 : normalizePoints(r.points, r.label, warnings),
       imageUrl: normalizeImage(r.image, r.label, warnings),
+      explanation: normalizeExplanation(r.explanation, r.label, warnings),
     };
   });
 
   return { questions, warnings };
+}
+
+function normalizeExplanation(value: unknown, label: string, warnings: string[]): string {
+  if (value === undefined || value === null) return "";
+  const text = String(value).trim();
+  if (text.length <= MAX_EXPLANATION) return text;
+  warnings.push(`${label}: shpjegimi u shkurtua në ${MAX_EXPLANATION} shkronja.`);
+  return text.slice(0, MAX_EXPLANATION);
 }

@@ -103,6 +103,16 @@ check("poll payload", pp.correct_answer === null && pp.correct_answers.length ==
 const pc = importCsv("question,type,option_1,option_2,option_3,correct_answer\nÇfarë të pëlqen?,Sondazh,Futboll,Basketboll,Shah,\n", "x");
 check("csv 'Sondazh' type", pc.draft.questions[0].type === "poll" && pc.draft.questions[0].options.length === 3 && pc.warnings.length === 0, pc);
 
+console.log("explanations");
+const ej = importJson(JSON.stringify({ questions: [{ question: "2 + 2?", options: ["3", "4"], correct_answer: "4", explanation: "  Sepse 2 + 2 = 4.  " }, { question: "Pa?", type: "true_false", correct_answer: "True", shpjegimi: "x".repeat(600) }] }), "x");
+check("json explanation is read and trimmed", ej.draft.questions[0].explanation === "Sepse 2 + 2 = 4.", ej.draft.questions[0]);
+check("Albanian key 'shpjegimi' works, long text shortened with a warning", ej.draft.questions[1].explanation.length === 500 && ej.warnings.some((w) => /shpjegimi/.test(w)), ej.warnings);
+check("payload carries the explanation (null when empty)", draftToPayload(ej.draft)[0].explanation === "Sepse 2 + 2 = 4." && draftToPayload({ ...ej.draft, questions: [{ ...ej.draft.questions[0], explanation: " " }] })[0].explanation === null);
+const ec = importCsv("question,option_1,option_2,correct_answer,shpjegimi\n2 + 2?,3,4,B,Sepse 2 + 2 = 4.\n", "x");
+check("csv 'shpjegimi' column is not taken as an option", ec.draft.questions[0].explanation === "Sepse 2 + 2 = 4." && ec.draft.questions[0].options.length === 2, ec.draft.questions[0]);
+const back = importJson(JSON.stringify(quizToJson(ej.draft)), "x");
+check("explanation survives JSON download and re-import", back.draft.questions[0].explanation === "Sepse 2 + 2 = 4.", back.draft.questions[0]);
+
 console.log("download round trip");
 {
   const src = { ...mj.draft, title: "Rrumbullak, me presje", description: "Përshkrim" };

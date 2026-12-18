@@ -30,7 +30,7 @@ function pick(obj: Obj, keys: string[]): unknown {
  * "select_all": true when players must pick all of them.
  *
  * Optional per question: "time_limit" (seconds), "points" (0, 1, 2 or
- * "none" / "standard" / "double") and "image_url".
+ * "none" / "standard" / "double"), "image_url" and "explanation".
  */
 export function parseJsonQuiz(text: string): { title?: string; description?: string; raw: RawQuestion[] } {
   let data: unknown;
@@ -98,6 +98,7 @@ export function parseJsonQuiz(text: string): { title?: string; description?: str
       timeLimit: pick(item, ["time_limit", "timeLimit", "time", "seconds"]),
       points: pick(item, ["points", "point_type", "pointType"]),
       image: pick(item, ["image_url", "imageUrl", "image", "img"]),
+      explanation: pick(item, ["explanation", "shpjegimi", "shpjegim", "explain", "why"]),
     };
   });
 

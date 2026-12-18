@@ -11,6 +11,7 @@ import { optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { gradeLabel, loadAttempt, type Attempt } from "@/lib/attempt";
 import type { QuizResultRow } from "@/lib/types";
+import { Explanation } from "@/components/quiz/explanation";
 
 function ScoreRing({ percentage }: { percentage: number }) {
   const r = 52;
@@ -197,6 +198,7 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                         );
                       })}
                     </ul>
+                    <Explanation text={item.explanation} className="mt-3" />
                   </div>
                 </div>
               </Card>

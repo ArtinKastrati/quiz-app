@@ -12,7 +12,8 @@
         "Roma"
       ],
       "correct_answer": "Parisi",
-      "time_limit": 20
+      "time_limit": 20,
+      "explanation": "Parisi është kryeqyteti i Francës që nga shekulli X."
     },
     {
       "question": "Cili planet quhet Planeti i Kuq?",

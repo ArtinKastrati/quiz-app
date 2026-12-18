@@ -104,6 +104,13 @@ export const sounds = {
   lock() {
     tone(NOTE(79), 0, 0.08, "sine", 0.3);
   },
+  /** Double points: a quick drum roll, then a big rising chord. */
+  double() {
+    for (let i = 0; i < 9; i++) tone(NOTE(43), i * 0.05, 0.06, "square", 0.08 + i * 0.012);
+    [60, 64, 67, 72].forEach((n, i) => tone(NOTE(n), 0.5 + i * 0.05, 0.9, "sawtooth", 0.12));
+    [72, 79, 84].forEach((n, i) => tone(NOTE(n), 0.55 + i * 0.09, 0.7, "triangle", 0.3));
+    tone(NOTE(36), 0.5, 0.8, "sine", 0.45);
+  },
   /** Final podium. */
   fanfare() {
     const seq = [67, 72, 76, 79, 76, 79, 84];

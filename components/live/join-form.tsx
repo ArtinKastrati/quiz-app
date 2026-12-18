@@ -10,6 +10,7 @@ import { Stage } from "./stage";
 import { friendlyError } from "@/lib/errors";
 import { clearCredentials, loadCredentials, randomNickname, saveCredentials, type GameMode } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
+import { AVATARS, randomAvatar } from "@/lib/avatars";
 
 const inputClass =
   "h-16 w-full rounded-2xl border-[3px] border-ink/15 bg-[#f4effd] px-4 text-center font-display text-2xl font-bold text-ink placeholder:text-xl placeholder:font-semibold placeholder:tracking-normal placeholder:text-[#9a8fb5] transition focus:border-indigo-500 focus:outline-none";
@@ -40,6 +41,9 @@ export function JoinForm() {
   const [code, setCode] = useState(initialCode);
   const [found, setFound] = useState<FoundGame | null>(null);
   const [nickname, setNickname] = useState("");
+  const [avatar, setAvatar] = useState<string | null>(null);
+  // Picked after mount, so server and browser render the same first frame.
+  useEffect(() => setAvatar((a) => a ?? randomAvatar()), []);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const autoLooked = useRef(false);
@@ -94,10 +98,15 @@ export function JoinForm() {
     if (!found?.random_names && !nickname.trim()) return setError("Shkruaj një emër.");
     setLoading(true);
     try {
-      const { data, error } = await createClient().rpc("join_game", { p_code: code, p_nickname: nickname.trim() });
-      if (error) throw error;
-      const joined = data as { game_id: string; player_id: string; token: string; nickname: string };
-      saveCredentials(joined.game_id, { player_id: joined.player_id, token: joined.token, nickname: joined.nickname });
+      const supabase = createClient();
+      let res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim(), p_avatar: avatar ?? randomAvatar() });
+      // Databases without migration 0011 have no avatars: join without one.
+      if (res.error && /join_game|p_avatar/i.test(res.error.message) && /could not find|does not exist/i.test(res.error.message)) {
+        res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim() });
+      }
+      if (res.error) throw res.error;
+      const joined = res.data as { game_id: string; player_id: string; token: string; nickname: string; avatar?: string | null };
+      saveCredentials(joined.game_id, { player_id: joined.player_id, token: joined.token, nickname: joined.nickname, avatar: joined.avatar ?? null });
       pingGame(joined.game_id);
       router.push(`/live/play/${joined.game_id}`);
     } catch (err) {
@@ -201,6 +210,26 @@ export function JoinForm() {
               </div>
             </div>
             )}
+            <fieldset>
+              <legend className="mb-1.5 w-full text-center font-display text-lg font-semibold text-ink">Zgjidh kafshën tënde</legend>
+              <div className="grid grid-cols-8 gap-1" role="radiogroup" aria-label="Kafsha jote">
+                {AVATARS.map((a) => (
+                  <button
+                    key={a}
+                    type="button"
+                    role="radio"
+                    aria-checked={avatar === a}
+                    aria-label={`Kafsha ${a}`}
+                    onClick={() => setAvatar(a)}
+                    className={`flex aspect-square items-center justify-center rounded-xl text-2xl transition ${
+                      avatar === a ? "scale-110 bg-indigo-600 shadow-[0_3px_0_0_#312e81]" : "bg-indigo-50 hover:bg-indigo-100"
+                    }`}
+                  >
+                    {a}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
             <Button type="submit" size="lg" className="h-14 w-full text-xl" loading={loading}>
               {found.mode === "challenge" ? "Hyr në sfidë" : "Hyr në lojë"}
             </Button>

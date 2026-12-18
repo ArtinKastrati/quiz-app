@@ -12,6 +12,8 @@ export interface AttemptItem {
   /** A poll: not scored. */
   poll?: boolean;
   isCorrect: boolean;
+  /** Why the answer is right. */
+  explanation?: string | null;
 }
 
 export interface Attempt {
@@ -29,6 +31,7 @@ export type PlayableQuestion = Pick<QuestionRow, "id" | "question_text" | "quest
   correct_answers?: string[] | null;
   select_all?: boolean | null;
   image_url?: string | null;
+  explanation?: string | null;
 };
 
 /** Every correct option of a question. */
@@ -54,7 +57,7 @@ export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answ
       (selectAll
         ? selected.length === correct.length && correct.every((c) => selected.includes(c))
         : selected.length === 1 && correct.includes(selected[0]));
-    return { question: q.question_text, options: q.options, selected, correct, selectAll, poll, isCorrect };
+    return { question: q.question_text, options: q.options, selected, correct, selectAll, poll, isCorrect, explanation: poll ? null : (q.explanation ?? null) };
   });
   // Polls are not scored.
   const score = items.filter((i) => i.isCorrect).length;

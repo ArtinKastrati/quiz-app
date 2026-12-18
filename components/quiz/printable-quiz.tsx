@@ -132,6 +132,20 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
                 ),
               )}
             </ol>
+            {draft.questions.some((q) => q.type !== "poll" && q.explanation.trim()) && (
+              <>
+                <h3 className="mt-6 text-lg font-bold text-black">Shpjegimet</h3>
+                <ol className="mt-2 space-y-1 text-[14px] text-neutral-800">
+                  {draft.questions.map((q, n) =>
+                    q.type === "poll" || !q.explanation.trim() ? null : (
+                      <li key={q.key} className="break-inside-avoid">
+                        <span className="font-semibold">{n + 1}.</span> <QuestionText text={q.explanation.trim()} />
+                      </li>
+                    ),
+                  )}
+                </ol>
+              </>
+            )}
           </section>
         )}
       </article>

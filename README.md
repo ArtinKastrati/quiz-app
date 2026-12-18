@@ -36,6 +36,7 @@ The interface is in Albanian. This document is in English.
 | **Slide editor** | A full-screen builder with a slide rail you can drag to reorder, a large question canvas and per-question settings. Input is validated before saving, and each save runs as one database transaction. |
 | **Question types** | Multiple choice (2–6 options), true/false, and polls (*Sondazh*) that collect opinions with no correct answer and no points. |
 | **Several correct answers** | Mark more than one option as correct, and choose whether any one of them scores or students must pick all of them. |
+| **Explanations** | An optional short text per question saying why the answer is right. It appears after the reveal on the host screen, on phones, in the end-of-game review, in solo results and in the printed answer key. It is never sent to players before the reveal. |
 | **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted with Ctrl+V, or linked). Photos are resized before upload. |
 | **Productivity tools** | Undo/redo, duplicating questions, pasting many questions at once as plain text, copying questions from your other quizzes, and keyboard shortcuts (press `?` in the builder to see them). |
 | **Autosave** | Unsaved work is kept in the browser and offered back after a crash, a closed tab or a reload. |
@@ -55,6 +56,8 @@ The interface is in Albanian. This document is in English.
 - **Joining without accounts.** Students join from any device with a 6-digit code or by scanning a QR code. A student who closes the tab can rejoin from the same device.
 - **Synced host screen.** Every question opens with a 3-second lead-in, then a timer ring, an answer chart and an animated scoreboard. The game ends on a podium with confetti.
 - **Speed-based scoring.** A correct answer is worth up to 1000 points (2000 on double-points questions), falling to 500 at the time limit.
+- **Double-points moments.** A double-points question opens with a gold "×2" stamp that slams onto the screen, spinning rays, a screen shake and a drum roll. Phones flash gold and vibrate, the question card glows, and a correct answer shows a "×2" badge.
+- **Avatars.** Students pick an animal when they join. It appears in the lobby, on the scoreboard, on the podium and on their phone.
 - **Lobby controls.** Lock the lobby, remove players, shuffle questions or answers, play only *N* random questions from a larger bank, and give every player a random, child-friendly nickname.
 - **During a question.** Give everyone 10 more seconds, reveal the answer early, or see who hasn't answered yet.
 - **On the phone.** Students get instant feedback, points that count up, rank changes, vibration, and a review of all their answers when the game ends.
@@ -172,6 +175,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 8 | [`0008_extra_time_and_review.sql`](supabase/migrations/0008_extra_time_and_review.sql) | Extra time for the host and the answer review for players |
 | 9 | [`0009_sharing_and_tags.sql`](supabase/migrations/0009_sharing_and_tags.sql) | Share links between teachers and tags |
 | 10 | [`0010_question_count_and_random_names.sql`](supabase/migrations/0010_question_count_and_random_names.sql) | Playing only some questions and random nicknames |
+| 11 | [`0011_explanations_and_avatars.sql`](supabase/migrations/0011_explanations_and_avatars.sql) | Question explanations and player avatars |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -253,7 +257,7 @@ Open **Importo kuiz**, choose a file, review the preview and save. Templates for
   - `correct` / `answer`
   - `correct_index` (0-based)
 - Options may be objects, such as `{ "text": "Paris", "correct": true }`.
-- Optional keys on each question: `time_limit`, `points` (`standard`, `double`, `none`) and `image_url`.
+- Optional keys on each question: `time_limit`, `points` (`standard`, `double`, `none`), `image_url` and `explanation` (also `shpjegimi`, up to 500 characters).
 
 ### CSV and Excel
 
@@ -272,7 +276,7 @@ The first row holds the column names. Case, spaces and underscores in the names 
 - `type` is optional. Rows with no options, or with only True/False, are treated as true/false.
 - Optional columns:
   - `quiz_title` and `quiz_description`. Otherwise the file name is used as the title.
-  - `time_limit`, `points` and `image_url`.
+  - `time_limit`, `points`, `image_url` and `explanation` (or `shpjegimi`).
 - Excel files use the first sheet that has data. CSV files may use commas or semicolons.
 
 Unreadable files are rejected with an explanation, and so are files missing required columns. Problems in individual questions are listed as warnings and highlighted in the preview, so you can fix them before saving.
@@ -322,7 +326,7 @@ lib/
   quiz.ts, data.ts         Validation, conversions and server queries
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0010)
+supabase/migrations/       SQL schema, policies and functions (0001–0011)
 public/templates/          Downloadable import templates
 scripts/                   Test suites
 ```

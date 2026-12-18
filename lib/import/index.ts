@@ -88,14 +88,14 @@ export async function importQuizFile(file: File): Promise<ImportResult> {
 export async function downloadXlsxTemplate() {
   const XLSX = await import("xlsx");
   const rows = [
-    ["question", "type", "option_1", "option_2", "option_3", "option_4", "correct_answer", "time_limit", "points", "image_url", "select_all"],
-    ["Cili është kryeqyteti i Francës?", "multiple_choice", "Berlini", "Madridi", "Parisi", "Roma", "Parisi", 20, "standard", "", ""],
-    ["Cili planet quhet Planeti i Kuq?", "multiple_choice", "Venusi", "Marsi", "Jupiteri", "", "B", 30, "double", "", ""],
-    ["Oqeani Paqësor është oqeani më i madh në Tokë.", "true_false", "", "", "", "", "E vërtetë", "", "", "", ""],
-    ["Cilët nga këta janë numra çift?", "multiple_choice", "2", "3", "4", "5", "A;C", "", "", "", "po"],
+    ["question", "type", "option_1", "option_2", "option_3", "option_4", "correct_answer", "time_limit", "points", "image_url", "select_all", "explanation"],
+    ["Cili është kryeqyteti i Francës?", "multiple_choice", "Berlini", "Madridi", "Parisi", "Roma", "Parisi", 20, "standard", "", "", "Parisi është kryeqyteti i Francës që nga shekulli X."],
+    ["Cili planet quhet Planeti i Kuq?", "multiple_choice", "Venusi", "Marsi", "Jupiteri", "", "B", 30, "double", "", "", "Ngjyra e kuqe vjen nga oksidi i hekurit në sipërfaqen e tij."],
+    ["Oqeani Paqësor është oqeani më i madh në Tokë.", "true_false", "", "", "", "", "E vërtetë", "", "", "", "", ""],
+    ["Cilët nga këta janë numra çift?", "multiple_choice", "2", "3", "4", "5", "A;C", "", "", "", "po", ""],
   ];
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws["!cols"] = [{ wch: 45 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 11 }, { wch: 10 }, { wch: 30 }, { wch: 11 }];
+  ws["!cols"] = [{ wch: 45 }, { wch: 16 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 11 }, { wch: 10 }, { wch: 30 }, { wch: 11 }, { wch: 50 }];
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "Pyetjet");
   XLSX.writeFile(wb, "shabllon-kuizi.xlsx");

@@ -19,6 +19,8 @@ export interface LiveQuestion {
   time_limit?: number | null;
   points?: number | null;
   image_url?: string | null;
+  /** Why the answer is right (migration 0011). */
+  explanation?: string | null;
 }
 
 export { HOST_GAME_COLUMNS } from "./live-columns";
@@ -70,6 +72,8 @@ export interface LivePlayer {
   joined_at: string;
   current_index: number;
   finished_at: string | null;
+  /** Picked when joining (migration 0011). */
+  avatar?: string | null;
 }
 
 export interface LiveAnswer {
@@ -108,6 +112,10 @@ export interface PlayerState {
     /** Players pick every correct answer and then send. */
     select_all?: boolean;
   };
+  /** After the reveal: why the answer is right (migration 0011). */
+  explanation?: string | null;
+  /** The animal the player picked (migration 0011). */
+  avatar?: string | null;
   /** The player just ahead in the ranking and the points gap. */
   ahead?: { nickname: string; gap: number } | null;
   /** In a challenge: true once the whole challenge has closed. */
@@ -116,13 +124,14 @@ export interface PlayerState {
   correct_index?: number | null;
   /** Every correct option, shown on reveal. */
   correct_indexes?: number[] | null;
-  leaderboard?: { nickname: string; score: number; rank: number }[];
+  leaderboard?: { nickname: string; score: number; rank: number; avatar?: string | null }[];
 }
 
 export interface PlayerCredentials {
   player_id: string;
   token: string;
   nickname: string;
+  avatar?: string | null;
 }
 
 const credKey = (gameId: string) => `live-player:${gameId}`;

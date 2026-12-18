@@ -15,6 +15,9 @@ export function newKey() {
   return `q_${Date.now().toString(36)}_${keyCounter}`;
 }
 
+/** Longest explanation a question can have (also checked in the database). */
+export const MAX_EXPLANATION = 500;
+
 export function emptyQuestion(type: QuestionType = "multiple_choice"): QuestionDraft {
   return {
     key: newKey(),
@@ -26,6 +29,7 @@ export function emptyQuestion(type: QuestionType = "multiple_choice"): QuestionD
     timeLimit: null,
     points: type === "poll" ? 0 : 1,
     imageUrl: "",
+    explanation: "",
   };
 }
 
@@ -67,6 +71,7 @@ export function rowsToDraft(
           timeLimit: q.time_limit ?? null,
           points: q.question_type === "poll" ? 0 : (q.points ?? 1),
           imageUrl: q.image_url ?? "",
+          explanation: q.explanation ?? "",
         };
       }),
   };
@@ -145,6 +150,7 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
     const image = q.imageUrl.trim();
     if (image && !isImageUrl(image)) errs.push("Lidhja e fotos duhet të fillojë me http:// ose https://.");
     if (q.timeLimit !== null && (q.timeLimit < 5 || q.timeLimit > 240)) errs.push("Koha duhet të jetë 5–240 sekonda.");
+    if (q.explanation.trim().length > MAX_EXPLANATION) errs.push(`Shpjegimi mund të ketë deri në ${MAX_EXPLANATION} shkronja.`);
 
     if (q.type === "poll") {
       // A poll has no correct answer.
@@ -181,6 +187,7 @@ export function draftToPayload(draft: QuizDraft): QuestionPayload[] {
       time_limit: q.timeLimit,
       points: poll ? 0 : q.points,
       image_url: q.imageUrl.trim() || null,
+      explanation: q.explanation.trim() || null,
     };
   });
 }

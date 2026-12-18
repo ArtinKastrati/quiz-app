@@ -13,8 +13,8 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import { HOST_GAME_COLUMNS, useLiveSync, type HostGame as HostGameRow, type LivePlayer } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
+import { fetchPlayers } from "@/lib/avatars";
 
-const PLAYER_COLUMNS = "id, nickname, score, streak, joined_at, current_index, finished_at";
 
 function timeLeft(endsAt: string, now: number) {
   const ms = new Date(endsAt).getTime() - now;
@@ -42,12 +42,7 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
     const supabase = createClient();
     const [g, p, a] = await Promise.all([
       supabase.from("live_games").select(HOST_GAME_COLUMNS).eq("id", initialGame.id).maybeSingle(),
-      supabase
-        .from("live_players")
-        .select(PLAYER_COLUMNS)
-        .eq("game_id", initialGame.id)
-        .order("score", { ascending: false })
-        .order("joined_at", { ascending: true }),
+      fetchPlayers(supabase, initialGame.id),
       supabase.from("live_answers").select("player_id, is_correct").eq("game_id", initialGame.id),
     ]);
     if (g.data) setGame(g.data as HostGameRow);
@@ -200,7 +195,10 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                     <span className="w-6 text-center font-semibold text-muted">{i + 1}</span>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="truncate font-medium text-white">{p.nickname}</span>
+                        <span className="truncate font-medium text-white">
+                          {p.avatar && <span className="mr-1.5" aria-hidden>{p.avatar}</span>}
+                          {p.nickname}
+                        </span>
                         <span className="shrink-0 text-xs text-muted">
                           {p.finished_at ? "Mbaroi" : p.current_index < 0 ? "Nuk ka filluar" : `Pyetja ${p.current_index + 1} nga ${total}`}
                           {stats.answered > 0 && ` · ${stats.correct}/${stats.answered} të sakta`}
