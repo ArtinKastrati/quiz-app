@@ -1,180 +1,219 @@
 # Quizzo
 
-A bold, playful quiz app for classrooms: build quizzes on slides, import them from files, and host live games that players join from their phones. The interface is in Albanian.
+**Quizzo** is a quiz platform for classrooms. Teachers build quizzes in a slide editor or import them from files, then run them as live games that students join from their phones, or assign them as homework with a deadline. Every game is saved as a report that can be exported.
 
-**Stack:** Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, Supabase (Postgres + Auth), Lucide icons. Ready to deploy on Vercel.
+The interface is in Albanian. This document is in English.
+
+![Next.js](https://img.shields.io/badge/Next.js-16-black?logo=next.js)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
+![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_Auth-3FCF8E?logo=supabase&logoColor=white)
+
+---
+
+## Contents
+
+- [Features](#features)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Database migrations](#database-migrations)
+- [Deploying to Vercel](#deploying-to-vercel)
+- [Running a live game](#running-a-live-game)
+- [Importing quizzes](#importing-quizzes)
+- [Testing](#testing)
+- [Project structure](#project-structure)
+- [Security](#security)
+
+---
 
 ## Features
 
-- **Auth:** register, sign in, sign out. Every page except the auth pages requires sign-in, and each user sees only their own quizzes (enforced by Postgres Row Level Security).
-- **Dashboard:** total quizzes, total questions, quiz attempts, recently created quizzes, and a searchable list of all quizzes with Play, Edit and Delete buttons.
-- **Create and edit (slide builder):** a full-screen editor with a slide rail you can drag to reorder, a large question canvas with coloured answer tiles, and a settings panel for each question. Title, description, and any number of questions. Questions can be multiple choice (2–6 options) or true/false (options filled in automatically). You can reorder and remove questions, and click to mark the correct answer. Input is validated before saving, and each save runs as one database transaction.
-- **Import:** JSON, CSV and Excel (`.xlsx`). The file is read and validated in the browser and converted to one internal format. You get an editable preview with any problems highlighted, and you save when ready. Templates for all three formats can be downloaded.
-- **Play:** one question at a time, with a progress bar, Previous/Next buttons and keyboard shortcuts (1–6 / A–F to answer, Enter to continue).
-- **Results:** total, correct, incorrect, score and percentage, a per-question review, and a history of previous attempts. Includes Restart Quiz and Back to Dashboard buttons.
-- **Home page:** at `/`, players can type a game code directly, and teachers can sign in or create an account.
-- **Reports:** every live game is saved. You get a leaderboard, a per-question breakdown, each player's answers, and export to Excel or CSV.
-- **Duplicate:** copy any quiz from the ⋯ menu on its card.
-- **Live games:** host a quiz for a room of players. Players join on their phones at `/join` with a 6-digit code and a nickname, with no account needed. Faster correct answers earn more points: up to 1000, or 2000 on double-points questions. Each question opens with a 3-second "get ready", then shows an answer chart and a scoreboard, and the game ends on a podium. The host can lock the lobby and shuffle questions or answers. Sound effects and lobby music are generated in the browser and can be muted. See [Live games](#live-games).
-- **Challenges (homework mode):** assign a quiz with a deadline. Players join with the code and play at their own pace, with instant feedback after each answer. You watch their progress live, and the results appear in Reports.
-- **Question settings:** each question can have its own time limit (5–240 seconds), standard, double or no points, and an image (a web link).
-- **Several correct answers:** mark more than one answer as correct. Choose whether any one of them scores, or players must pick all of them (and only those). Players then tick every answer and press Send.
-- **Download a quiz** as Excel or JSON from the ⋯ menu on its card. The files use the import format, so they can be edited and imported again.
-- **Account:** change your password, sign out of every device, and reset a forgotten password by email.
-- **Polls (Sondazh):** ask the class's opinion. No correct answer and no points; everyone sees the results, and a poll never breaks an answer streak.
-- **Upload pictures** for a question from your computer or phone, drag them in, or paste them with Ctrl+V. Photos are shrunk before upload so they load fast. Pasting a link still works.
-- **Share with other teachers:** turn on a share link for a quiz (menu → Ndaj me mësues). Any signed-in teacher who opens it sees the questions and can add a copy to their own quizzes. The original never changes, and the link can be turned off at any time.
-- **Tags:** label quizzes by subject, class or topic (menu → Etiketat) and filter the list by tag.
-- **Play part of a quiz:** in the lobby, choose "Pyetjet → 10 të rastësishme" (or 3, 5, 15 …) to play only some random questions from a big question bank. They stay in the quiz's order.
-- **Random nicknames:** turn on "Emra të rastësishëm" in the lobby and players get a friendly random name (for example "ShqiponjaTrim") instead of typing one. Players who already joined get one too.
-- **Select several quizzes:** "Zgjidh disa" on the quiz list lets you add a tag to, or delete, many quizzes at once.
-- **Who hasn't answered:** during a live question, click the answered counter next to the timer to see who is still thinking.
-- **Print or save as PDF:** a clean test sheet from any quiz (menu → Printo / PDF), with a name line and the answer key on its own page, marked on the questions, or left out.
-- **Extra time:** during a live question the host can give everyone 10 more seconds (button or **T**), up to the question's full time.
-- **Answer review for players:** when the game is over, players can open "Shiko përgjigjet e mia" on their phone to see every question with their answer and the correct one.
-- **Builder tools:** undo and redo (Ctrl+Z / Ctrl+Shift+Z), paste many questions at once as plain text (mark the correct answer with `*`), copy questions from your other quizzes, and keyboard shortcuts (press `?` in the builder to see them).
-- **Autosave in the builder:** unsaved work is kept in the browser, and the builder offers to bring it back after a crash, a closed tab or a reload.
-- **Delete reports** of games you no longer need. The quiz list can be searched and sorted.
-- Light and dark themes, with the Quizzo look: Fredoka and Nunito fonts, grape and lime colours, and answer tiles that each have their own colour and icon.
-- **Albanian interface:** all screens, messages, dates and file templates are in Albanian. Imports also accept Albanian true/false words such as "E vërtetë" / "E gabuar" and "po" / "jo".
+### Building quizzes
 
-## Project structure
+| Feature | Details |
+| --- | --- |
+| **Slide editor** | A full-screen builder with a slide rail you can drag to reorder, a large question canvas and per-question settings. Input is validated before saving, and each save runs as one database transaction. |
+| **Question types** | Multiple choice (2–6 options), true/false, and polls (*Sondazh*) that collect opinions with no correct answer and no points. |
+| **Several correct answers** | Mark more than one option as correct, and choose whether any one of them scores or students must pick all of them. |
+| **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted with Ctrl+V, or linked). Photos are resized before upload. |
+| **Productivity tools** | Undo/redo, duplicating questions, pasting many questions at once as plain text, copying questions from your other quizzes, and keyboard shortcuts (press `?` in the builder to see them). |
+| **Autosave** | Unsaved work is kept in the browser and offered back after a crash, a closed tab or a reload. |
+| **Import and export** | Import from JSON, CSV or Excel with an editable preview that highlights problems. Export any quiz as JSON or Excel in the same format, ready to re-import. |
+| **Print / PDF** | A clean test sheet with a name line, and the answer key on its own page, marked on the questions, or left out. |
 
+### Organising quizzes
+
+- **Tags.** Label quizzes by subject, class or topic and filter the list with one click.
+- **Search and sort.** Search by title, description or tag, and sort the list.
+- **Bulk actions.** Select several quizzes to tag or delete them together.
+- **Duplicate.** Copy any quiz in one click.
+- **Sharing between teachers.** Turn on a share link for a quiz. Any signed-in teacher who opens it can preview the questions and add a copy to their own library. The original never changes, and the link can be turned off at any time.
+
+### Live games
+
+- **Joining without accounts.** Students join from any device with a 6-digit code or by scanning a QR code. A student who closes the tab can rejoin from the same device.
+- **Synced host screen.** Every question opens with a 3-second lead-in, then a timer ring, an answer chart and an animated scoreboard. The game ends on a podium with confetti.
+- **Speed-based scoring.** A correct answer is worth up to 1000 points (2000 on double-points questions), falling to 500 at the time limit.
+- **Lobby controls.** Lock the lobby, remove players, shuffle questions or answers, play only *N* random questions from a larger bank, and give every player a random, child-friendly nickname.
+- **During a question.** Give everyone 10 more seconds, reveal the answer early, or see who hasn't answered yet.
+- **On the phone.** Students get instant feedback, points that count up, rank changes, vibration, and a review of all their answers when the game ends.
+- **Classroom-ready host screen.** It has a full-screen mode, keyboard shortcuts and sound effects that can be muted. The sound is generated in the browser, so there are no audio files.
+
+### Homework and reports
+
+- **Challenges.** Assign a quiz with a deadline. Students play at their own pace with instant feedback, and you watch their progress live.
+- **Reports.** Every game is saved with a leaderboard, a per-question breakdown and each player's answers. Reports can be exported to Excel or CSV, and deleted when no longer needed.
+- **Solo practice.** Play any quiz yourself, then see your score, a per-question review and the history of your attempts.
+
+### Accounts and interface
+
+- Registration with optional email confirmation, password reset by email, password change, and signing out of every device.
+- Light and dark themes, and a responsive layout for desktop, tablet and phone.
+- A fully Albanian interface: screens, messages, dates and file templates. Imports also accept Albanian true/false words such as *E vërtetë / E gabuar* and *po / jo*.
+
+---
+
+## Tech stack
+
+| Layer | Technology |
+| --- | --- |
+| Framework | [Next.js 16](https://nextjs.org) (App Router, Turbopack, `proxy.ts`) |
+| UI | React 19, Tailwind CSS 4, [Lucide](https://lucide.dev) icons, Fredoka and Nunito fonts |
+| Language | TypeScript |
+| Backend | [Supabase](https://supabase.com): Postgres, Auth, Storage and Realtime |
+| Files | [SheetJS](https://sheetjs.com) for Excel import and export |
+| Hosting | [Vercel](https://vercel.com) |
+
+All game logic runs in Postgres functions, protected by Row Level Security. There is no separate backend server.
+
+---
+
+## Getting started
+
+### Prerequisites
+
+- Node.js **20.9 or newer** (the current LTS is recommended)
+- A free [Supabase](https://supabase.com) project
+
+### 1. Install
+
+```bash
+git clone https://github.com/ArtinKastrati/quiz-app.git
+cd quiz-app
+npm install
 ```
-app/
-  (auth)/login, (auth)/register     Auth pages
-  (app)/dashboard                   Dashboard (protected)
-  (app)/quizzes                     All quizzes
-  (app)/quizzes/create              New quiz
-  (app)/quizzes/import              Import from file
-  (app)/quizzes/[id]/edit|play|results
-  (app)/reports, (app)/reports/[gameId]   Live game history and reports
-  live/host/[gameId]                Host screen for a live game (signed in)
-  live/play/[gameId]                Player screen (no account)
-  join                              Enter game code + nickname (no account)
-  auth/callback                     Email-confirmation handler
-components/
-  ui/        Buttons, inputs, cards, alerts, dialogs
-  layout/    Sidebar / mobile navigation, theme toggle
-  quiz/      Editor, import panel, player, results, quiz list
-  live/      Host screen (full screen, QR code), join form, player screen
-  reports/   Game report view
-lib/
-  supabase/  Browser, server and proxy (session refresh) clients
-  import/    JSON / CSV / XLSX parsers → shared QuizDraft structure
-  quiz.ts    Validation and conversions
-  data.ts    Server-side queries
-proxy.ts     Refreshes the auth session and protects routes
-supabase/migrations/   0001 core schema, 0002 live games, 0003 reports + duplicate, 0004 game features, 0005 multiple correct answers, 0006 polls + image uploads, 0007 points cap, 0008 extra time + answer review, 0009 sharing + tags, 0010 question count + random names
-public/templates/   Downloadable import templates
-scripts/            Tests for importers and SQL/RLS
-```
 
-## 1. Create a Supabase project
+### 2. Create a Supabase project
 
-1. Sign in at [supabase.com](https://supabase.com) and click **New project**.
-2. Pick a name, a database password and a region, then wait for it to finish provisioning.
-3. Open **Project Settings → API** (called **API Keys** in newer dashboards) and copy:
-   - the **Project URL**
-   - the **anon / public** key (newer projects call it the *publishable* key; either works)
+1. At [supabase.com](https://supabase.com), click **New project**, pick a name, a database password and a region, and wait for it to finish provisioning.
+2. Open **Project Settings → API** (called **API Keys** in newer dashboards) and copy the **Project URL** and the **anon / public** key. Newer projects call it the *publishable* key; either works.
 
-Never put the `service_role` / secret key in this app. It isn't needed, and anything prefixed `NEXT_PUBLIC_` is sent to the browser.
+> [!WARNING]
+> Never use the `service_role` / secret key in this app. It isn't needed, and every variable prefixed `NEXT_PUBLIC_` is sent to the browser.
 
-## 2. Run the database migrations
-
-In the Supabase dashboard, open **SQL Editor → New query** and run each file in order, pasting its full contents and clicking **Run**:
-
-1. [`supabase/migrations/0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql): quizzes, questions, results, auth
-2. [`supabase/migrations/0002_live_games.sql`](supabase/migrations/0002_live_games.sql): live games
-3. [`supabase/migrations/0003_reports_and_duplicate.sql`](supabase/migrations/0003_reports_and_duplicate.sql): live game reports and duplicating quizzes
-4. [`supabase/migrations/0004_game_features.sql`](supabase/migrations/0004_game_features.sql): per-question time, points and images, lobby lock, shuffle, rejoin and self-paced challenges
-5. [`supabase/migrations/0005_multiple_answers.sql`](supabase/migrations/0005_multiple_answers.sql): several correct answers per question ("any one" or "pick all"), deleting reports
-6. [`supabase/migrations/0006_polls_and_images.sql`](supabase/migrations/0006_polls_and_images.sql): poll questions, and the `quiz-images` Storage bucket for uploading pictures
-7. [`supabase/migrations/0007_points_cap.sql`](supabase/migrations/0007_points_cap.sql): live scoring tops out at 1000 points (2000 on double points)
-8. [`supabase/migrations/0008_extra_time_and_review.sql`](supabase/migrations/0008_extra_time_and_review.sql): "+10 sek" for the host and the answer review for players
-9. [`supabase/migrations/0009_sharing_and_tags.sql`](supabase/migrations/0009_sharing_and_tags.sql): share links between teachers and tags on quizzes
-10. [`supabase/migrations/0010_question_count_and_random_names.sql`](supabase/migrations/0010_question_count_and_random_names.sql): play only some questions, and random nicknames
-
-If you already ran the earlier files, run only the ones you haven't run yet.
-
-This creates:
-
-| Table          | Purpose                                                   |
-| -------------- | --------------------------------------------------------- |
-| `profiles`     | One row per user, created automatically on sign-up        |
-| `quizzes`      | Quiz title and description, owned by a user               |
-| `questions`    | Text, type, `options` (JSONB), correct answer, position   |
-| `quiz_results` | Score, total, percentage per attempt (`user_id` nullable) |
-
-It also creates the RLS policies, the `save_quiz` function (atomic create/update) and the triggers. Migration 0002 adds `live_games`, `live_players` and `live_answers`, plus the functions that run a live game. Migration 0004 adds the question settings and challenges, and 0005 adds several correct answers per question and deleting reports. Run each file once, in order. Migrations 0005 and later can be run again, in order. Migrations 0001–0004 refuse to run on a database that already has 0005, because they would replace newer functions: for example `save_quiz` would then drop extra correct answers. If an older file was re-run before this check existed, run 0005 and every later file again, in order.
-
-If you use the Supabase CLI instead: `supabase link` then `supabase db push`.
-
-**Auth settings (Authentication → Sign In / Providers → Email):**
-
-- **Confirm email ON** (the default): new users must click the link in the confirmation email before signing in. Add your site URLs under **Authentication → URL Configuration**. Set the Site URL to your production URL, and add `http://localhost:3000/**` and `https://your-app.vercel.app/**` to the redirect URLs.
-- **Confirm email OFF**: users are signed in as soon as they register.
-- **Forgot password** sends a reset link that opens `/auth/callback` and then the Account page, where the user picks a new password. It uses the same redirect URLs as above.
-
-## 3. Configure environment variables
+### 3. Configure environment variables
 
 ```bash
 cp .env.example .env.local
 ```
 
-```
+```env
 NEXT_PUBLIC_SUPABASE_URL=https://YOUR-PROJECT.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=YOUR-ANON-KEY
 ```
 
-## 4. Run locally
+### 4. Set up the database
 
-Requires Node.js 20.9 or newer (the current LTS is recommended).
+Run the SQL migrations as described in [Database migrations](#database-migrations).
+
+### 5. Configure authentication
+
+In Supabase, open **Authentication → Sign In / Providers → Email**:
+
+- **Confirm email ON** (the default): new users must click the link in the confirmation email before signing in.
+- **Confirm email OFF**: users are signed in as soon as they register.
+
+Under **Authentication → URL Configuration**, set the **Site URL** to your production URL. Add `http://localhost:3000/**` and `https://your-app.vercel.app/**` to the redirect URLs. Confirmation and password-reset links use these addresses.
+
+### 6. Run
 
 ```bash
-npm install
 npm run dev
 ```
 
-Open http://localhost:3000, register an account and create your first quiz.
+Open <http://localhost:3000>, register an account and create your first quiz.
 
-Other scripts:
+### Scripts
 
-```bash
-npm run build      # production build
-npm run typecheck  # TypeScript only
-npm test           # importer tests + SQL/RLS/live-game tests (in-memory Postgres, no Supabase needed)
-```
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start the development server |
+| `npm run build` | Create a production build |
+| `npm start` | Serve the production build |
+| `npm run typecheck` | Type-check the project |
+| `npm test` | Run the importer and database test suites |
 
-## 5. Deploy to Vercel
+---
 
-1. Push the project to a GitHub, GitLab or Bitbucket repository.
-2. In [Vercel](https://vercel.com), click **Add New → Project** and import the repository. The Next.js framework is detected automatically.
-3. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` (for Production and Preview).
+## Database migrations
+
+In the Supabase dashboard, open **SQL Editor → New query**. For each file, paste its full contents and click **Run**, in order:
+
+| # | File | Adds |
+| --- | --- | --- |
+| 1 | [`0001_initial_schema.sql`](supabase/migrations/0001_initial_schema.sql) | Profiles, quizzes, questions, results, RLS policies and `save_quiz` |
+| 2 | [`0002_live_games.sql`](supabase/migrations/0002_live_games.sql) | Live games, players and answers |
+| 3 | [`0003_reports_and_duplicate.sql`](supabase/migrations/0003_reports_and_duplicate.sql) | Game reports and quiz duplication |
+| 4 | [`0004_game_features.sql`](supabase/migrations/0004_game_features.sql) | Per-question settings, lobby lock, shuffling, rejoining and challenges |
+| 5 | [`0005_multiple_answers.sql`](supabase/migrations/0005_multiple_answers.sql) | Several correct answers per question and deleting reports |
+| 6 | [`0006_polls_and_images.sql`](supabase/migrations/0006_polls_and_images.sql) | Poll questions and the `quiz-images` Storage bucket |
+| 7 | [`0007_points_cap.sql`](supabase/migrations/0007_points_cap.sql) | The 1000 / 2000 points cap |
+| 8 | [`0008_extra_time_and_review.sql`](supabase/migrations/0008_extra_time_and_review.sql) | Extra time for the host and the answer review for players |
+| 9 | [`0009_sharing_and_tags.sql`](supabase/migrations/0009_sharing_and_tags.sql) | Share links between teachers and tags |
+| 10 | [`0010_question_count_and_random_names.sql`](supabase/migrations/0010_question_count_and_random_names.sql) | Playing only some questions and random nicknames |
+
+When updating an existing database, run only the files you haven't run yet.
+
+> [!NOTE]
+> Migrations **0005 and later** are safe to run again, in order. Migrations **0001–0004** refuse to run on a database that already has 0005, because they would replace newer functions. If an older file was re-run before this check existed, run 0005 and every later file again, in order.
+
+If you use the Supabase CLI instead: `supabase link`, then `supabase db push`.
+
+---
+
+## Deploying to Vercel
+
+1. Push the repository to GitHub, GitLab or Bitbucket.
+2. In [Vercel](https://vercel.com), click **Add New → Project** and import the repository. Next.js is detected automatically.
+3. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for Production and Preview.
 4. Click **Deploy**.
-5. In Supabase, go to **Authentication → URL Configuration**. Set **Site URL** to your Vercel URL and add `https://your-app.vercel.app/**` to the redirect URLs, so the confirmation emails link to your deployment.
+5. In Supabase, go to **Authentication → URL Configuration**. Set the **Site URL** to your Vercel URL and add `https://your-app.vercel.app/**` to the redirect URLs.
 
-You can also deploy from the CLI with `npx vercel` and add the variables with `vercel env add`.
+You can also deploy from the command line with `npx vercel` and add the variables with `vercel env add`.
 
-## Live games
+---
 
-1. On any quiz card, click **Host**, choose **Live game** and click **Open lobby**. This opens the host page with a 6-digit code and a QR code. Put it on a projector or shared screen, and click **Full screen** (or press **F**) to hide the browser bars.
-2. Players scan the QR code, or open your site (or `/join`) on their phones or laptops, enter the code and a nickname (the dice button picks a random one), and they're in. No account is needed. The host can remove a player by clicking the × next to their name, and **Lock** stops new players joining. A player who closes the tab can enter the same code again on the same device to get back in.
-3. Pick the default time per question (used by questions without their own time limit), optionally turn on **Shuffle questions** or **Shuffle answers**, and click **Start game**.
-4. Each question is shown for 3 seconds before the answers open, so everyone can read it. The answer is revealed automatically when time runs out or everyone has answered, or when the host clicks **Show answer now**.
-5. After each question, players see whether they were right, their points, streak and rank, and how far behind the next player they are. The host sees a chart of how many people chose each answer, then the scoreboard. Press **Space** or **→** to move on, **F** for full screen and **M** to mute.
-6. The final screen shows a podium. Players see their final place and the top 10.
-7. Open **Reports** in the sidebar, or click **View report** on the final screen, to see the full results and export them to Excel or CSV.
+## Running a live game
 
-**Challenges:** click **Host → Assign challenge**, pick a deadline (and shuffling if you like), and share the code or link. Players start whenever they want and see right away whether each answer was right. The challenge page shows each player's progress and score, and **Close challenge** ends it early.
+1. On a quiz card, click **Nis lojën**, choose **Lojë live** and click **Hap lojën**. Put the lobby on a projector, and press **F** for full screen.
+2. Students scan the QR code, or open your site (or `/join`) and enter the 6-digit code.
+3. In the lobby, optionally set the time per question, the number of questions, shuffling and random nicknames. Use **Kyç** to stop new players joining.
+4. Click **Fillo lojën**. The answer is revealed when time runs out, when everyone has answered, or when you click **Shfaq përgjigjen**.
+5. After each question, the host sees an answer chart and the scoreboard, while each student sees their result, points and rank.
+6. The game ends on a podium. Click **Shiko raportin** for the full results, or find them later under **Raportet**.
 
-**Scoring:** a correct answer is worth 1000 points if instant, falling to 500 points at the time limit. Double-points questions score twice that (up to 2000), and no-points questions score 0. Answer streaks are shown but add no extra points. Wrong or missing answers score 0 and reset the streak. The server timestamps every answer, so the timing can't be faked on the player's device.
+**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `F` full screen, `M` mute.
 
-**How it works:** the host must be signed in and can only host their own quizzes. Players never get direct access to the tables. Every player action goes through a database function that checks the player's secret token, and correct answers (and the player's own score) are only sent after a question is revealed. Screens stay in sync with Supabase Realtime broadcast messages, with polling every 2 seconds as a fallback, so nothing needs to be configured in Supabase. Games that are inactive for 12 hours can no longer be joined.
+**Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
 
-## Import file formats
+**Scoring:** a correct answer earns 1000 points if instant, falling to 500 at the time limit. Double-points questions score twice that, and no-points questions score 0. Streaks are shown but add no extra points. The server timestamps every answer, so the timing can't be faked on the student's device.
 
-Download the templates from the Import page or from `public/templates/`.
+---
+
+## Importing quizzes
+
+Open **Importo kuiz**, choose a file, review the preview and save. Templates for every format can be downloaded from the Import page or from [`public/templates/`](public/templates).
 
 ### JSON
 
@@ -190,6 +229,14 @@ Download the templates from the Import page or from `public/templates/`.
       "correct_answer": "Paris"
     },
     {
+      "question": "Which of these are planets?",
+      "type": "multiple_choice",
+      "options": ["Mars", "The Moon", "Venus", "The Sun"],
+      "correct_answers": ["Mars", "Venus"],
+      "select_all": true,
+      "time_limit": 30
+    },
+    {
       "question": "The Pacific is the largest ocean on Earth.",
       "type": "true_false",
       "correct_answer": "True"
@@ -198,31 +245,95 @@ Download the templates from the Import page or from `public/templates/`.
 }
 ```
 
-A top-level array of questions is also accepted. Some keys have aliases: `question_text` / `text`, `question_type`, `answers` / `choices`, `correct` / `answer`, and `correct_index` (0-based). Options can also be objects such as `{ "text": "Paris", "correct": true }`.
+- A top-level array of questions is also accepted.
+- Some keys have aliases:
+  - `question_text` / `text`
+  - `question_type`
+  - `answers` / `choices`
+  - `correct` / `answer`
+  - `correct_index` (0-based)
+- Options may be objects, such as `{ "text": "Paris", "correct": true }`.
+- Optional keys on each question: `time_limit`, `points` (`standard`, `double`, `none`) and `image_url`.
 
-Several correct answers: `"correct_answers": ["Mars", "Venus"]` (or several options marked `"correct": true`). Add `"select_all": true` when players must pick all of them; otherwise any one of them scores.
+### CSV and Excel
 
-### CSV / Excel
+The first row holds the column names. Case, spaces and underscores in the names are ignored.
 
-The first row is a header row. Column names ignore case, spaces and underscores.
+| question | type | option_1 | option_2 | option_3 | option_4 | correct_answer |
+| --- | --- | --- | --- | --- | --- | --- |
+| What is the capital of France? | multiple_choice | Berlin | Madrid | Paris | Rome | Paris |
+| Which planet is red? | multiple_choice | Venus | Mars | Jupiter | | B |
+| The Pacific is the largest ocean. | true_false | | | | | True |
 
-| question                       | type            | option_1 | option_2 | option_3 | option_4 | correct_answer |
-| ------------------------------ | --------------- | -------- | -------- | -------- | -------- | -------------- |
-| What is the capital of France? | multiple_choice | Berlin   | Madrid   | Paris    | Rome     | Paris          |
-| Which planet is red?           | multiple_choice | Venus    | Mars     | Jupiter  |          | B              |
-| The Pacific is the largest...  | true_false      |          |          |          |          | True           |
+- Up to `option_6`. The forms `option_a`…`option_f`, `a`…`f`, or a single `options` column separated by `|` also work.
+- `correct_answer` can be the option text, a letter (A–F) or a 1-based number.
+  - For several correct answers, put them in one cell separated by `;` or `|`, for example `A;C`.
+  - A `select_all` column (`yes` / `po`) means students must pick all of them.
+- `type` is optional. Rows with no options, or with only True/False, are treated as true/false.
+- Optional columns:
+  - `quiz_title` and `quiz_description`. Otherwise the file name is used as the title.
+  - `time_limit`, `points` and `image_url`.
+- Excel files use the first sheet that has data. CSV files may use commas or semicolons.
 
-- Up to `option_6`. `option_a`…`option_f`, `a`…`f` or a single `options` column separated by `|` also work.
-- `correct_answer` can be the option text, a letter (A–F) or a 1-based number. Several correct answers go in one cell separated by `;` or `|`, for example `A;C`. An optional `select_all` column (`yes` / `po`) makes players pick all of them.
-- `type` is optional. Rows with no options, or only True/False, are treated as true/false.
-- Optional `quiz_title` and `quiz_description` columns set the quiz details. Otherwise the file name is used as the title.
-- Optional `time_limit` (seconds), `points` (`standard`, `double` or `none`) and `image_url` columns set per-question options. In JSON, use the same keys on each question.
-- For Excel, the first sheet that has data is used. CSV files can use commas or semicolons.
+Unreadable files are rejected with an explanation, and so are files missing required columns. Problems in individual questions are listed as warnings and highlighted in the preview, so you can fix them before saving.
 
-Files that are unreadable, or missing the required columns, are rejected with an explanation. Problems in individual questions, such as a correct answer that matches no option, are listed as warnings and highlighted in the preview so you can fix them before saving.
+---
 
-## Security notes
+## Testing
 
-- Only the public anon key is used in the browser. All data access goes through RLS policies that allow access only to the signed-in user's own rows.
-- `save_quiz` runs as `SECURITY INVOKER`, so RLS applies to it as well. Only the `handle_new_user` trigger runs with elevated rights, and all it does is insert a profile row.
-- Constraints in the database also check questions: valid type, 2–6 options, and a correct answer that is one of the options.
+```bash
+npm test
+```
+
+| Suite | What it covers |
+| --- | --- |
+| `test:import` | The JSON, CSV, Excel and plain-text parsers, aliases, warnings and edge cases |
+| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, challenges, sharing and the migration safety checks. |
+
+No Supabase project is needed to run the tests.
+
+---
+
+## Project structure
+
+```text
+app/
+  (auth)/                  Sign in, register, forgot password
+  (app)/dashboard          Overview and recent quizzes
+  (app)/quizzes            Quiz library, create, import, edit, play, results
+  (app)/reports            Game history and reports
+  (app)/share/[token]      Preview and copy a shared quiz
+  (app)/account            Password and sessions
+  live/host/[gameId]       Host screen (signed in)
+  live/play/[gameId]       Player screen (no account)
+  join                     Enter a game code
+  print/[id]               Printable test sheet
+  auth/callback            Email confirmation and password reset
+components/
+  ui/                      Buttons, inputs, cards, dialogs, menus
+  layout/                  App shell, navigation, theme toggle
+  quiz/                    Editor, importer, library, sharing, tags, printing
+  live/                    Host and player screens, timer, effects
+  reports/                 Report view and exports
+lib/
+  supabase/                Browser, server and proxy clients
+  import/                  JSON / CSV / XLSX / text parsers → one shared format
+  live.ts                  Live-game sync, clock and helpers
+  quiz.ts, data.ts         Validation, conversions and server queries
+  errors.ts                Database errors translated into Albanian
+proxy.ts                   Session refresh and route protection
+supabase/migrations/       SQL schema, policies and functions (0001–0010)
+public/templates/          Downloadable import templates
+scripts/                   Test suites
+```
+
+---
+
+## Security
+
+- **No secret keys in the browser.** Only the public anon key is used. All data access goes through Row Level Security policies that allow each user to see only their own rows.
+- **Players never touch tables directly.** Every player action goes through a database function that checks the player's secret token. Correct answers, and a player's own score, are only sent after the question is revealed.
+- **The server is the referee.** Answer times are measured by the database clock, scores are calculated in Postgres, and late or repeated answers are rejected.
+- **Owner functions run with the caller's rights.** `save_quiz` and `set_quiz_sharing` run as `SECURITY INVOKER`, so RLS applies to them too. Functions that must run with higher rights, such as the player functions and opening a shared quiz, each do one narrow job and check who is calling.
+- **The database enforces the data rules.** Constraints check question types, the number of options, correct answers, tags and scores, as well as the app.
+- **Inactive games expire.** Live games inactive for 12 hours can no longer be joined.

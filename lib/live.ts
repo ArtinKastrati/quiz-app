@@ -180,7 +180,12 @@ export function useLiveSync(gameId: string, refresh: () => void, pollMs: number)
 
   /** Tell the other screens in this game to refetch. */
   return function ping() {
-    channelRef.current?.send({ type: "broadcast", event: "sync", payload: {} }).catch(() => {});
+    const channel = channelRef.current;
+    if (!channel) return;
+    // Over the open connection when there is one, otherwise over HTTP
+    // (Supabase no longer falls back to HTTP on its own).
+    const sent = channel.state === "joined" ? channel.send({ type: "broadcast", event: "sync", payload: {} }) : channel.httpSend("sync", {});
+    sent.catch(() => {});
   };
 }
 
