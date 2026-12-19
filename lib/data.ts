@@ -1,18 +1,25 @@
 import "server-only";
 import { notFound } from "next/navigation";
+import type { Publication } from "./library";
 import { createClient } from "./supabase/server";
 import type { QuestionRow, QuizResultRow, QuizRow, QuizSummary } from "./types";
 
 /** All quizzes of the signed-in user with their question counts (RLS scopes the query). */
 export async function getQuizSummaries(): Promise<QuizSummary[]> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("quizzes")
-    // "*" so the list still loads on a database without the newer columns.
-    .select("*, questions(count)")
-    .order("created_at", { ascending: false });
+  const [{ data, error }, publications] = await Promise.all([
+    supabase
+      .from("quizzes")
+      // "*" so the list still loads on a database without the newer columns.
+      .select("*, questions(count)")
+      .order("created_at", { ascending: false }),
+    // Fails before migration 0013; then nothing is public.
+    supabase.from("quiz_publications").select("quiz_id, active, author_name, subject, level, hidden"),
+  ]);
 
   if (error) throw new Error(`Kuizet nuk u ngarkuan: ${error.message}`);
+
+  const published = new Map((publications.data ?? []).map((p) => [p.quiz_id as string, p as unknown as Publication]));
 
   return (data ?? []).map((q) => ({
     id: q.id,
@@ -23,6 +30,8 @@ export async function getQuizSummaries(): Promise<QuizSummary[]> {
     question_count: (q.questions as unknown as { count: number }[])?.[0]?.count ?? 0,
     tags: Array.isArray(q.tags) ? (q.tags as string[]) : [],
     share_token: (q.share_token as string | null | undefined) ?? null,
+    publication: published.get(q.id) ?? null,
+    copied_from: (q.copied_from as string | null | undefined) ?? null,
   }));
 }
 

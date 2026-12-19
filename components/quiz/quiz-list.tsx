@@ -4,7 +4,7 @@ import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2, Printer, Share2, Tag, Link2, CheckSquare, Square, X } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Copy, FileJson, FileSpreadsheet, FileUp, HelpCircle, Library, Pencil, Play, PlusCircle, Search, Trash2, Printer, Share2, Tag, Link2, Globe, CheckSquare, Square, X } from "lucide-react";
 import { HostLiveButton } from "@/components/live/host-live-button";
 import { QuizCover } from "@/components/quiz/quiz-avatar";
 import { Alert } from "@/components/ui/alert";
@@ -18,6 +18,7 @@ import { friendlyError } from "@/lib/errors";
 import { downloadQuizJson, downloadQuizXlsx } from "@/lib/export";
 import { rowsToDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
+import { PublicBadge, PublishDialog } from "@/components/library/publish-dialog";
 import { ShareQuizDialog } from "./share-quiz-dialog";
 import { BulkTagDialog, TagsDialog } from "./tags-dialog";
 import { cn } from "@/lib/cn";
@@ -31,7 +32,16 @@ const SORTS: [SortKey, string][] = [
   ["questions", "Më shumë pyetje"],
 ];
 
-export function QuizList({ quizzes: initial, searchable = true }: { quizzes: QuizSummary[]; searchable?: boolean }) {
+export function QuizList({
+  quizzes: initial,
+  searchable = true,
+  publishId,
+}: {
+  quizzes: QuizSummary[];
+  searchable?: boolean;
+  /** Opens the "make public" dialog for this quiz. */
+  publishId?: string;
+}) {
   const router = useRouter();
   const [quizzes, setQuizzes] = useState(initial);
   const [query, setQuery] = useState("");
@@ -43,6 +53,12 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
   const [error, setError] = useState<string | null>(null);
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [sharing, setSharing] = useState<QuizSummary | null>(null);
+  const [publishing, setPublishing] = useState<QuizSummary | null>(null);
+  const [openedFor, setOpenedFor] = useState<string | undefined>();
+  if (publishId !== openedFor) {
+    setOpenedFor(publishId);
+    setPublishing(initial.find((q) => q.id === publishId) ?? null);
+  }
   const [tagging, setTagging] = useState<QuizSummary | null>(null);
   // Select several quizzes to tag or delete them together.
   const [selecting, setSelecting] = useState(false);
@@ -177,9 +193,12 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
       <EmptyState
         icon={Library}
         title="Ende asnjë kuiz"
-        description="Krijo kuizin e parë nga e para ose importoje nga një skedar JSON, CSV ose Excel."
+        description="Fillo me një kuiz të gatshëm nga mësues të tjerë, krijo një nga e para, ose importoje nga JSON, CSV ose Excel."
         action={
           <>
+            <LinkButton href="/library" variant="accent">
+              <Globe className="h-4 w-4" aria-hidden /> Gjej një kuiz gati
+            </LinkButton>
             <LinkButton href="/quizzes/create">
               <PlusCircle className="h-4 w-4" aria-hidden /> Krijo kuiz
             </LinkButton>
@@ -302,8 +321,9 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                 <p className="mt-1 line-clamp-2 min-h-10 text-[14px] leading-5 text-muted">
                   {quiz.description || <span className="text-muted/60">Pa përshkrim</span>}
                 </p>
-                {(quiz.tags.length > 0 || quiz.share_token) && (
+                {(quiz.tags.length > 0 || quiz.share_token || quiz.publication?.active) && (
                   <div className="mt-2 flex flex-wrap gap-1">
+                    <PublicBadge publication={quiz.publication} onClick={() => setPublishing(quiz)} />
                     {quiz.share_token && (
                       <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-2 py-0.5 text-[12px] font-bold text-sky-800 dark:bg-sky-950 dark:text-sky-300" title="Ka një lidhje për ndarje">
                         <Link2 className="h-3 w-3" aria-hidden /> E ndarë
@@ -363,6 +383,12 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
                         disabled: downloading !== null || quiz.question_count === 0,
                       },
                       { label: "Etiketat", icon: Tag, onSelect: () => setTagging(quiz) },
+                      {
+                        label: quiz.publication?.active ? "Në bibliotekën publike" : "Bëje publik",
+                        icon: Globe,
+                        onSelect: () => setPublishing(quiz),
+                        disabled: quiz.question_count === 0,
+                      },
                       { label: quiz.share_token ? "Lidhja për ndarje" : "Ndaj me mësues", icon: Share2, onSelect: () => setSharing(quiz) },
                       {
                         label: "Printo / PDF",
@@ -431,6 +457,18 @@ export function QuizList({ quizzes: initial, searchable = true }: { quizzes: Qui
           quiz={sharing}
           onClose={() => setSharing(null)}
           onChange={(share_token) => patchQuiz(sharing.id, { share_token })}
+        />
+      )}
+      {publishing && (
+        <PublishDialog
+          quiz={publishing}
+          onClose={() => setPublishing(null)}
+          onChange={(publication) => {
+            patchQuiz(publishing.id, { publication });
+            // Stay open on the "it is public" view; close after taking it down.
+            if (publication?.active) setPublishing({ ...publishing, publication });
+            else setPublishing(null);
+          }}
         />
       )}
       {tagging && (

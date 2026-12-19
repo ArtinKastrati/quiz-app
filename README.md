@@ -1,6 +1,8 @@
 # Quizzo
 
-**Quizzo** is a quiz platform for classrooms. Teachers build quizzes in a slide editor or import them from files, then run them as live games that students join from their phones, or assign them as homework with a deadline. Every game is saved as a report that can be exported.
+**Live site: [quizzo-ks.vercel.app](https://quizzo-ks.vercel.app)** · Students join a game at [quizzo-ks.vercel.app/join](https://quizzo-ks.vercel.app/join)
+
+Quizzo is a quiz platform for classrooms. Teachers build a quiz, import one, or pick a ready-made one from the public library. They run it as a live game that students join from their phones, or assign it as homework with a deadline. Students need no account, and every game is saved as a report.
 
 The interface is in Albanian. This document is in English.
 
@@ -10,20 +12,26 @@ The interface is in Albanian. This document is in English.
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_Auth-3FCF8E?logo=supabase&logoColor=white)
 
----
+![Students' animals in the lobby, around a Christmas tree they lit together](docs/images/lobby.jpg)
+
+| The race between questions | The podium |
+| --- | --- |
+| ![Animals racing on sleds towards the finish line](docs/images/race.jpg) | ![The three winners on a podium of wrapped gifts](docs/images/podium.jpg) |
+
+<sub>Screenshots show the winter theme, with sample players.</sub>
 
 ## Contents
 
 - [Features](#features)
+- [Running a live game](#running-a-live-game)
 - [Tech stack](#tech-stack)
 - [Getting started](#getting-started)
 - [Database migrations](#database-migrations)
-- [Deploying to Vercel](#deploying-to-vercel)
-- [Running a live game](#running-a-live-game)
+- [Deploying](#deploying)
 - [Importing quizzes](#importing-quizzes)
 - [Testing](#testing)
 - [Project structure](#project-structure)
-- [Security](#security)
+- [Security and privacy](#security-and-privacy)
 
 ---
 
@@ -33,56 +41,64 @@ The interface is in Albanian. This document is in English.
 
 | Feature | Details |
 | --- | --- |
-| **Slide editor** | A full-screen builder with a slide rail you can drag to reorder, a large question canvas and per-question settings. Input is validated before saving, and each save runs as one database transaction. |
-| **Question types** | Multiple choice (2–6 options), true/false, and polls (*Sondazh*) that collect opinions with no correct answer and no points. |
-| **Several correct answers** | Mark more than one option as correct, and choose whether any one of them scores or students must pick all of them. |
-| **Explanations** | An optional short text per question saying why the answer is right. It appears after the reveal on the host screen, on phones, in the end-of-game review, in solo results and in the printed answer key. It is never sent to players before the reveal. |
-| **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted with Ctrl+V, or linked). Photos are resized before upload. |
-| **Productivity tools** | Undo/redo, duplicating questions, pasting many questions at once as plain text, copying questions from your other quizzes, and keyboard shortcuts (press `?` in the builder to see them). |
+| **Slide editor** | A full-screen builder with a slide rail you can drag to reorder, a large question canvas and per-question settings. |
+| **Question types** | Multiple choice (2–6 options), true/false, and polls (*Sondazh*) with no correct answer and no points. |
+| **Several correct answers** | Any one of them scores, or students must pick all of them. |
+| **Explanations** | An optional short text saying why the answer is right, shown only after the reveal. |
+| **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted or linked). |
+| **Productivity tools** | Undo and redo, duplicating questions, pasting many at once as plain text, copying from other quizzes, and keyboard shortcuts (press `?`). |
 | **Autosave** | Unsaved work is kept in the browser and offered back after a crash, a closed tab or a reload. |
-| **Import and export** | Import from JSON, CSV or Excel with an editable preview that highlights problems. Export any quiz as JSON or Excel in the same format, ready to re-import. |
-| **Print / PDF** | A clean test sheet with a name line, and the answer key on its own page, marked on the questions, or left out. |
+| **Import, export and print** | JSON, CSV and Excel import with an editable preview, JSON and Excel export, and a printable test sheet with an optional answer key. |
 
-### Organising quizzes
+### Finding and sharing quizzes
 
-- **Tags.** Label quizzes by subject, class or topic and filter the list with one click.
-- **Search and sort.** Search by title, description or tag, and sort the list.
-- **Bulk actions.** Select several quizzes to tag or delete them together.
-- **Duplicate.** Copy any quiz in one click.
-- **Sharing between teachers.** Turn on a share link for a quiz. Any signed-in teacher who opens it can preview the questions and add a copy to their own library. The original never changes, and the link can be turned off at any time.
+- **Public library (*Biblioteka publike*).** Any teacher can make a quiz public, with a name of their choice, a subject and a class level. Other signed-in teachers can search titles, tags and the questions themselves (with or without *ë* and *ç*), preview the quiz, and play it with a class in one click.
+- **Everyone works on their own copy.** The original never changes, and its owner can take it out of the library at any time. The library shows how many teachers use a quiz, never who they are.
+- **Reporting.** Once three teachers report a quiz, it is hidden until the site owner reviews it.
+- **Private share links.** Send a quiz to one colleague without making it public.
+- **Organising.** Tags, search, sorting, duplicating, and tagging or deleting several quizzes at once.
 
 ### Live games
 
-- **Joining without accounts.** Students join from any device with a 6-digit code or by scanning a QR code. A student who closes the tab can rejoin from the same device.
-- **Synced host screen.** Every question opens with a 3-second lead-in, then a timer ring, an answer chart and an animated scoreboard. The game ends on a podium with confetti.
-- **Speed-based scoring.** A correct answer is worth up to 1000 points (2000 on double-points questions), falling to 500 at the time limit.
-- **Double-points moments.** A double-points question opens with a gold "×2" stamp that slams onto the screen, spinning rays, a screen shake and a drum roll. Phones flash gold and vibrate, the question card glows, and a correct answer shows a "×2" badge.
-- **Avatars that dress up.** Sixteen illustrated characters drawn for Quizzo, each with its own silhouette, tail and markings (SVG, so they look the same on every device), with hats, glasses, neckwear and backgrounds that students combine in a dressing room. The animals blink, laugh, cry and fall asleep, and the outfit follows them through the lobby, race and podium.
-- **Gift boxes.** Three right answers in a row win a gift box with a rare item (golden crown, astronaut helmet, robot visor…) that can be worn straight away. Won items are remembered on the student's device.
-- **A playable lobby.** While the class gathers, every phone is a controller: animals on the big screen jump, dance, spin and throw snowballs at each other. Every tap charges the class's shared energy until the Christmas tree lights up (or the disco starts).
-- **Live reactions.** Between questions students send 👏 😂 😮 🔥 ❤️ that float up the host screen. The host can switch moves and reactions off with **R**.
-- **Who has answered.** Animals hop onto the question screen once their owner has answered, without showing the answer.
-- **Winter holidays theme.** From 1 December to 10 January the app turns into a snowy night with fairy lights, Santa's sleigh, sled races, a podium of wrapped gifts, New Year's fireworks and "Jingle Bells" in the lobby. The host chooses per game (by season, winter or classic), and the snowflake button turns it off for the rest of the app.
-- **The race ("Gara").** Between questions the scoreboard is a race: every animal runs in its own lane towards a finish flag that stands for a perfect score, dashing forward by the points it just earned. Press **G** (or the button) to switch to the classic list.
-- **Earned badges.** Avatars collect live badges during the game: 👑 in the lead, 🔥 three or more right in a row (with a glowing fire aura), ⚡ the fastest right answer to the question, 🚀 climbed two or more places.
-- **Talking avatars.** After each question the student's animal jumps for joy or wobbles sadly on their phone and says something in a speech bubble ("Jam zjarr! 3 radhazi 🔥", "Hmm… afër!", "Më zuri gjumi!").
-- **Class awards ("Çmimet e klasës").** After the podium, award cards flip in one by one: 🎯 Snajperi (most right answers), ⚡ Rrufeja (fastest right answers), 🔥 Zjarri (longest streak), 🚀 Raketa (biggest comeback) and 🧠 Truri (cracked the hardest question). Nobody gets more than two, so more of the class is celebrated.
-- **Lobby controls.** Lock the lobby, remove players, shuffle questions or answers, play only *N* random questions from a larger bank, and give every player a random, child-friendly nickname.
-- **During a question.** Give everyone 10 more seconds, reveal the answer early, or see who hasn't answered yet.
-- **On the phone.** Students get instant feedback, points that count up, rank changes, vibration, and a review of all their answers when the game ends.
-- **Classroom-ready host screen.** It has a full-screen mode, keyboard shortcuts and sound effects that can be muted. The sound is generated in the browser, so there are no audio files.
+- **No accounts for students.** They scan a QR code or type a 6-digit code, and can rejoin from the same device if they close the tab.
+- **A synced big screen.** Each question has a countdown, a timer, an answer chart and a scoreboard shown as a race or a list. Double-points questions get their own dramatic opening.
+- **Control for the teacher.** Lock the lobby, remove players, shuffle, play only some of the questions, give everyone a random nickname, add 10 seconds, reveal early, or see who hasn't answered.
+- **Feedback on every phone.** Points, rank, streaks and explanations after each question, and a review of all answers at the end.
+- **A fair finish.** After the podium, the class awards (*Çmimet e klasës*) also celebrate the most accurate student, the fastest, the longest streak, the biggest comeback, and whoever cracked the hardest question.
 
-### Homework and reports
+### Characters
 
-- **Challenges.** Assign a quiz with a deadline. Students play at their own pace with instant feedback, and you watch their progress live.
-- **Reports.** Every game is saved with a leaderboard, a per-question breakdown and each player's answers. Reports can be exported to Excel or CSV, and deleted when no longer needed.
-- **Solo practice.** Play any quiz yourself, then see your score, a per-question review and the history of your attempts.
+![The sixteen Quizzo characters](docs/images/characters.jpg)
 
-### Accounts and interface
+- **Sixteen illustrated animals** that students dress in hats, glasses, neckwear and backgrounds. They blink, laugh, cry and fall asleep.
+- **Gift boxes.** Every three right answers in a row win a rare item, remembered on the student's device.
+- **A playable lobby.** While the class gathers, phones make the animals jump, dance, spin and throw snowballs on the big screen. Together the taps light the Christmas tree or start the disco.
+- **Reactions.** Students send 👏 😂 😮 🔥 ❤️ between questions. The teacher can switch moves and reactions off.
+- **Winter theme.** On by itself from 1 December to 10 January. The teacher can choose the theme for each game.
 
-- Registration with optional email confirmation, password reset by email, password change, and signing out of every device.
-- Light and dark themes, and a responsive layout for desktop, tablet and phone.
-- A fully Albanian interface: screens, messages, dates and file templates. Imports also accept Albanian true/false words such as *E vërtetë / E gabuar* and *po / jo*.
+### Homework, reports and the app itself
+
+- **Challenges.** Assign a quiz with a deadline. Students play at their own pace while the teacher follows their progress.
+- **Reports.** A leaderboard, a breakdown of each question and every student's answers, with Excel and CSV export.
+- **Solo practice.** Teachers can try any of their quizzes and review the result.
+- **Everywhere.** Light and dark themes, and layouts for desktop, tablet and phone.
+
+---
+
+## Running a live game
+
+1. On a quiz card, or on a quiz in the public library, click **Nis lojën**, choose **Lojë live** and click **Hap lojën**. Put the lobby on a projector, and press **F** for full screen.
+2. Students scan the QR code, or open [quizzo-ks.vercel.app/join](https://quizzo-ks.vercel.app/join) and enter the 6-digit code. They pick a nickname and dress an animal.
+3. Open **Cilësimet** in the lobby to set the theme, the time per question, the number of questions, shuffling and random nicknames. Use **Kyç** to stop new players joining.
+4. Click **Fillo lojën**. The answer is revealed when time runs out, when everyone has answered, or when you click **Shfaq përgjigjen**.
+5. After each question, the big screen shows an answer chart and the race, while each student sees their result, points and rank.
+6. The game ends on a podium, followed by the class awards. Click **Shiko raportin** for the full results, or find them later under **Raportet**.
+
+**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `R` moves and reactions on or off, `F` full screen, `M` mute.
+
+**Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
+
+**Scoring:** a correct answer earns 1000 points if instant, falling to 500 at the time limit. Double-points questions score twice that, and no-points questions score 0. Streaks are shown but add no extra points. The server timestamps every answer, so the timing can't be faked on the student's device.
 
 ---
 
@@ -146,6 +162,9 @@ In Supabase, open **Authentication → Sign In / Providers → Email**:
 - **Confirm email ON** (the default): new users must click the link in the confirmation email before signing in.
 - **Confirm email OFF**: users are signed in as soon as they register.
 
+> [!IMPORTANT]
+> Supabase's built-in email service is only for testing. It delivers only to members of your Supabase project team, and only a couple of messages per hour. Before other people register, set up your own email provider under **Authentication → Emails → SMTP Settings** ([Supabase guide](https://supabase.com/docs/guides/auth/auth-smtp)). Without it, they never receive the confirmation email, or the password-reset email.
+
 Under **Authentication → URL Configuration**, set the **Site URL** to your production URL. Add `http://localhost:3000/**` and `https://your-app.vercel.app/**` to the redirect URLs. Confirmation and password-reset links use these addresses.
 
 ### 6. Run
@@ -186,6 +205,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 10 | [`0010_question_count_and_random_names.sql`](supabase/migrations/0010_question_count_and_random_names.sql) | Playing only some questions and random nicknames |
 | 11 | [`0011_explanations_and_avatars.sql`](supabase/migrations/0011_explanations_and_avatars.sql) | Question explanations and player avatars |
 | 12 | [`0012_outfits_and_themes.sql`](supabase/migrations/0012_outfits_and_themes.sql) | Avatar outfits and game themes |
+| 13 | [`0013_public_library.sql`](supabase/migrations/0013_public_library.sql) | Public library, copies and reports |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -196,32 +216,19 @@ If you use the Supabase CLI instead: `supabase link`, then `supabase db push`.
 
 ---
 
-## Deploying to Vercel
+## Deploying
 
-1. Push the repository to GitHub, GitLab or Bitbucket.
-2. In [Vercel](https://vercel.com), click **Add New → Project** and import the repository. Next.js is detected automatically.
-3. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for Production and Preview.
-4. Click **Deploy**.
-5. In Supabase, go to **Authentication → URL Configuration**. Set the **Site URL** to your Vercel URL and add `https://your-app.vercel.app/**` to the redirect URLs.
+The public site, [quizzo-ks.vercel.app](https://quizzo-ks.vercel.app), runs on Vercel. To deploy your own copy:
 
-You can also deploy from the command line with `npx vercel` and add the variables with `vercel env add`.
+1. In [Vercel](https://vercel.com), click **Add New → Project** and import the repository. Next.js is detected automatically.
+2. Under **Environment Variables**, add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` for Production and Preview.
+3. Click **Deploy**.
+4. In Supabase, go to **Authentication → URL Configuration**. Set the **Site URL** to your site's address and add it with `/**` to the redirect URLs, for example `https://quizzo-ks.vercel.app/**`.
+5. Set up an email provider, as described in [Configure authentication](#5-configure-authentication).
 
----
+**Releasing an update:** when it includes a new file in `supabase/migrations/`, run that file in Supabase too. Until then the app keeps working, and features that need it say which migration is missing.
 
-## Running a live game
-
-1. On a quiz card, click **Nis lojën**, choose **Lojë live** and click **Hap lojën**. Put the lobby on a projector, and press **F** for full screen.
-2. Students scan the QR code, or open your site (or `/join`) and enter the 6-digit code.
-3. In the lobby, optionally set the time per question, the number of questions, shuffling and random nicknames. Use **Kyç** to stop new players joining.
-4. Click **Fillo lojën**. The answer is revealed when time runs out, when everyone has answered, or when you click **Shfaq përgjigjen**.
-5. After each question, the host sees an answer chart and the scoreboard, while each student sees their result, points and rank.
-6. The game ends on a podium. Click **Shiko raportin** for the full results, or find them later under **Raportet**.
-
-**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `R` moves and reactions on or off, `F` full screen, `M` mute.
-
-**Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
-
-**Scoring:** a correct answer earns 1000 points if instant, falling to 500 at the time limit. Double-points questions score twice that, and no-points questions score 0. Streaks are shown but add no extra points. The server timestamps every answer, so the timing can't be faked on the student's device.
+**How many students at once:** every phone in a game holds one Supabase Realtime connection. The free plan allows [200 at the same time](https://supabase.com/docs/guides/realtime/limits), about six full classes. Phones that can't connect still play, but update every two seconds instead of instantly.
 
 ---
 
@@ -301,8 +308,8 @@ npm test
 
 | Suite | What it covers |
 | --- | --- |
-| `test:import` | The JSON, CSV, Excel and plain-text parsers, aliases, warnings and edge cases |
-| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, challenges, sharing and the migration safety checks. |
+| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for class awards, outfits and the holiday season |
+| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, challenges, outfits, sharing, the public library and the migration safety checks. |
 
 No Supabase project is needed to run the tests.
 
@@ -314,9 +321,10 @@ No Supabase project is needed to run the tests.
 app/
   (auth)/                  Sign in, register, forgot password
   (app)/dashboard          Overview and recent quizzes
-  (app)/quizzes            Quiz library, create, import, edit, play, results
+  (app)/quizzes            My quizzes: create, import, edit, play, results
   (app)/reports            Game history and reports
   (app)/share/[token]      Preview and copy a shared quiz
+  (app)/library            Public library: browse, preview, play or copy
   (app)/account            Password and sessions
   live/host/[gameId]       Host screen (signed in)
   live/play/[gameId]       Player screen (no account)
@@ -326,8 +334,9 @@ app/
 components/
   ui/                      Buttons, inputs, cards, dialogs, menus
   layout/                  App shell, navigation, theme toggle
-  quiz/                    Editor, importer, library, sharing, tags, printing
+  quiz/                    Editor, importer, quiz list, sharing, tags, printing
   live/                    Host and player screens, timer, effects
+  library/                 Public library and the publish dialog
   avatar/                  Drawn animals, their clothes and the dressing room
   festive/                 Winter holidays theme
   reports/                 Report view and exports
@@ -336,20 +345,25 @@ lib/
   import/                  JSON / CSV / XLSX / text parsers → one shared format
   live.ts                  Live-game sync, clock and helpers
   quiz.ts, data.ts         Validation, conversions and server queries
+  outfits.ts, awards.ts    Rules for characters, gifts and class awards
+  library.ts               Subjects, levels and filters of the public library
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0012)
+supabase/migrations/       SQL schema, policies and functions (0001–0013)
 public/templates/          Downloadable import templates
+docs/images/               Pictures used in this document
 scripts/                   Test suites
 ```
 
 ---
 
-## Security
+## Security and privacy
 
-- **No secret keys in the browser.** Only the public anon key is used. All data access goes through Row Level Security policies that allow each user to see only their own rows.
+- **No secret keys in the browser.** Only the public anon key is used. Row Level Security lets each teacher read only their own rows.
+- **Little student data.** Students have no account. A game stores a nickname, an animal and the answers.
+- **Public quizzes show their answers** to anyone with an account, so don't publish a test before using it. Teachers' email addresses are never shown.
 - **Players never touch tables directly.** Every player action goes through a database function that checks the player's secret token. Correct answers, and a player's own score, are only sent after the question is revealed.
 - **The server is the referee.** Answer times are measured by the database clock, scores are calculated in Postgres, and late or repeated answers are rejected.
-- **Owner functions run with the caller's rights.** `save_quiz` and `set_quiz_sharing` run as `SECURITY INVOKER`, so RLS applies to them too. Functions that must run with higher rights, such as the player functions and opening a shared quiz, each do one narrow job and check who is calling.
+- **Owner functions run with the caller's rights.** `save_quiz` and `set_quiz_sharing` run as `SECURITY INVOKER`, so RLS applies to them too. Functions that must run with higher rights, such as the player functions, shared quizzes and the public library, each do one narrow job and check who is calling.
 - **The database enforces the data rules.** Constraints check question types, the number of options, correct answers, tags and scores, as well as the app.
 - **Inactive games expire.** Live games inactive for 12 hours can no longer be joined.

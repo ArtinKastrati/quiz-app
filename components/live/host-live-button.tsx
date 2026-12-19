@@ -19,11 +19,14 @@ function toLocalInput(d: Date) {
 /** Opens a dialog to host a quiz live, or assign it as a self-paced challenge. */
 export function HostLiveButton({
   quizId,
+  prepare,
   disabled,
   size = "sm",
   variant = "secondary",
 }: {
   quizId: string;
+  /** Runs before the game is made and returns the quiz to play (a library copy). */
+  prepare?: () => Promise<string>;
   disabled?: boolean;
   size?: "sm" | "md";
   variant?: "primary" | "secondary";
@@ -62,8 +65,9 @@ export function HostLiveButton({
     }
     setLoading(true);
     try {
+      const playId = prepare ? await prepare() : quizId;
       const { data, error } = await createClient().rpc("host_create_game", {
-        p_quiz_id: quizId,
+        p_quiz_id: playId,
         p_time_limit: 20,
         p_mode: mode,
         p_ends_at: endsAt,

@@ -605,5 +605,110 @@ console.log("outfits + themes");
   ok("back to automatic", r.rows[0].theme === null, r.rows);
 }
 
+console.log("public library");
+{
+  const C = "33333333-3333-3333-3333-333333333333";
+  const D = "44444444-4444-4444-4444-444444444444";
+  const E = "55555555-5555-5555-5555-555555555555";
+  await db.exec("reset role");
+  await db.exec(`insert into auth.users (id, email) values ('${C}','c@x.al'), ('${D}','d@x.al'), ('${E}','e@x.al') on conflict do nothing`);
+  const qs = (t) => JSON.stringify([
+    { question_text: `${t}: çfarë është fotosinteza?`, question_type: "multiple_choice", options: ["Një proces", "Një gur"], correct_answer: "Një proces", explanation: "Bimët prodhojnë ushqim." },
+    { question_text: "Dielli është yll.", question_type: "true_false", options: ["True", "False"], correct_answer: "True" },
+  ]);
+  const mk = async (who, title) => (await as(who, "select save_quiz(null, $1, 'Për klasën', $2::jsonb) as id", [title, qs(title)])).rows[0].id;
+  const list = async (who, ...args) => (await as(who, "select public_quizzes($1, $2, $3, $4, $5) as l", [args[0] ?? "", args[1] ?? null, args[2] ?? null, args[3] ?? "popular", args[4] ?? 0])).rows?.[0]?.l;
+  const ids = (l) => l.items.map((i) => i.id);
+  const bio = await mk(A, "Bimët 100%");
+  const mat = await mk(A, "Matematikë e lehtë");
+
+  ok("nothing is public by itself", (await list(B)).total === 0);
+  r = await as(B, "select publish_quiz($1, 'Besa', 'biologji', null)", [bio]);
+  ok("only the owner can publish", /not found/i.test(r.error ?? ""), r);
+  r = await as(A, "select publish_quiz($1, 'a@x.al', 'biologji', null)", [bio]);
+  ok("an email is not accepted as the public name", !!r.error, r);
+  r = await as(A, "select publish_quiz($1, 'Arben', 'magji', null)", [bio]);
+  ok("unknown subjects are refused", !!r.error, r);
+  r = await as(A, "select publish_quiz($1, '  Arben   K. ', 'biologji', '6-9')", [bio]);
+  ok("the owner publishes", !r.error, r);
+  await as(A, "select publish_quiz($1, 'Arben K.', 'matematike', '')", [mat]);
+  let l = await list(B);
+  const item = l.items.find((i) => i.id === bio);
+  ok("another teacher finds it", l.total === 2 && item?.author === "Arben K." && item.question_count === 2 && item.mine === false && item.uses === 0, l);
+  ok("no account data leaks", !JSON.stringify(l).includes("@") && !JSON.stringify(l).includes(A), l);
+  ok("the owner sees it as their own", (await list(A)).items.every((i) => i.mine));
+  r = await as(null, "select public_quizzes() as l");
+  ok("signed-out visitors cannot browse", !!r.error, r);
+  ok("search without ë and ç", ids(await list(B, "bimet")).join() === bio, await list(B, "bimet"));
+  ok("search inside the questions", (await list(B, "CFARE ESHTE")).total === 2);
+  ok("search treats % and _ as plain text", ids(await list(B, "100%")).join() === bio && (await list(B, "_")).total === 0, await list(B, "_"));
+  ok("filter by subject", ids(await list(B, "", "matematike")).join() === mat);
+  ok("filter by level keeps quizzes for every level", ids(await list(B, "", null, "10-12")).join() === mat && (await list(B, "", null, "6-9")).total === 2);
+  ok("pages", (await list(B, "", null, null, "new", 1)).items.length === 1);
+
+  r = await as(B, "select public_quiz_preview($1) as p", [bio]);
+  ok("preview shows questions and explanations", r.rows[0].p.questions[0].explanation === "Bimët prodhojnë ushqim." && r.rows[0].p.my_copy === null, r);
+  r = await as(B, "select * from questions where quiz_id = $1", [bio]);
+  ok("the tables stay private", r.rows.length === 0, r);
+  r = await as(B, "select * from quiz_publications");
+  ok("others cannot read the publications table", r.rows.length === 0, r);
+  r = await as(A, "select quiz_id from quiz_publications");
+  ok("owners read their own", r.rows.length === 2, r);
+  r = await as(A, "update quiz_publications set hidden = false returning 1");
+  ok("nobody edits publications directly", !!r.error, r);
+  r = await as(A, "select * from quiz_reports");
+  ok("nobody reads the reports", !!r.error, r);
+  r = await as(B, "select copy_quiz_to_me($1)", [mat]);
+  ok("the internal copy function is not callable", !!r.error, r);
+
+  const copy = (await as(B, "select copy_public_quiz($1) as id", [bio])).rows[0].id;
+  r = await as(B, "select title, copied_from, (select count(*)::int from questions where quiz_id = q.id) n from quizzes q where id = $1", [copy]);
+  ok("a copy lands in the teacher's quizzes", r.rows[0].title === "Bimët 100%" && r.rows[0].n === 2 && r.rows[0].copied_from === bio, r.rows);
+  r = await as(B, "select host_create_game($1, 20) as id", [copy]);
+  ok("and can be played straight away", !!r.rows?.[0]?.id, r);
+  await as(B, "select copy_public_quiz($1)", [bio]);
+  l = await list(C);
+  ok("uses count teachers, not copies", l.items[0].id === bio && l.items[0].uses === 1, l.items);
+  r = await as(B, "select public_quiz_preview($1) as p", [bio]);
+  ok("the preview knows the copy I already have", !!r.rows[0].p.my_copy, r.rows[0].p);
+  r = await as(B, "select publish_quiz($1, 'Besa', 'biologji', null)", [copy]);
+  ok("an unchanged copy cannot be published again", /unchanged copy/i.test(r.error ?? ""), r);
+  await as(B, "update questions set question_text = 'Pyetje e re?' where quiz_id = $1 and position = 1", [copy]);
+  r = await as(B, "select publish_quiz($1, 'Besa', 'biologji', null)", [copy]);
+  ok("a changed copy can", !r.error, r);
+  await as(B, "select unpublish_quiz($1)", [copy]);
+
+  const tok = (await as(A, "select set_quiz_sharing($1, true) as t", [mat])).rows[0].t;
+  const viaLink = (await as(C, "select copy_shared_quiz($1) as id", [tok])).rows[0].id;
+  r = await as(C, "select copied_from from quizzes where id = $1", [viaLink]);
+  ok("share-link copies remember the original too", r.rows[0].copied_from === mat, r.rows);
+
+  r = await as(B, "select unpublish_quiz($1)", [bio]);
+  ok("others cannot unpublish", !!r.error, r);
+  await as(A, "select unpublish_quiz($1)", [mat]);
+  ok("taken down: gone from the library", ids(await list(B)).join() === bio);
+  r = await as(B, "select copy_public_quiz($1)", [mat]);
+  ok("and can no longer be copied", /not in the library/i.test(r.error ?? ""), r);
+  r = await as(B, "select count(*)::int n from quizzes where id = $1", [copy]);
+  ok("copies made before stay", r.rows[0].n === 1, r.rows);
+
+  r = await as(A, "select report_public_quiz($1, '')", [bio]);
+  ok("you cannot report your own quiz", !!r.error, r);
+  await as(C, "select report_public_quiz($1, 'fyese')", [bio]);
+  await as(C, "select report_public_quiz($1, 'fyese')", [bio]);
+  await as(D, "select report_public_quiz($1, '')", [bio]);
+  ok("a reported quiz disappears for the reporter only", (await list(C)).total === 0 && (await list(B)).total === 1);
+  await as(E, "select report_public_quiz($1, '')", [bio]);
+  ok("three teachers hide it for everyone", (await list(B)).total === 0);
+  await as(A, "select unpublish_quiz($1)", [bio]);
+  await as(A, "select publish_quiz($1, 'Arben', 'biologji', null)", [bio]);
+  ok("publishing again does not undo the reports", (await list(B)).total === 0);
+  r = await as(A, "select hidden from quiz_publications where quiz_id = $1", [bio]);
+  ok("the owner can see it is hidden", r.rows[0].hidden === true, r.rows);
+  await as(A, "delete from quizzes where id = $1", [bio]);
+  r = await as(B, "select count(*)::int n from quizzes where id = $1", [copy]);
+  ok("deleting the original leaves the copies", r.rows[0].n === 1, r.rows);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, ExternalLink, FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, Plus, X } from "lucide-react";
+import { BarChart3, ExternalLink, FileUp, Globe, LayoutDashboard, Library, Loader2, LogOut, Menu, Plus, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { buttonClasses } from "@/components/ui/button";
 import { StringLights } from "@/components/festive/scenery";
@@ -21,6 +21,7 @@ const SECTIONS = [
     label: "Kuizet",
     items: [
       { href: "/quizzes", label: "Kuizet e mia", icon: Library },
+      { href: "/library", label: "Biblioteka publike", icon: Globe },
       { href: "/quizzes/import", label: "Importo kuiz", icon: FileUp },
     ],
   },

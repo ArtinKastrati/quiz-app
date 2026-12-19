@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { FileUp, PlusCircle } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { LinkButton } from "@/components/ui/button";
@@ -8,8 +9,8 @@ import { getQuizSummaries } from "@/lib/data";
 
 export const metadata: Metadata = { title: "Kuizet e mia" };
 
-export default async function QuizzesPage({ searchParams }: { searchParams: Promise<{ saved?: string }> }) {
-  const [{ saved }, quizzes] = await Promise.all([searchParams, getQuizSummaries()]);
+export default async function QuizzesPage({ searchParams }: { searchParams: Promise<{ saved?: string; publish?: string }> }) {
+  const [{ saved, publish }, quizzes] = await Promise.all([searchParams, getQuizSummaries()]);
   const savedQuiz = saved ? quizzes.find((q) => q.id === saved) : undefined;
 
   return (
@@ -31,9 +32,17 @@ export default async function QuizzesPage({ searchParams }: { searchParams: Prom
       {savedQuiz && (
         <Alert tone="success" className="mb-4">
           “{savedQuiz.title}” u ruajt me {savedQuiz.question_count} pyetje.
+          {!savedQuiz.publication?.active && !savedQuiz.copied_from && (
+            <>
+              {" "}
+              <Link href={`/quizzes?publish=${savedQuiz.id}`} className="font-bold underline">
+                Ndaje me mësuesit e tjerë
+              </Link>
+            </>
+          )}
         </Alert>
       )}
-      <QuizList quizzes={quizzes} />
+      <QuizList quizzes={quizzes} publishId={publish} />
     </>
   );
 }

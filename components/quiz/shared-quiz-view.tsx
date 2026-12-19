@@ -2,18 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, Library, Loader2, Plus } from "lucide-react";
+import { Library, Loader2, Plus } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button, LinkButton } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { PageHeader } from "@/components/ui/page-header";
-import { optionLabel } from "@/lib/answers";
 import { friendlyError } from "@/lib/errors";
 import { rowsToDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
 import type { QuestionRow, QuizDraft } from "@/lib/types";
-import { QuestionText } from "@/components/quiz/question-text";
-import { Explanation } from "@/components/quiz/explanation";
+import { QuestionPreviewList } from "@/components/quiz/question-preview-list";
 
 interface Preview {
   title: string;
@@ -98,37 +95,7 @@ export function SharedQuizView({ token }: { token: string }) {
           {error}
         </Alert>
       )}
-      <ol className="space-y-3">
-        {preview.draft.questions.map((q, i) => (
-          <li key={q.key}>
-            <Card className="p-4">
-              <p className="font-display text-lg font-semibold">
-                {i + 1}. <QuestionText text={q.text} />
-              </p>
-              <p className="text-[13px] font-bold text-muted">
-                {q.type === "true_false" ? "E vërtetë / E gabuar" : q.type === "poll" ? "Sondazh" : q.correct.length > 1 ? (q.selectAll ? "Duhen të gjitha" : "Disa të sakta") : "Zgjedhje e shumëfishtë"}
-                {q.points === 2 && " · pikë të dyfishta"}
-              </p>
-              <ul className="mt-2 flex flex-wrap gap-1.5">
-                {q.options.map((o, oi) => (
-                  <li
-                    key={oi}
-                    className={
-                      q.correct.includes(oi)
-                        ? "inline-flex items-center gap-1 rounded-lg bg-lime-100 px-2 py-0.5 text-[13.5px] font-bold text-lime-900 dark:bg-lime-950 dark:text-lime-200"
-                        : "rounded-lg bg-surface-2 px-2 py-0.5 text-[13.5px] text-muted"
-                    }
-                  >
-                    {q.correct.includes(oi) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="E saktë" />}
-                    {optionLabel(o)}
-                  </li>
-                ))}
-              </ul>
-              <Explanation text={q.explanation} className="mt-2" />
-            </Card>
-          </li>
-        ))}
-      </ol>
+      <QuestionPreviewList questions={preview.draft.questions} />
       <div className="mt-6 flex justify-end">
         <Button onClick={copy} loading={copying} size="lg">
           {!copying && <Plus className="h-4 w-4" aria-hidden />} Shto te kuizet e mia

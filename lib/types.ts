@@ -1,3 +1,5 @@
+import type { Publication } from "./library";
+
 /** "poll" (Sondazh): players give their opinion; no correct answer and no points. */
 export type QuestionType = "multiple_choice" | "true_false" | "poll";
 
@@ -62,6 +64,10 @@ export interface QuizSummary {
   tags: string[];
   /** Share link token when sharing is on (migration 0009). */
   share_token: string | null;
+  /** Its place in the public library, if it was ever published (migration 0013). */
+  publication: Publication | null;
+  /** The quiz this one was copied from, if any (migration 0013). */
+  copied_from: string | null;
 }
 
 /**
