@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BarChart3, CalendarClock, FileUp, Maximize, PenLine, Radio, Smartphone, Trophy } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { FloatingShapes, GrapeBackdrop } from "@/components/decor";
+import { FestiveGreeting } from "@/components/festive/greeting";
 import { JoinCodeCard } from "@/components/live/join-code-card";
 import { buttonClasses } from "@/components/ui/button";
 import { ANSWER_STYLES, AnswerIcon } from "@/lib/answers";
@@ -20,7 +21,7 @@ const FEATURES = [
   { icon: Maximize, color: "bg-[#7432ee]", title: "Gati për klasën", text: "Ekran i plotë, tinguj, muzikë dhe kontroll me tastierë." },
   { icon: FileUp, color: "bg-[#ffbf1f]", title: "Importo me një klik", text: "Sill pyetjet nga Excel, CSV ose JSON dhe rregulloji menjëherë." },
   { icon: BarChart3, color: "bg-[#1f95f0]", title: "Raporte të qarta", text: "Shiko rezultatet për çdo nxënës e pyetje dhe eksportoji në Excel." },
-  { icon: Trophy, color: "bg-[#e8479d]", title: "Pikë për shpejtësinë", text: "Pikë të dyfishta, seri përgjigjesh të sakta dhe podium në fund." },
+  { icon: Trophy, color: "bg-[#e8479d]", title: "Kafshë që vishen", text: "Kapele, syze e shalle. Tre përgjigje radhazi fitojnë një send të rrallë." },
 ];
 
 const SAMPLE = ["Tirana", "Durrësi", "Shkodra", "Vlora"];
@@ -32,9 +33,9 @@ export default async function Home() {
     <div className="min-h-screen overflow-x-hidden bg-bg">
       {/* ---------------- Hero ---------------- */}
       <div className="relative overflow-hidden text-white">
-        <GrapeBackdrop />
+        <GrapeBackdrop scene />
         <FloatingShapes />
-        <header className="relative mx-auto flex h-20 max-w-6xl items-center justify-between px-4 sm:px-6">
+        <header className="relative mx-auto flex h-20 max-w-6xl festive:h-24 festive:pt-4 items-center justify-between px-4 sm:px-6">
           <Brand href="/" light />
           <nav className="flex items-center gap-2">
             {user ? (
@@ -57,7 +58,7 @@ export default async function Home() {
         <section className="relative mx-auto grid max-w-6xl grid-cols-1 items-center gap-14 px-4 pb-24 pt-10 sm:px-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:pb-32 lg:pt-16">
           <div>
             <p className="inline-flex -rotate-2 items-center gap-2 rounded-full bg-white/10 px-4 py-1.5 font-display text-[15px] font-semibold text-lime-300 ring-2 ring-white/15">
-              Kuize live për klasën
+              <FestiveGreeting fallback="Kuize live për klasën" />
             </p>
             <h1 className="mt-6 text-5xl font-bold leading-[1.02] sm:text-6xl lg:text-7xl">
               Mësimi

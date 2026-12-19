@@ -568,5 +568,42 @@ console.log("explanations + avatars");
   ok("the review includes the explanation", r.rows[0].v[0].explanation?.startsWith("2 + 2"), r.rows[0].v);
 }
 
+console.log("outfits + themes");
+{
+  const qs = [{ question_text: "1 + 1?", question_type: "multiple_choice", options: ["1", "2"], correct_answer: "2" }];
+  const q12 = (await as(A, "select save_quiz(null, 'Veshje', '', $1::jsonb) as id", [JSON.stringify(qs)])).rows[0].id;
+  const g = (await as(A, "select host_create_game($1, 20) as id", [q12])).rows[0].id;
+  const gcode = (await as(A, "select code from live_games where id=$1", [g])).rows[0].code;
+  const p = (await as(null, "select join_game($1, 'Dhelpra', '🦊') as j", [gcode])).rows[0].j;
+  const wear = (a, tok = p.token) => as(null, "select set_avatar($1, $2, $3) as a", [p.player_id, tok, a]);
+  r = await wear("🦊~1532");
+  ok("a player can put on an outfit", r.rows?.[0]?.a === "🦊~1532", r);
+  r = await as(A, "select avatar from live_players where id=$1", [p.player_id]);
+  ok("the host sees the outfit", r.rows[0].avatar === "🦊~1532", r.rows);
+  r = await wear("🐧");
+  ok("and change animal", r.rows?.[0]?.a === "🐧", r);
+  for (const bad of ["🦖~1111", "🦊~11", "🦊~11111", "🦊~1<b>", "🦊~", "🦊~1111~", "", null]) {
+    r = await wear(bad);
+    ok(`refuses the avatar ${JSON.stringify(bad)}`, !!r.error, r);
+  }
+  r = await wear("🐼~0000", "00000000-0000-0000-0000-000000000000");
+  ok("nobody can dress another player (wrong token)", !!r.error, r);
+  r = await as(null, "select player_state($1, $2) as s", [p.player_id, p.token]);
+  ok("the theme is automatic at first", r.rows[0].s.theme === null && "theme" in r.rows[0].s, r.rows[0].s);
+  r = await as(A, "select host_set_theme($1, 'winter')", [g]);
+  ok("the host picks a theme", !r.error, r);
+  r = await as(null, "select player_state($1, $2) as s", [p.player_id, p.token]);
+  ok("phones get the theme", r.rows[0].s.theme === "winter", r.rows[0].s);
+  r = await as(A, "select host_set_theme($1, 'neon')", [g]);
+  ok("unknown themes are refused", !!r.error, r);
+  r = await as(B, "select host_set_theme($1, 'classic')", [g]);
+  ok("another teacher cannot change the theme", !!r.error, r);
+  r = await as(null, "select host_set_theme($1, 'classic')", [g]);
+  ok("players cannot change the theme", !!r.error, r);
+  await as(A, "select host_set_theme($1, null)", [g]);
+  r = await as(A, "select theme from live_games where id=$1", [g]);
+  ok("back to automatic", r.rows[0].theme === null, r.rows);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

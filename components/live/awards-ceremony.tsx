@@ -53,7 +53,7 @@ export function AwardsCeremony({ gameId, players, totalQuestions }: { gameId: st
               <p className="font-display text-xl font-bold leading-tight">{a.title}</p>
               <p className="text-[13px] font-semibold leading-snug text-ink/60">{a.reason}</p>
               <p className="mt-1.5 flex items-center gap-2">
-                <PlayerAvatar avatar={a.player.avatar} nickname={a.player.nickname} size="sm" className="[&>span:first-child]:bg-ink/5" />
+                <PlayerAvatar avatar={a.player.avatar} nickname={a.player.nickname} size="sm" mood="happy" />
                 <span className="min-w-0 truncate font-display text-lg font-bold">{a.player.nickname}</span>
               </p>
               <p className="text-[13px] font-bold text-[#0b7469]">{a.detail}</p>

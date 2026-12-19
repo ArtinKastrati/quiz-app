@@ -1,9 +1,11 @@
 import type { AvatarBadge } from "@/lib/awards";
+import { Animal, type Mood } from "@/components/avatar/animal";
 import { cn } from "@/lib/cn";
+import { BACKGROUNDS, parseLook } from "@/lib/outfits";
 
 /**
- * A player's animal (or the first letter of their name), with the badges
- * they have earned stuck around it.
+ * A player's animal in its outfit (or the first letter of their name), with
+ * the badges they have earned stuck around it. Hats poke out of the circle.
  */
 export function PlayerAvatar({
   avatar,
@@ -12,15 +14,17 @@ export function PlayerAvatar({
   size = "md",
   className,
   badgeDelayMs = 0,
+  mood,
 }: {
   avatar?: string | null;
   nickname: string;
   badges?: AvatarBadge[];
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "xs" | "sm" | "md" | "lg" | "xl";
   className?: string;
   badgeDelayMs?: number;
+  mood?: Mood;
 }) {
-  const box = { sm: "h-9 w-9 text-xl", md: "h-12 w-12 text-3xl", lg: "h-16 w-16 text-4xl", xl: "h-28 w-28 text-7xl" }[size];
+  const box = { xs: "h-7 w-7 text-lg", sm: "h-10 w-10 text-xl", md: "h-12 w-12 text-3xl", lg: "h-16 w-16 text-4xl", xl: "h-32 w-32 text-7xl" }[size];
   const badgeBox = size === "xl" ? "h-10 w-10 text-2xl" : size === "lg" ? "h-7 w-7 text-base" : "h-6 w-6 text-sm";
   const onFire = badges.some((b) => b.emoji === "🔥");
   return (
@@ -28,20 +32,21 @@ export function PlayerAvatar({
       <span
         className={cn(
           "flex items-center justify-center rounded-full leading-none",
-          avatar ? "bg-white/90" : "bg-indigo-500 font-display font-bold text-white",
+          avatar ? "bg-white" : "bg-indigo-500 font-display font-bold text-white",
           onFire && "animate-fire-aura",
           box,
         )}
+        style={avatar ? { background: BACKGROUNDS[parseLook(avatar).bg] } : undefined}
         aria-hidden
       >
-        {avatar ? <span className="-mt-[0.06em]">{avatar}</span> : <span className="text-[0.55em]">{nickname.trim().charAt(0).toUpperCase() || "?"}</span>}
+        {avatar ? <Animal avatar={avatar} mood={mood} className="h-[82%] w-[82%]" /> : <span className="text-[0.55em]">{nickname.trim().charAt(0).toUpperCase() || "?"}</span>}
       </span>
       {badges.length > 0 && (
         <span
           className={cn(
             "absolute flex gap-0.5",
             // Small avatars wear their badges in a row on top, big ones down the side.
-            size === "sm" || size === "md" ? "-top-3.5 left-1/2 -translate-x-1/2 flex-row" : "-right-2 -top-2 flex-col",
+            size !== "xl" ? "-top-3.5 left-1/2 -translate-x-1/2 flex-row" : "-right-2 -top-2 flex-col",
           )}
         >
           {badges.slice(0, 3).map((b, i) => (
@@ -89,11 +94,11 @@ export function AvatarReaction({
 }) {
   return (
     <div className="relative mx-auto flex w-fit flex-col items-center">
-      <span className="mb-2 max-w-56 animate-bubble rounded-2xl bg-white px-3 py-1.5 font-display text-lg font-bold leading-tight text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.2)] after:absolute after:-bottom-1.5 after:left-1/2 after:h-3 after:w-3 after:-translate-x-1/2 after:rotate-45 after:bg-white relative">
+      <span className="relative mb-9 max-w-56 animate-bubble rounded-2xl bg-white px-3 py-1.5 font-display text-lg font-bold leading-tight text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.2)] after:absolute after:-bottom-1.5 after:left-1/2 after:h-3 after:w-3 after:-translate-x-1/2 after:rotate-45 after:bg-white">
         {line}
       </span>
-      <span className={cn("inline-block", result === "right" ? "animate-avatar-happy" : result === "wrong" ? "animate-avatar-sad" : "opacity-80 grayscale-[40%]")}>
-        <PlayerAvatar avatar={avatar} nickname={nickname} badges={badges} size="xl" badgeDelayMs={900} />
+      <span className={cn("inline-block", result === "right" ? "animate-avatar-happy" : result === "wrong" ? "animate-avatar-sad" : "opacity-85")}>
+        <PlayerAvatar avatar={avatar} nickname={nickname} badges={badges} size="xl" badgeDelayMs={900} mood={result === "right" ? "happy" : result === "wrong" ? "sad" : "sleep"} />
       </span>
     </div>
   );

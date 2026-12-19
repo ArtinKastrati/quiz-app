@@ -57,7 +57,12 @@ The interface is in Albanian. This document is in English.
 - **Synced host screen.** Every question opens with a 3-second lead-in, then a timer ring, an answer chart and an animated scoreboard. The game ends on a podium with confetti.
 - **Speed-based scoring.** A correct answer is worth up to 1000 points (2000 on double-points questions), falling to 500 at the time limit.
 - **Double-points moments.** A double-points question opens with a gold "×2" stamp that slams onto the screen, spinning rays, a screen shake and a drum roll. Phones flash gold and vibrate, the question card glows, and a correct answer shows a "×2" badge.
-- **Avatars.** Students pick an animal when they join. It appears in the lobby, on the scoreboard, on the podium and on their phone.
+- **Avatars that dress up.** Sixteen animals drawn for Quizzo (SVG, so they look the same on every device) with hats, glasses, neckwear and backgrounds that students combine in a dressing room. The animals blink, laugh, cry and fall asleep, and the outfit follows them through the lobby, race and podium.
+- **Gift boxes.** Three right answers in a row win a gift box with a rare item (golden crown, astronaut helmet, robot visor…) that can be worn straight away. Won items are remembered on the student's device.
+- **A playable lobby.** While the class gathers, every phone is a controller: animals on the big screen jump, dance, spin and throw snowballs at each other. Every tap charges the class's shared energy until the Christmas tree lights up (or the disco starts).
+- **Live reactions.** Between questions students send 👏 😂 😮 🔥 ❤️ that float up the host screen. The host can switch moves and reactions off with **R**.
+- **Who has answered.** Animals hop onto the question screen once their owner has answered, without showing the answer.
+- **Winter holidays theme.** From 1 December to 10 January the app turns into a snowy night with fairy lights, Santa's sleigh, sled races, a podium of wrapped gifts, New Year's fireworks and "Jingle Bells" in the lobby. The host chooses per game (by season, winter or classic), and the snowflake button turns it off for the rest of the app.
 - **The race ("Gara").** Between questions the scoreboard is a race: every animal runs in its own lane towards a finish flag that stands for a perfect score, dashing forward by the points it just earned. Press **G** (or the button) to switch to the classic list.
 - **Earned badges.** Avatars collect live badges during the game: 👑 in the lead, 🔥 three or more right in a row (with a glowing fire aura), ⚡ the fastest right answer to the question, 🚀 climbed two or more places.
 - **Talking avatars.** After each question the student's animal jumps for joy or wobbles sadly on their phone and says something in a speech bubble ("Jam zjarr! 3 radhazi 🔥", "Hmm… afër!", "Më zuri gjumi!").
@@ -180,6 +185,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 9 | [`0009_sharing_and_tags.sql`](supabase/migrations/0009_sharing_and_tags.sql) | Share links between teachers and tags |
 | 10 | [`0010_question_count_and_random_names.sql`](supabase/migrations/0010_question_count_and_random_names.sql) | Playing only some questions and random nicknames |
 | 11 | [`0011_explanations_and_avatars.sql`](supabase/migrations/0011_explanations_and_avatars.sql) | Question explanations and player avatars |
+| 12 | [`0012_outfits_and_themes.sql`](supabase/migrations/0012_outfits_and_themes.sql) | Avatar outfits and game themes |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -211,7 +217,7 @@ You can also deploy from the command line with `npx vercel` and add the variable
 5. After each question, the host sees an answer chart and the scoreboard, while each student sees their result, points and rank.
 6. The game ends on a podium. Click **Shiko raportin** for the full results, or find them later under **Raportet**.
 
-**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `F` full screen, `M` mute.
+**Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `R` moves and reactions on or off, `F` full screen, `M` mute.
 
 **Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
 
@@ -322,6 +328,8 @@ components/
   layout/                  App shell, navigation, theme toggle
   quiz/                    Editor, importer, library, sharing, tags, printing
   live/                    Host and player screens, timer, effects
+  avatar/                  Drawn animals, their clothes and the dressing room
+  festive/                 Winter holidays theme
   reports/                 Report view and exports
 lib/
   supabase/                Browser, server and proxy clients
@@ -330,7 +338,7 @@ lib/
   quiz.ts, data.ts         Validation, conversions and server queries
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0011)
+supabase/migrations/       SQL schema, policies and functions (0001–0012)
 public/templates/          Downloadable import templates
 scripts/                   Test suites
 ```

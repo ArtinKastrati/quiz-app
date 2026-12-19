@@ -12,6 +12,8 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError, isRemovedError } from "@/lib/errors";
 import { clearCredentials, loadCredentials, useLiveSync, useQuestionClock, type PlayerCredentials, type PlayerState } from "@/lib/live";
+import { Animal } from "@/components/avatar/animal";
+import { FestiveGreeting } from "@/components/festive/greeting";
 import { buzz, sounds } from "@/lib/sound";
 import { CountUp } from "./count-up";
 import { TimerRing } from "./timer-ring";
@@ -19,21 +21,23 @@ import { PlayerReview } from "./player-review";
 import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
 import { Explanation } from "@/components/quiz/explanation";
-import { AvatarReaction, avatarLine } from "./avatar";
+import { AvatarReaction, PlayerAvatar, avatarLine } from "./avatar";
+import { CheerBar } from "./cheers";
+import { GiftBox } from "./gift-box";
+import { PhoneLobby } from "./phone-lobby";
+import { earnsGift, parseLook, saveLook } from "@/lib/outfits";
 import { liveBadges } from "@/lib/awards";
 
 function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
   return (
-    <Stage>
-      <header className="flex h-16 items-center justify-between px-4">
+    <Stage theme={state?.theme}>
+      <header className="flex h-16 festive:h-20 festive:pt-5 items-center justify-between px-4">
         <Brand href="/join" light />
         <div className="flex items-center gap-2">
           {state && (
             <>
-              <span className="max-w-32 truncate font-display font-semibold text-white">
-                {state.avatar && <span className="mr-1" aria-hidden>{state.avatar}</span>}
-                {state.nickname}
-              </span>
+              {state.avatar && <PlayerAvatar avatar={state.avatar} nickname={state.nickname} size="xs" />}
+              <span className="max-w-28 truncate font-display font-semibold text-white">{state.nickname}</span>
               <span className="rounded-xl bg-white px-2.5 py-1 font-display font-bold tabular-nums text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.25)]">
                 {state.score}
               </span>
@@ -70,15 +74,27 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     setCreds(loadCredentials(gameId));
   }, [gameId]);
 
+  // Replies can overtake each other on a slow network: an older one must never
+  // put the phone back on the previous screen.
+  const requests = useRef({ sent: 0, shown: 0 });
+  // The quickest round trip gives the most precise server clock.
+  const bestTrip = useRef(Infinity);
+
   const refresh = useCallback(async () => {
     if (!creds) return;
+    const request = ++requests.current.sent;
     try {
       const before = Date.now();
       const { data, error } = await createClient().rpc("player_state", { p_player_id: creds.player_id, p_token: creds.token });
       const after = Date.now();
       if (error) throw error;
       const s = data as PlayerState;
-      setOffset(new Date(s.server_now).getTime() - (before + after) / 2);
+      if (after - before <= bestTrip.current) {
+        bestTrip.current = after - before;
+        setOffset(new Date(s.server_now).getTime() - (before + after) / 2);
+      }
+      if (request < requests.current.shown) return;
+      requests.current.shown = request;
       setState(s);
     } catch (e) {
       if (isRemovedError(e)) {
@@ -163,6 +179,19 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     } finally {
       setAdvancing(false);
     }
+  }
+
+  // Outfits came with migration 0012, the same one that sends the theme.
+  const canDress = state !== null && "theme" in state;
+  /** Puts on an outfit: here at once, then for everyone. */
+  async function wear(avatar: string) {
+    if (!creds) return;
+    setState((s) => (s ? { ...s, avatar } : s));
+    saveLook(parseLook(avatar));
+    const { error } = await createClient().rpc("set_avatar", { p_player_id: creds.player_id, p_token: creds.token, p_avatar: avatar });
+    if (error) setNotice(friendlyError(error));
+    else ping();
+    await refresh();
   }
 
   /** Send one option, or (for a "pick all" question) every picked option. */
@@ -269,22 +298,20 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   if (state.status === "lobby") {
     return (
       <Shell state={state} screen={"lobby"}>
+        {state.avatar ? (
+          <PhoneLobby gameId={gameId} playerId={creds.player_id} nickname={state.nickname} avatar={state.avatar} canDress={canDress} onWear={wear} />
+        ) : (
         <Centered>
-          {state.avatar ? (
-            <div className="flex h-24 w-24 animate-pop-in items-center justify-center rounded-full bg-lime-300 text-6xl shadow-[0_6px_0_0_#4d7c0f]" aria-hidden>
-              {state.avatar}
-            </div>
-          ) : (
-            <div className="animate-pop-in rounded-full bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
-              <Check className="h-12 w-12" strokeWidth={3.5} aria-hidden />
-            </div>
-          )}
+          <div className="animate-pop-in rounded-full bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
+            <Check className="h-12 w-12" strokeWidth={3.5} aria-hidden />
+          </div>
           <h1 className="mt-7 text-4xl font-bold text-white">Je brenda, {state.nickname}!</h1>
           <p className="mt-2 text-lg text-white/75">Kërko emrin tënd në ekranin e mësuesit.</p>
           <p className="mt-10 inline-flex items-center gap-2 font-display text-lg text-white/80">
             <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> Po presim që të fillojë loja…
           </p>
         </Centered>
+        )}
       </Shell>
     );
   }
@@ -295,6 +322,14 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     return (
       <Shell state={state} screen={"finished"}>
         <div className="pt-4 text-center">
+          {state.avatar ? (
+            <div className="relative mx-auto w-fit animate-pop-in">
+              {state.rank === 1 && <Crown className="absolute -right-3 -top-3 z-10 h-10 w-10 rotate-12 fill-[#ffbf1f] text-[#b07d00]" aria-hidden />}
+              <div className="arms-up h-44 w-32">
+                <Animal avatar={state.avatar} body mood="happy" className="h-full w-full" />
+              </div>
+            </div>
+          ) : (
           <div
             className={cn(
               "mx-auto flex h-24 w-24 animate-pop-in items-center justify-center rounded-full",
@@ -303,7 +338,9 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           >
             {top3 ? <Crown className="h-12 w-12" aria-hidden /> : <PartyPopper className="h-11 w-11" aria-hidden />}
           </div>
-          <h1 className="mt-5 text-4xl font-bold text-white">{challenge && !state.game_over ? "Mbarove!" : "Loja mbaroi!"}</h1>
+          )}
+          <FestiveGreeting className="mt-3 font-display text-lg font-semibold text-[#ffd23f]" />
+          <h1 className="mt-3 text-4xl font-bold text-white">{challenge && !state.game_over ? "Mbarove!" : "Loja mbaroi!"}</h1>
           <p className="mt-3 font-display text-2xl text-white">
             {challenge && !state.game_over ? "Je" : "Përfundove"} në vendin e <span className="font-bold text-lime-300">{state.rank}</span> nga {state.player_count}
           </p>
@@ -327,15 +364,14 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               >
                 <span className="w-6 text-center font-bold opacity-60">{row.rank}</span>
                 {row.rank === 1 && <Crown className="h-5 w-5 text-amber-400" aria-hidden />}
-                <span className="min-w-0 flex-1 truncate font-semibold">
-                  {row.avatar && <span className="mr-1.5" aria-hidden>{row.avatar}</span>}
-                  {row.nickname}
-                </span>
+                {row.avatar && <PlayerAvatar avatar={row.avatar} nickname={row.nickname} size="sm" />}
+                <span className="min-w-0 flex-1 truncate font-semibold">{row.nickname}</span>
                 <span className="font-bold tabular-nums">{row.score}</span>
               </li>
             ))}
           </ol>
         )}
+        {!challenge && <CheerBar gameId={gameId} playerId={creds.player_id} />}
         {creds && <PlayerReview creds={creds} />}
         <Link href="/join" className={buttonClasses("ghost", "md", "mx-auto mt-6")}>
           Hyr në një lojë tjetër
@@ -391,9 +427,12 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               {!advancing && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
             </Button>
           ) : (
-            <p className="mt-8 inline-flex items-center gap-2 text-white/70">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Në pritje të pyetjes tjetër…
-            </p>
+            <>
+              <CheerBar gameId={gameId} playerId={creds.player_id} />
+              <p className="mt-5 inline-flex items-center gap-2 text-white/75">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Në pritje të pyetjes tjetër…
+              </p>
+            </>
           )}
         </Centered>
       </Shell>
@@ -472,6 +511,9 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               </p>
             )}
           </div>
+          {state.avatar && canDress && earnsGift(correct, state.streak) && (
+            <GiftBox key={state.current_index} gameId={gameId} index={state.current_index} avatar={state.avatar} onWear={wear} />
+          )}
           <p className="mt-7 font-display text-2xl text-white">
             Je në vendin e <span className="font-bold text-lime-300">{state.rank}</span> me <span className="font-bold tabular-nums">{state.score}</span> pikë
           </p>
@@ -487,9 +529,12 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               {!advancing && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
             </Button>
           ) : (
-            <p className="mt-8 inline-flex items-center gap-2 text-white/70">
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Në pritje të pyetjes tjetër…
-            </p>
+            <>
+              <CheerBar gameId={gameId} playerId={creds.player_id} />
+              <p className="mt-5 inline-flex items-center gap-2 text-white/75">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Në pritje të pyetjes tjetër…
+              </p>
+            </>
           )}
         </Centered>
       </Shell>

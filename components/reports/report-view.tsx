@@ -151,7 +151,7 @@ export function ReportView({ report }: { report: GameReport }) {
         <Stat label="Saktësia mesatare" value={`${accuracy}%`} />
       </div>
 
-      <div className="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+      <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* Leaderboard */}
         <Card className="overflow-hidden">
           <CardHeader title="Renditja" description="Pikët dhe saktësia e çdo lojtari" />

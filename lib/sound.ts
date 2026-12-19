@@ -111,6 +111,23 @@ export const sounds = {
     [72, 79, 84].forEach((n, i) => tone(NOTE(n), 0.55 + i * 0.09, 0.7, "triangle", 0.3));
     tone(NOTE(36), 0.5, 0.8, "sine", 0.45);
   },
+  /** A tickled avatar. */
+  giggle() {
+    [84, 88, 86, 91].forEach((n, i) => tone(NOTE(n), i * 0.06, 0.08, "triangle", 0.22));
+  },
+  /** A jump or a dance on the big screen. */
+  boing() {
+    [60, 67, 74].forEach((n, i) => tone(NOTE(n), i * 0.04, 0.09, "sine", 0.14));
+  },
+  /** A snowball lands. */
+  splat() {
+    tone(NOTE(45), 0, 0.1, "square", 0.12);
+    tone(NOTE(38), 0.04, 0.14, "sine", 0.3);
+  },
+  /** A gift box opens. */
+  gift() {
+    [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => tone(NOTE(n), i * 0.06, 0.3, "triangle", 0.25));
+  },
   /** Final podium. */
   fanfare() {
     const seq = [67, 72, 76, 79, 76, 79, 84];
@@ -127,8 +144,45 @@ const PROGRESSION = [
   [55, 59, 62, 67],
 ];
 
-export function startMusic() {
+// "Jingle Bells" (traditional, 1857): [note, length in eighths]; null rests.
+const JINGLE: [number | null, number][] = [
+  [76, 2], [76, 2], [76, 4], [76, 2], [76, 2], [76, 4], [76, 2], [79, 2], [72, 3], [74, 1], [76, 8],
+  [77, 2], [77, 2], [77, 3], [77, 1], [77, 2], [76, 2], [76, 2], [76, 1], [76, 1], [76, 2], [74, 2], [74, 2], [76, 2], [74, 4], [79, 4],
+  [76, 2], [76, 2], [76, 4], [76, 2], [76, 2], [76, 4], [76, 2], [79, 2], [72, 3], [74, 1], [76, 8],
+  [77, 2], [77, 2], [77, 3], [77, 1], [77, 2], [76, 2], [76, 2], [76, 1], [76, 1], [79, 2], [79, 2], [77, 2], [74, 2], [72, 8],
+  [null, 16],
+];
+// One chord root per bar of eight eighths.
+const JINGLE_BASS = [48, 48, 48, 48, 53, 48, 50, 55, 48, 48, 48, 48, 53, 48, 55, 48, 48, 55];
+
+function playJingle() {
+  const beat = 0.2;
+  const notes = new Map<number, [number, number]>();
+  let at = 0;
+  for (const [note, length] of JINGLE) {
+    if (note !== null) notes.set(at, [note, length]);
+    at += length;
+  }
+  let step = 0;
+  const play = () => {
+    const i = step % at;
+    const n = notes.get(i);
+    if (n) tone(NOTE(n[0]), 0, beat * Math.min(n[1], 4) * 0.9, "triangle", 0.14);
+    if (i % 8 === 0) tone(NOTE(JINGLE_BASS[(i / 8) % JINGLE_BASS.length]), 0, beat * 3.5, "sine", 0.16);
+    // Sleigh bells
+    if (i % 2 === 0) tone(4200 + (i % 4) * 300, 0, 0.04, "square", 0.02);
+    step += 1;
+  };
+  play();
+  return window.setInterval(play, beat * 1000);
+}
+
+export function startMusic(festive = false) {
   if (musicTimer !== null || !audio()) return;
+  if (festive) {
+    musicTimer = playJingle();
+    return;
+  }
   let step = 0;
   const beat = 0.25; // seconds per eighth note
   const play = () => {

@@ -6,8 +6,10 @@ import { useEffect, useState } from "react";
 import { BarChart3, ExternalLink, FileUp, LayoutDashboard, Library, Loader2, LogOut, Menu, Plus, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { buttonClasses } from "@/components/ui/button";
+import { StringLights } from "@/components/festive/scenery";
 import { cn } from "@/lib/cn";
 import { createClient } from "@/lib/supabase/client";
+import { FestiveToggle } from "@/components/festive/festive-toggle";
 import { ThemeToggle } from "./theme-toggle";
 
 const SECTIONS = [
@@ -51,8 +53,9 @@ function SidebarContent({ email, onNavigate }: { email: string; onNavigate?: () 
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center px-5">
+      <div className="flex h-16 items-center justify-between pl-5 pr-3 lg:festive:h-20 lg:festive:pt-4">
         <Brand />
+        <FestiveToggle className="mr-9 lg:mr-0" />
       </div>
 
       <div className="px-3 pt-2">
@@ -160,6 +163,7 @@ export function AppShell({ email, children }: { email: string; children: React.R
     <div className="min-h-screen">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-20 hidden w-64 border-r-2 border-border bg-sidebar lg:block">
+        <StringLights swags={2} className="festive-only hidden festive:flex" />
         <SidebarContent email={email} />
       </aside>
 

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { BarChart3, FileUp, HelpCircle, Library, Plus, Trophy } from "lucide-react";
 import { FloatingShapes, GrapeBackdrop } from "@/components/decor";
+import { FestiveGreeting } from "@/components/festive/greeting";
 import { buttonClasses } from "@/components/ui/button";
 import { QuizList } from "@/components/quiz/quiz-list";
 import { getAttemptCount, getQuizSummaries } from "@/lib/data";
@@ -27,7 +28,7 @@ export default async function DashboardPage() {
         <FloatingShapes faint />
         <div className="relative flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div>
-            <p className="font-display text-lg font-medium text-lime-300">Mirë se erdhe!</p>
+            <p className="font-display text-lg font-medium text-lime-300"><FestiveGreeting fallback="Mirë se erdhe!" /></p>
             <h1 className="mt-1 text-4xl font-bold sm:text-5xl">Çfarë do të luajmë sot?</h1>
             <p className="mt-2 max-w-md text-white/75">Krijo një kuiz të ri, ose zgjidh një nga më poshtë dhe kliko “Nis lojën”.</p>
           </div>

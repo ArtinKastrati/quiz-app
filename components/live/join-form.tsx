@@ -10,7 +10,9 @@ import { Stage } from "./stage";
 import { friendlyError } from "@/lib/errors";
 import { clearCredentials, loadCredentials, randomNickname, saveCredentials, type GameMode } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
-import { AVATARS, randomAvatar } from "@/lib/avatars";
+import { AvatarStudio } from "@/components/avatar/studio";
+import { useFestive } from "@/components/festive/use-festive";
+import { encodeLook, loadLook, loadWon, plainLook, randomLook, saveLook, type Look } from "@/lib/outfits";
 
 const inputClass =
   "h-16 w-full rounded-2xl border-[3px] border-ink/15 bg-[#f4effd] px-4 text-center font-display text-2xl font-bold text-ink placeholder:text-xl placeholder:font-semibold placeholder:tracking-normal placeholder:text-[#9a8fb5] transition focus:border-indigo-500 focus:outline-none";
@@ -41,9 +43,16 @@ export function JoinForm() {
   const [code, setCode] = useState(initialCode);
   const [found, setFound] = useState<FoundGame | null>(null);
   const [nickname, setNickname] = useState("");
-  const [avatar, setAvatar] = useState<string | null>(null);
-  // Picked after mount, so server and browser render the same first frame.
-  useEffect(() => setAvatar((a) => a ?? randomAvatar()), []);
+  const festive = useFestive();
+  const [look, setLook] = useState<Look>(() => plainLook("🦊"));
+  const [won, setWon] = useState<string[]>([]);
+  // Last time's outfit (or a random one), read after mount so server and
+  // browser render the same first frame.
+  useEffect(() => {
+    const mine = loadWon();
+    setWon(mine);
+    setLook(loadLook(festive) ?? randomLook(mine, festive));
+  }, [festive]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const autoLooked = useRef(false);
@@ -99,13 +108,18 @@ export function JoinForm() {
     setLoading(true);
     try {
       const supabase = createClient();
-      let res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim(), p_avatar: avatar ?? randomAvatar() });
+      let res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim(), p_avatar: look.animal });
       // Databases without migration 0011 have no avatars: join without one.
       if (res.error && /join_game|p_avatar/i.test(res.error.message) && /could not find|does not exist/i.test(res.error.message)) {
         res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim() });
       }
       if (res.error) throw res.error;
       const joined = res.data as { game_id: string; player_id: string; token: string; nickname: string; avatar?: string | null };
+      saveLook(look);
+      const avatar = encodeLook(look);
+      // The outfit is put on separately: databases without migration 0012
+      // only know the plain animals, and then that is what the player gets.
+      if (avatar !== look.animal) await supabase.rpc("set_avatar", { p_player_id: joined.player_id, p_token: joined.token, p_avatar: avatar });
       saveCredentials(joined.game_id, { player_id: joined.player_id, token: joined.token, nickname: joined.nickname, avatar: joined.avatar ?? null });
       pingGame(joined.game_id);
       router.push(`/live/play/${joined.game_id}`);
@@ -117,8 +131,8 @@ export function JoinForm() {
 
   return (
     <Stage>
-      <main className="flex flex-1 flex-col items-center justify-center px-4 py-12">
-        <div className="mb-10">
+      <main className="flex flex-1 flex-col items-center justify-center px-4 py-8">
+        <div className="mb-7">
           <Brand href="/" light />
         </div>
 
@@ -129,7 +143,7 @@ export function JoinForm() {
               lookup(code);
             }}
             noValidate
-            className="w-full max-w-sm space-y-5 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
+            className="w-full max-w-sm space-y-4 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
           >
             <div className="text-center">
               <h1 className="text-4xl font-bold text-ink">Hyr në lojë</h1>
@@ -165,7 +179,7 @@ export function JoinForm() {
           <form
             onSubmit={join}
             noValidate
-            className="w-full max-w-sm space-y-5 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
+            className="w-full max-w-sm space-y-4 rounded-[28px] border-[3px] border-ink bg-white p-6 text-ink shadow-[8px_10px_0_0_#120a26] sm:p-8"
           >
             <div className="text-center">
               <p className="font-display font-semibold text-indigo-600">Loja {code}</p>
@@ -210,26 +224,7 @@ export function JoinForm() {
               </div>
             </div>
             )}
-            <fieldset>
-              <legend className="mb-1.5 w-full text-center font-display text-lg font-semibold text-ink">Zgjidh kafshën tënde</legend>
-              <div className="grid grid-cols-8 gap-1" role="radiogroup" aria-label="Kafsha jote">
-                {AVATARS.map((a) => (
-                  <button
-                    key={a}
-                    type="button"
-                    role="radio"
-                    aria-checked={avatar === a}
-                    aria-label={`Kafsha ${a}`}
-                    onClick={() => setAvatar(a)}
-                    className={`flex aspect-square items-center justify-center rounded-xl text-2xl transition ${
-                      avatar === a ? "scale-110 bg-indigo-600 shadow-[0_3px_0_0_#312e81]" : "bg-indigo-50 hover:bg-indigo-100"
-                    }`}
-                  >
-                    {a}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <AvatarStudio look={look} onChange={setLook} won={won} festive={festive} />
             <Button type="submit" size="lg" className="h-14 w-full text-xl" loading={loading}>
               {found.mode === "challenge" ? "Hyr në sfidë" : "Hyr në lojë"}
             </Button>

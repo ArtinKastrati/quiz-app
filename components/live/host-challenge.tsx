@@ -5,7 +5,8 @@ import { LocalTime } from "@/components/ui/local-time";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, CalendarClock, Check, Copy, LayoutDashboard, Square, Users } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Brand } from "@/components/brand";
 import { Stage } from "./stage";
 import { JoinQrCode } from "./join-qr-code";
@@ -14,7 +15,7 @@ import { friendlyError } from "@/lib/errors";
 import { HOST_GAME_COLUMNS, useLiveSync, type HostGame as HostGameRow, type LivePlayer } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
 import { fetchPlayers } from "@/lib/avatars";
-
+import { PlayerAvatar } from "./avatar";
 
 function timeLeft(endsAt: string, now: number) {
   const ms = new Date(endsAt).getTime() - now;
@@ -37,6 +38,7 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
   const [origin, setOrigin] = useState("");
   const [now, setNow] = useState<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [confirmEnd, setConfirmEnd] = useState(false);
 
   const refresh = useCallback(async () => {
     const supabase = createClient();
@@ -80,7 +82,6 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
   }, [answered]);
 
   async function endChallenge() {
-    if (!window.confirm("Ta mbyll sfidën? Kush nuk ka mbaruar nuk do të mund të vazhdojë.")) return;
     setBusy(true);
     setError(null);
     const { error } = await createClient().rpc("host_end_game", { p_game_id: game.id });
@@ -100,12 +101,24 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
   }
 
   return (
-    <Stage>
-      <header className="flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
+    <Stage theme={game.theme}>
+      <ConfirmDialog
+        open={confirmEnd}
+        title="Ta mbyll sfidën?"
+        description="Kush nuk ka mbaruar nuk do të mund të vazhdojë."
+        confirmLabel="Mbyll sfidën"
+        loading={busy}
+        onCancel={() => setConfirmEnd(false)}
+        onConfirm={async () => {
+          await endChallenge();
+          setConfirmEnd(false);
+        }}
+      />
+      <header className="flex h-16 festive:h-20 festive:pt-5 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
         <Brand light />
         <p className="hidden min-w-0 truncate text-sm font-medium text-muted sm:block">{game.quiz_title}</p>
         {!closed ? (
-          <Button variant="ghost" size="sm" onClick={endChallenge} disabled={busy}>
+          <Button variant="ghost" size="sm" onClick={() => setConfirmEnd(true)} disabled={busy}>
             <Square className="h-3.5 w-3.5" aria-hidden /> Mbyll sfidën
           </Button>
         ) : (
@@ -193,12 +206,10 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                 return (
                   <li key={p.id} className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-3">
                     <span className="w-6 text-center font-semibold text-muted">{i + 1}</span>
+                    <PlayerAvatar avatar={p.avatar} nickname={p.nickname} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-3">
-                        <span className="truncate font-medium text-white">
-                          {p.avatar && <span className="mr-1.5" aria-hidden>{p.avatar}</span>}
-                          {p.nickname}
-                        </span>
+                        <span className="truncate font-medium text-white">{p.nickname}</span>
                         <span className="shrink-0 text-xs text-muted">
                           {p.finished_at ? "Mbaroi" : p.current_index < 0 ? "Nuk ka filluar" : `Pyetja ${p.current_index + 1} nga ${total}`}
                           {stats.answered > 0 && ` · ${stats.correct}/${stats.answered} të sakta`}
@@ -220,10 +231,10 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
         </section>
 
         <div className="mt-10 flex flex-wrap justify-center gap-2">
-          <Link href={`/reports/${game.id}`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
+          <Link href={`/reports/${game.id}`} className={buttonClasses("secondary")}>
             <BarChart3 className="h-4 w-4" aria-hidden /> Raporti i plotë
           </Link>
-          <Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
+          <Link href="/dashboard" className={buttonClasses("secondary")}>
             <LayoutDashboard className="h-4 w-4" aria-hidden /> Kryefaqja
           </Link>
         </div>

@@ -20,7 +20,10 @@ import {
   Minimize,
   Play,
   RotateCcw,
+  Palette,
   Shuffle,
+  SlidersHorizontal,
+  Smile,
   Square,
   Timer,
   Trophy,
@@ -28,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonClasses } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { Stage } from "./stage";
 import { JoinQrCode } from "./join-qr-code";
@@ -61,6 +64,13 @@ import { PlayerAvatar } from "./avatar";
 import { RaceTrack } from "./race-track";
 import { liveBadges } from "@/lib/awards";
 import { AwardsCeremony } from "./awards-ceremony";
+import { Animal } from "@/components/avatar/animal";
+import { Fireworks } from "@/components/festive/scenery";
+import { FestiveGreeting } from "@/components/festive/greeting";
+import { useFestive } from "@/components/festive/use-festive";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { CheerLayer } from "./cheers";
+import { Playground } from "./playground";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
 
@@ -82,8 +92,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const [podiumStep, setPodiumStep] = useState(0);
   const revealedFor = useRef<number | null>(null);
   const fullscreen = useFullscreen();
+  const festive = useFestive();
+  const winter = game.theme ? game.theme === "winter" : festive;
+  const [confirmEnd, setConfirmEnd] = useState(false);
+  const [showOptions, setShowOptions] = useState(false);
+  // Whether taps and reactions from the phones reach this screen.
+  const [interactive, setInteractive] = useState(true);
+  useEffect(() => {
+    if (localStorage.getItem("quizzo-interactive") === "off") setInteractive(false);
+  }, []);
+  const toggleInteractive = useCallback(() => {
+    setInteractive((on) => {
+      try {
+        localStorage.setItem("quizzo-interactive", on ? "off" : "on");
+      } catch {}
+      return !on;
+    });
+  }, []);
 
+  // A slow reply must never overwrite a newer one.
+  const requests = useRef({ sent: 0, shown: 0 });
   const refresh = useCallback(async () => {
+    const request = ++requests.current.sent;
     const supabase = createClient();
     const [g, p] = await Promise.all([
       supabase.from("live_games").select(HOST_GAME_COLUMNS).eq("id", initialGame.id).maybeSingle(),
@@ -96,6 +126,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       .select("player_id, option_index, option_indexes, is_correct, points")
       .eq("game_id", initialGame.id)
       .eq("question_index", nextGame.current_index);
+    if (request < requests.current.shown) return;
+    requests.current.shown = request;
     // Update everything in one go so the screen never mixes old and new data.
     setGame(nextGame);
     if (a.data) setAnswerSet({ index: nextGame.current_index, list: a.data as LiveAnswer[] });
@@ -173,14 +205,14 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       return;
     }
     // Browsers only allow audio after a click, so start on the first one.
-    const start = () => startMusic();
+    const start = () => startMusic(winter);
     start();
     window.addEventListener("pointerdown", start, { once: true });
     return () => {
       window.removeEventListener("pointerdown", start);
       stopMusic();
     };
-  }, [game.status]);
+  }, [game.status, winter]);
 
   const answering = game.status === "question" && ready && leadIn === 0;
   const isDouble = question?.points === 2 && question?.type !== "poll";
@@ -316,16 +348,19 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         setSoundEnabled(!soundEnabled());
       } else if ((e.key === "g" || e.key === "G") && showScoreboard) {
         toggleBoardView();
+      } else if (e.key === "r" || e.key === "R") {
+        toggleInteractive();
       }
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [primary, busy, addTime, game.status, showScoreboard, toggleBoardView]);
+  }, [primary, busy, addTime, game.status, showScoreboard, toggleBoardView, toggleInteractive]);
 
   async function hostAgain() {
     if (!game.quiz_id) return;
     setBusy(true);
     const { data, error } = await createClient().rpc("host_create_game", { p_quiz_id: game.quiz_id, p_time_limit: game.time_limit });
+    if (!error && game.theme) await createClient().rpc("host_set_theme", { p_game_id: data as string, p_theme: game.theme });
     setBusy(false);
     if (error) return setError(friendlyError(error));
     router.push(`/live/host/${data as string}`);
@@ -335,13 +370,14 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const poolSize = game.question_pool?.length ?? game.questions.length;
   const toggleClass = (on: boolean) =>
     cn(
-      "inline-flex h-10 items-center gap-2 rounded-lg border px-3 text-sm font-medium transition-colors",
-      on ? "border-indigo-400/50 bg-indigo-500/20 text-white" : "border-white/10 bg-white/[0.06] text-muted hover:text-white",
+      "inline-flex h-11 items-center gap-2 rounded-xl border-2 px-3.5 text-[15px] font-bold transition-colors",
+      on ? "border-lime-300 bg-lime-300/15 text-white" : "border-white/10 bg-white/[0.06] text-white/75 hover:text-white",
     );
 
   return (
-    <Stage>
-      <header className="flex h-16 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
+    <Stage theme={game.theme}>
+      <CheerLayer gameId={game.id} players={players} enabled={interactive && game.status !== "lobby"} />
+      <header className="flex h-16 festive:h-20 festive:pt-5 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
         <Brand light />
         <p className="hidden min-w-0 truncate text-sm font-medium text-muted md:block">{game.quiz_title}</p>
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -383,7 +419,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               variant="ghost"
               size="sm"
               onClick={() => {
-                if (window.confirm("Ta mbyll lojën për të gjithë?")) run("host_end_game", { p_game_id: game.id });
+                setConfirmEnd(true);
               }}
               disabled={busy}
             >
@@ -400,38 +436,74 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
           </Alert>
         )}
 
+        <ConfirmDialog
+          open={confirmEnd}
+          title="Ta mbyll lojën?"
+          description="Loja mbaron për të gjithë dhe shfaqet podiumi me pikët e deritanishme."
+          confirmLabel="Mbyll lojën"
+          loading={busy}
+          onCancel={() => setConfirmEnd(false)}
+          onConfirm={async () => {
+            await run("host_end_game", { p_game_id: game.id });
+            setConfirmEnd(false);
+          }}
+        />
+
         {/* ---------------- Lobby ---------------- */}
         {game.status === "lobby" && (
-          <div className="flex flex-1 flex-col items-center">
-            <div className="w-full max-w-4xl rounded-3xl border border-white/10 bg-white/[0.04] p-6 text-center shadow-2xl shadow-indigo-950/40 backdrop-blur sm:p-10">
-              <div className="flex flex-col items-center gap-8 md:flex-row md:justify-center md:gap-12">
-                <div>
-                  <p className="text-lg text-white/80">
-                    Shko te <span className="rounded-lg bg-white px-2.5 py-1 font-display font-bold text-ink">{joinUrl}</span>
-                  </p>
-                  <p className="mt-8 font-display text-lg font-semibold text-lime-300">Kodi i lojës</p>
-                  <p className="mt-1 font-display text-7xl font-bold tracking-[0.12em] tabular-nums text-white sm:text-8xl">{game.code}</p>
-                  {game.locked && (
-                    <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-sm font-medium text-amber-300 ring-1 ring-inset ring-amber-500/30">
-                      <Lock className="h-3.5 w-3.5" aria-hidden /> E kyçur: askush i ri nuk mund të hyjë
-                    </p>
+          <div className="flex flex-1 flex-col gap-4">
+            <section className="rounded-[32px] border-2 border-white/10 bg-ink/50 p-5 shadow-2xl shadow-black/20 sm:p-6">
+              <div className="flex flex-col items-center gap-6 lg:flex-row lg:justify-between">
+                <div className="flex flex-col items-center gap-6 sm:flex-row sm:gap-8">
+                  {origin && (
+                    <JoinQrCode url={`${origin}/join?code=${game.code}`} size={176} />
                   )}
-                </div>
-                {origin && (
-                  <div className="flex flex-col items-center gap-2">
-                    <JoinQrCode url={`${origin}/join?code=${game.code}`} />
-                    <p className="font-bold text-white/70">ose skano kodin</p>
+                  <div className="text-center sm:text-left">
+                    <p className="text-lg text-white/85">
+                      Skano kodin, ose shko te <span className="whitespace-nowrap rounded-lg bg-white px-2.5 py-1 font-display font-bold text-ink">{joinUrl}</span>
+                    </p>
+                    <p className="mt-4 font-display text-lg font-semibold text-lime-300">Kodi i lojës</p>
+                    <p className="font-display text-7xl font-bold leading-none tracking-[0.1em] tabular-nums text-white xl:text-8xl">{game.code}</p>
+                    {game.locked && (
+                      <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-[#2a1800]">
+                        <Lock className="h-3.5 w-3.5" aria-hidden /> E kyçur: askush i ri nuk mund të hyjë
+                      </p>
+                    )}
                   </div>
-                )}
+                </div>
+                <div className="flex shrink-0 flex-col items-center gap-3">
+                  <FestiveGreeting className="font-display text-lg font-semibold text-[#ffd23f]" />
+                  <Button variant="accent" size="lg" className="h-16 px-10 text-2xl" onClick={start} loading={busy} disabled={players.length === 0}>
+                    {!busy && <Play className="h-6 w-6 fill-current" aria-hidden />} Fillo lojën
+                  </Button>
+                  <button type="button" className={toggleClass(showOptions)} aria-expanded={showOptions} onClick={() => setShowOptions((o) => !o)}>
+                    <SlidersHorizontal className="h-4 w-4" aria-hidden /> Cilësimet
+                  </button>
+                </div>
               </div>
-              <div className="mt-10 flex flex-wrap items-center justify-center gap-2 border-t border-white/[0.08] pt-8">
-                <label className="inline-flex items-center gap-2 text-sm text-muted">
+              {showOptions && (
+              <div className="mt-5 flex animate-enter flex-wrap items-center justify-center gap-2.5 border-t-2 border-white/10 pt-5">
+                <label className="inline-flex items-center gap-2 text-[15px] font-bold text-white/80">
+                  <Palette className="h-4 w-4" aria-hidden /> Tema
+                  <select
+                    value={game.theme ?? ""}
+                    onChange={(e) => run("host_set_theme", { p_game_id: game.id, p_theme: e.target.value || null })}
+                    disabled={busy}
+                    className="h-11 rounded-xl border-2 border-white/10 bg-white/[0.06] px-2 text-fg"
+                    title="Pamja e lojës në ekran dhe në telefona"
+                  >
+                    <option value="">Sipas stinës</option>
+                    <option value="winter">Festat e dimrit</option>
+                    <option value="classic">Klasike</option>
+                  </select>
+                </label>
+                <label className="inline-flex items-center gap-2 text-[15px] font-bold text-white/80">
                   <Timer className="h-4 w-4" aria-hidden /> Koha bazë
                   <select
                     value={game.time_limit}
                     onChange={(e) => setOption({ p_time_limit: Number(e.target.value) })}
                     disabled={busy}
-                    className="h-10 rounded-lg border border-white/10 bg-white/[0.06] px-2 text-fg"
+                    className="h-11 rounded-xl border-2 border-white/10 bg-white/[0.06] px-2 text-fg"
                     title="Për pyetjet që nuk kanë kohën e tyre"
                   >
                     {[...new Set([...TIME_LIMITS, game.time_limit])].sort((x, y) => x - y).map((t) => (
@@ -441,13 +513,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     ))}
                   </select>
                 </label>
-                <label className="inline-flex items-center gap-2 text-sm text-muted">
+                <label className="inline-flex items-center gap-2 text-[15px] font-bold text-white/80">
                   <ListOrdered className="h-4 w-4" aria-hidden /> Pyetjet
                   <select
                     value={game.question_pool && game.questions.length < game.question_pool.length ? game.questions.length : ""}
                     onChange={(e) => run("host_set_question_count", { p_game_id: game.id, p_count: e.target.value ? Number(e.target.value) : null })}
                     disabled={busy}
-                    className="h-10 rounded-lg border border-white/10 bg-white/[0.06] px-2 text-fg"
+                    className="h-11 rounded-xl border-2 border-white/10 bg-white/[0.06] px-2 text-fg"
                     title="Luaj vetëm disa pyetje të zgjedhura rastësisht"
                   >
                     <option value="">Të gjitha ({poolSize})</option>
@@ -486,48 +558,14 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 >
                   <Shuffle className="h-4 w-4" aria-hidden /> Përziej përgjigjet
                 </button>
+                <button type="button" className={toggleClass(interactive)} aria-pressed={interactive} onClick={toggleInteractive} title="Lëvizjet dhe reagimet nga telefonat (R)">
+                  <Smile className="h-4 w-4" aria-hidden /> Lëvizjet dhe reagimet
+                </button>
               </div>
-              <div className="mt-6 flex justify-center">
-                <Button variant="accent" size="lg" className="h-14 px-10 text-xl" onClick={start} loading={busy} disabled={players.length === 0}>
-                  {!busy && <Play className="h-5 w-5 fill-current" aria-hidden />} Fillo lojën
-                </Button>
-              </div>
-              {players.length === 0 && (
-                <p className="mt-4 inline-flex items-center gap-2 text-sm text-muted">
-                  <span className="relative flex h-2 w-2">
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-indigo-400 opacity-60" />
-                    <span className="relative inline-flex h-2 w-2 rounded-full bg-indigo-400" />
-                  </span>
-                  Në pritje të lojtarëve…
-                </p>
               )}
-            </div>
+            </section>
 
-            <div className="mt-10 w-full max-w-3xl">
-              <h2 className="mb-4 flex items-center gap-2 text-sm font-semibold text-muted">
-                <Users className="h-4 w-4 text-muted" aria-hidden /> {players.length} {players.length === 1 ? "lojtar" : "lojtarë"}
-              </h2>
-              <div className="flex flex-wrap gap-2">
-                {players.map((p) => (
-                  <span
-                    key={p.id}
-                    className="group inline-flex animate-pop-in items-center gap-1 rounded-2xl bg-white py-2 pl-4 pr-1.5 font-display text-lg font-semibold text-ink shadow-[0_4px_0_0_rgb(0_0_0/0.25)]"
-                  >
-                    {p.avatar && <span className="-ml-1 text-2xl leading-none" aria-hidden>{p.avatar}</span>}
-                    {p.nickname}
-                    <button
-                      type="button"
-                      onClick={() => run("host_kick_player", { p_player_id: p.id })}
-                      className="rounded-full p-1 text-ink/40 transition hover:bg-red-100 hover:text-red-600"
-                      aria-label={`Largo ${p.nickname}`}
-                      title="Largo lojtarin"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </span>
-                ))}
-              </div>
-            </div>
+            <Playground gameId={game.id} players={players} interactive={interactive} onKick={(id) => run("host_kick_player", { p_player_id: id })} />
           </div>
         )}
 
@@ -657,7 +695,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   ))}
                 </div>
               ) : (
-                <div className="flex-1" />
+                <AnsweredCrowd players={players} answers={answers} />
               )}
             </div>
 
@@ -731,7 +769,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               </button>
             </div>
             {boardView === "race" ? (
-              <div className="mt-10 flex w-full justify-center">
+              <div className="mt-9 flex w-full justify-center">
                 <RaceTrack
                   finishScore={finishScore}
                   more={Math.max(0, players.length - 8)}
@@ -771,7 +809,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             </ol>
             )}
             {players.length === 0 && <p className="mt-8 text-muted">Nuk ka mbetur asnjë lojtar.</p>}
-            <div className="mt-8 animate-fade-in [animation-delay:900ms]">
+            <div className="mt-5 animate-fade-in [animation-delay:900ms]">
               <Button variant="accent" size="lg" onClick={next} loading={busy}>
                 Pyetja tjetër {!busy && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
               </Button>
@@ -783,9 +821,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {game.status === "finished" && (
           <div className="flex flex-1 flex-col items-center">
             {podiumStep >= 3 && players.length > 0 && <Confetti />}
+            {podiumStep >= 3 && players.length > 0 && winter && <Fireworks />}
             <p className="animate-enter font-display text-lg font-semibold text-lime-300">Loja mbaroi!</p>
             <h1 className="mt-1 animate-enter text-5xl font-bold text-white [animation-delay:100ms]">Podiumi</h1>
-            <p className="mt-1 text-white/70">{game.quiz_title}</p>
+            <p className="mt-1 text-white/75">{game.quiz_title}</p>
+            {winter && <FestiveGreeting className="mt-2 font-display text-xl font-semibold text-[#ffd23f]" />}
 
             {players.length === 0 ? (
               <p className="mt-10 text-muted">Askush nuk e luajti këtë lojë.</p>
@@ -794,12 +834,12 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 <div className="mt-10 flex w-full max-w-2xl items-end justify-center gap-3 sm:gap-5">
                   {[1, 0, 2].map((place) => {
                     const p = players[place];
-                    if (!p) return <div key={place} className="flex-1" />;
+                    if (!p) return null;
                     const shown = podiumStep >= 3 - place;
                     const heights = ["h-52", "h-36", "h-28"];
                     const colors = ["bg-[#ffbf1f]", "bg-[#dcd3f0]", "bg-[#ff9a6b]"];
                     return (
-                      <div key={place} className="flex flex-1 flex-col items-center">
+                      <div key={place} className="flex max-w-56 flex-1 flex-col items-center">
                         <div
                           className={cn(
                             "motion-transition flex w-full flex-col items-center transition-all delay-300 duration-1000",
@@ -807,21 +847,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                             shown ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0",
                           )}
                         >
-                          {place === 0 && <Crown className="mb-1 h-8 w-8 text-amber-400" aria-hidden />}
-                          {p.avatar && <span className="mb-1 text-5xl leading-none drop-shadow-[0_4px_0_rgb(0_0_0/0.25)] sm:text-6xl" aria-hidden>{p.avatar}</span>}
+                          {place === 0 && <Crown className="mb-2 h-9 w-9 fill-[#ffbf1f] text-[#ffbf1f]" aria-hidden />}
+                          {p.avatar && (
+                            <span className={cn("block", place === 0 ? "w-24 sm:w-32" : "w-20 sm:w-24", shown && "arms-up")}>
+                              <Animal avatar={p.avatar} body mood="happy" className={cn("block h-auto w-full", shown && "animate-party")} />
+                            </span>
+                          )}
                           <p className="w-full truncate text-center font-display text-xl font-bold text-white sm:text-2xl">{p.nickname}</p>
                           <p className="font-bold tabular-nums text-white/70">{p.score} pikë</p>
                         </div>
                         <div
                           className={cn(
-                            "motion-transition mt-2 flex w-full items-start justify-center rounded-t-2xl pt-3 font-display text-4xl font-bold text-ink shadow-[inset_0_-8px_0_0_rgb(0_0_0/0.12)] transition-all duration-1000",
+                            "motion-transition relative mt-2 flex w-full items-start justify-center overflow-hidden rounded-t-2xl pt-3 font-display text-4xl font-bold text-ink shadow-[inset_0_-8px_0_0_rgb(0_0_0/0.12)] transition-all duration-1000",
                             "ease-[cubic-bezier(0.22,1,0.36,1)]",
                             shown ? heights[place] : "h-4",
-                            colors[place],
+                            winter ? ["bg-[#e3263a]", "bg-[#1a8f55]", "bg-[#3b82f6]"][place] : colors[place],
                           )}
                         >
+                          {/* In winter the podium is three wrapped gifts. */}
+                          {winter && <span aria-hidden className="absolute inset-y-0 left-1/2 w-8 -translate-x-1/2 bg-[#ffe9b0]" />}
+                          {winter && <span aria-hidden className="absolute inset-x-0 top-16 h-5 bg-[#ffe9b0]" />}
                           {shown && (
-                            <span className="animate-pop-in [animation-delay:500ms]">{place + 1}</span>
+                            <span className={cn("relative animate-pop-in [animation-delay:500ms]", winter && "-mt-1 flex h-12 w-12 items-center justify-center rounded-full bg-white text-3xl")}>{place + 1}</span>
                           )}
                         </div>
                       </div>
@@ -838,10 +885,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                         style={{ animationDelay: `${600 + i * 100}ms` }}
                       >
                         <span className="w-6 text-center font-semibold text-muted">{i + 4}</span>
-                        <span className="min-w-0 flex-1 truncate">
-                          {p.avatar && <span className="mr-1.5" aria-hidden>{p.avatar}</span>}
-                          {p.nickname}
-                        </span>
+                        <PlayerAvatar avatar={p.avatar} nickname={p.nickname} size="sm" />
+                        <span className="min-w-0 flex-1 truncate">{p.nickname}</span>
                         <span className="font-semibold tabular-nums">{p.score}</span>
                       </li>
                     ))}
@@ -859,10 +904,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   {!busy && <RotateCcw className="h-4 w-4" aria-hidden />} Luaj përsëri
                 </Button>
               )}
-              <Link href={`/reports/${game.id}`} className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
+              <Link href={`/reports/${game.id}`} className={buttonClasses("secondary")}>
                 <BarChart3 className="h-4 w-4" aria-hidden /> Shiko raportin
               </Link>
-              <Link href="/dashboard" className="inline-flex h-9 items-center gap-2 rounded-lg border border-white/10 bg-white/[0.06] px-4 text-sm font-medium text-white hover:bg-white/10">
+              <Link href="/dashboard" className={buttonClasses("secondary")}>
                 <LayoutDashboard className="h-4 w-4" aria-hidden /> Kryefaqja
               </Link>
             </div>
@@ -870,10 +915,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
 
         {game.status !== "finished" && game.status !== "lobby" && (
-          <p className="mt-6 hidden text-center text-xs text-muted/70 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda · G gara/lista · F ekran i plotë · M pa zë</p>
+          <p className="mt-4 hidden text-center text-[13px] text-white/60 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda · G gara/lista · R reagimet · F ekran i plotë · M pa zë</p>
         )}
       </main>
     </Stage>
+  );
+}
+
+/** Fills the stage while the class thinks: each animal hops in once it has answered. */
+function AnsweredCrowd({ players, answers }: { players: LivePlayer[]; answers: LiveAnswer[] }) {
+  const done = new Set(answers.map((a) => a.player_id));
+  const here = players.filter((p) => done.has(p.id));
+  const shown = here.slice(0, 24);
+  return (
+    <div className={cn("flex min-h-28 flex-1 flex-wrap content-end items-end justify-center gap-y-1 self-stretch pb-1", shown.length > 12 ? "calm gap-x-1" : "gap-x-3")} aria-hidden>
+      {shown.map((p) => (
+        <span key={p.id} className={cn("flex animate-pop-in flex-col items-center", shown.length <= 8 ? "w-24" : shown.length <= 12 ? "w-20" : "w-16")}>
+          {p.avatar ? <Animal avatar={p.avatar} body mood="happy" className={cn("block h-auto animate-idle-bob", shown.length > 12 ? "w-9" : "w-[78%]")} /> : <PlayerAvatar nickname={p.nickname} size="md" />}
+          <span className={cn("max-w-full truncate font-display font-semibold text-white/90", shown.length > 12 ? "text-[11px]" : "text-sm")}>{p.nickname}</span>
+        </span>
+      ))}
+      {here.length > shown.length && <span className="font-display text-lg font-bold text-white/80">+{here.length - shown.length}</span>}
+    </div>
   );
 }
 

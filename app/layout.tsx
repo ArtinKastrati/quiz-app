@@ -20,8 +20,9 @@ export const viewport: Viewport = {
   ],
 };
 
-// Applies the saved theme before first paint to avoid a flash.
-const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}})();`;
+// Applies the saved theme (and the holiday look, see lib/season.ts) before
+// first paint to avoid a flash.
+const themeScript = `(function(){try{var t=localStorage.getItem('theme');if(t==='dark'||(!t&&window.matchMedia('(prefers-color-scheme: dark)').matches)){document.documentElement.classList.add('dark')}}catch(e){}try{var d=new Date();if((d.getMonth()===11||(d.getMonth()===0&&d.getDate()<=10))&&localStorage.getItem('quizzo-festive')!=='off'){document.documentElement.classList.add('festive')}}catch(e){}})();`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

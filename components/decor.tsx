@@ -1,4 +1,5 @@
 import { Cloud, Flower2, Heart, Moon, Star, Zap } from "lucide-react";
+import { StringLights, WinterBackdrop } from "@/components/festive/scenery";
 import { cn } from "@/lib/cn";
 
 const SHAPES = [
@@ -13,7 +14,7 @@ const SHAPES = [
 /** Floating, softly animated answer-icons used as playful background decoration. */
 export function FloatingShapes({ className, faint = false }: { className?: string; faint?: boolean }) {
   return (
-    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden", className)}>
+    <div aria-hidden className={cn("pointer-events-none absolute inset-0 overflow-hidden classic-only festive:hidden", className)}>
       {SHAPES.map(({ Icon, color, pos, size, rot, delay }, i) => (
         <span key={i} className={cn("absolute", pos, rot)}>
           <Icon
@@ -27,8 +28,11 @@ export function FloatingShapes({ className, faint = false }: { className?: strin
   );
 }
 
-/** Deep grape backdrop with soft light spots, used by the home page and live screens. */
-export function GrapeBackdrop({ className }: { className?: string }) {
+/**
+ * Deep grape backdrop with soft light spots, used by the home page and
+ * banners. During the holidays a snowy night takes its place.
+ */
+export function GrapeBackdrop({ className, scene = false }: { className?: string; scene?: boolean }) {
   return (
     <div
       aria-hidden
@@ -37,6 +41,11 @@ export function GrapeBackdrop({ className }: { className?: string }) {
         background:
           "radial-gradient(55% 50% at 15% 0%, rgb(138 77 251 / 0.55), transparent 70%), radial-gradient(45% 45% at 100% 100%, rgb(255 97 69 / 0.22), transparent 70%), radial-gradient(35% 35% at 85% 10%, rgb(198 243 107 / 0.12), transparent 70%), #1f0b4d",
       }}
-    />
+    >
+      <div className="festive-only absolute inset-0 hidden festive:block">
+        <WinterBackdrop scene={scene} />
+        <StringLights />
+      </div>
+    </div>
   );
 }

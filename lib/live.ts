@@ -62,6 +62,8 @@ export interface HostGame {
   question_pool?: LiveQuestion[] | null;
   /** Players get random nicknames (migration 0010). */
   random_names?: boolean;
+  /** Look of the game; null follows the season (migration 0012). */
+  theme?: "classic" | "winter" | null;
 }
 
 export interface LivePlayer {
@@ -91,6 +93,8 @@ export interface PlayerState {
   mode: GameMode;
   ends_at: string | null;
   quiz_title: string;
+  /** The host's theme; null follows the season (migration 0012). */
+  theme?: "classic" | "winter" | null;
   status: LiveStatus;
   current_index: number;
   total_questions: number;

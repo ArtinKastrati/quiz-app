@@ -7,6 +7,8 @@ import { quizToJson, quizToRows } from "../lib/export";
 import { draftToPayload, validateDraft } from "../lib/quiz";
 import { parseQuestionsText, TEXT_IMPORT_EXAMPLE } from "../lib/import/text";
 import { computeAwards, liveBadges } from "../lib/awards";
+import { ITEMS, SLOTS, canWear, drawGift, earnsGift, encodeLook, itemKey, parseLook, plainLook, randomLook, rareItems } from "../lib/outfits";
+import { festiveGreeting, isFestiveSeason, newYear } from "../lib/season";
 
 let failed = 0;
 function check(name: string, cond: boolean, extra?: unknown) {
@@ -144,6 +146,24 @@ console.log("class awards");
   const badges = liveBadges({ rank: 1, streak: 4, fastest: true, climbed: 2 }).map((b) => b.emoji).join("");
   check("live badges: crown, fire, lightning, rocket", badges === "👑🔥⚡🚀", badges);
   check("no badges for an ordinary round", liveBadges({ rank: 3, streak: 1, fastest: false, climbed: 1 }).length === 0);
+}
+
+console.log("outfits + season");
+{
+  check("a plain animal stays a plain emoji", encodeLook(plainLook("🦊")) === "🦊");
+  const look = { animal: "🐧", hat: "a", glasses: "5", neck: "0", bg: "3" };
+  check("an outfit survives saving", encodeLook(look) === "🐧~a503" && JSON.stringify(parseLook("🐧~a503")) === JSON.stringify(look), parseLook("🐧~a503"));
+  check("unknown items are dropped", JSON.stringify(parseLook("🐧~zz!")) === JSON.stringify(plainLook("🐧")), parseLook("🐧~zz!"));
+  check("item codes are unique in every slot", SLOTS.every((s) => new Set(ITEMS[s].map((i) => i.code)).size === ITEMS[s].length));
+  check("rare items only once won", !canWear("hat", "8", [], true) && canWear("hat", "8", ["hat:8"], false));
+  check("winter items only in season", canWear("hat", "1", [], true) && !canWear("hat", "1", [], false));
+  const looks = Array.from({ length: 300 }, () => randomLook([], false));
+  check("random outfits use only allowed items", looks.every((l) => SLOTS.every((s) => canWear(s, l[s], [], false))));
+  const all = rareItems().map((r) => itemKey(r.slot, r.item.code));
+  check("gifts never repeat and end when everything is won", drawGift(all) === null && itemKey(drawGift(all.slice(1))!.slot, drawGift(all.slice(1))!.item.code) === all[0]);
+  check("a gift for every third right answer in a row", [1, 2, 3, 4, 6].map((s) => earnsGift(true, s)).join() === "false,false,true,false,true" && !earnsGift(false, 3));
+  check("season: 1 December to 10 January", isFestiveSeason(new Date(2026, 11, 1)) && isFestiveSeason(new Date(2027, 0, 10)) && !isFestiveSeason(new Date(2027, 0, 11)) && !isFestiveSeason(new Date(2026, 10, 30)));
+  check("greetings welcome the right year", newYear(new Date(2026, 11, 19)) === 2027 && festiveGreeting(new Date(2027, 0, 2)).includes("2027") && festiveGreeting(new Date(2026, 11, 19)) === "Gëzuar Festat!");
 }
 
 console.log("download round trip");
