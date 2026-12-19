@@ -181,7 +181,7 @@ export function Playground({
                   style={now ? undefined : { animationDelay: `${-(i * 0.37) % 2.6}s` }}
                 >
                   {p.avatar ? (
-                    <Animal avatar={p.avatar} body mood={now?.act === "hit" ? "sad" : now || party ? "happy" : "idle"} className="block h-auto w-full" />
+                    <Animal avatar={p.avatar} view="body" mood={now?.act === "hit" ? "sad" : now || party ? "happy" : "idle"} className="block h-auto w-full" />
                   ) : (
                     <span className="flex aspect-square w-full items-center justify-center rounded-full bg-indigo-500 font-display text-3xl font-bold text-white">{p.nickname.charAt(0).toUpperCase()}</span>
                   )}

@@ -39,7 +39,7 @@ export function PlayerAvatar({
         style={avatar ? { background: BACKGROUNDS[parseLook(avatar).bg] } : undefined}
         aria-hidden
       >
-        {avatar ? <Animal avatar={avatar} mood={mood} className="h-[82%] w-[82%]" /> : <span className="text-[0.55em]">{nickname.trim().charAt(0).toUpperCase() || "?"}</span>}
+        {avatar ? <Animal avatar={avatar} mood={mood} view="bust" className="h-full w-full" /> : <span className="text-[0.55em]">{nickname.trim().charAt(0).toUpperCase() || "?"}</span>}
       </span>
       {badges.length > 0 && (
         <span

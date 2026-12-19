@@ -850,7 +850,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                           {place === 0 && <Crown className="mb-2 h-9 w-9 fill-[#ffbf1f] text-[#ffbf1f]" aria-hidden />}
                           {p.avatar && (
                             <span className={cn("block", place === 0 ? "w-24 sm:w-32" : "w-20 sm:w-24", shown && "arms-up")}>
-                              <Animal avatar={p.avatar} body mood="happy" className={cn("block h-auto w-full", shown && "animate-party")} />
+                              <Animal avatar={p.avatar} view="body" mood="happy" className={cn("block h-auto w-full", shown && "animate-party")} />
                             </span>
                           )}
                           <p className="w-full truncate text-center font-display text-xl font-bold text-white sm:text-2xl">{p.nickname}</p>
@@ -931,7 +931,7 @@ function AnsweredCrowd({ players, answers }: { players: LivePlayer[]; answers: L
     <div className={cn("flex min-h-28 flex-1 flex-wrap content-end items-end justify-center gap-y-1 self-stretch pb-1", shown.length > 12 ? "calm gap-x-1" : "gap-x-3")} aria-hidden>
       {shown.map((p) => (
         <span key={p.id} className={cn("flex animate-pop-in flex-col items-center", shown.length <= 8 ? "w-24" : shown.length <= 12 ? "w-20" : "w-16")}>
-          {p.avatar ? <Animal avatar={p.avatar} body mood="happy" className={cn("block h-auto animate-idle-bob", shown.length > 12 ? "w-9" : "w-[78%]")} /> : <PlayerAvatar nickname={p.nickname} size="md" />}
+          {p.avatar ? <Animal avatar={p.avatar} view="body" mood="happy" className={cn("block h-auto animate-idle-bob", shown.length > 12 ? "w-9" : "w-[78%]")} /> : <PlayerAvatar nickname={p.nickname} size="md" />}
           <span className={cn("max-w-full truncate font-display font-semibold text-white/90", shown.length > 12 ? "text-[11px]" : "text-sm")}>{p.nickname}</span>
         </span>
       ))}

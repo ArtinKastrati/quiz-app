@@ -41,28 +41,31 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
   }
 
   const rareTotal = rareItems().length;
-  const cell = "relative flex aspect-square items-center justify-center rounded-2xl p-1.5 transition";
+  const cell = "relative flex aspect-square items-center justify-center rounded-2xl p-1 transition";
   const on = "bg-indigo-100 ring-[3px] ring-inset ring-indigo-600";
   const off = "bg-[#f4effd] hover:bg-indigo-100";
 
   return (
     <div>
-      <div className="relative mx-auto h-36 w-36">
+      {/* The character stands on its own little stage, in its background. */}
+      <div className="relative">
         <button
           type="button"
           onClick={tickle}
-          className="block h-full w-full rounded-full shadow-[0_5px_0_0_rgb(29_17_53/0.18)]"
-          style={{ background: look.bg === "0" ? "#ece2ff" : BACKGROUNDS[look.bg] }}
+          className="relative flex h-44 w-full items-end justify-center overflow-hidden rounded-3xl shadow-[inset_0_-6px_0_0_rgb(29_17_53/0.12)]"
+          style={{ background: look.bg === "0" ? "linear-gradient(#efe6ff,#d5c1ff)" : BACKGROUNDS[look.bg] }}
           aria-label="Gudulise kafshën"
         >
-          <span key={pop} className={cn("block h-full w-full p-4 pt-6", pop > 0 && "animate-boing")}>
-            <Animal avatar={encodeLook(look)} mood={mood} className="h-full w-full" />
+          <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgb(255_255_255/0.65),transparent_60%)]" />
+          <span aria-hidden className="absolute -bottom-10 left-1/2 h-20 w-[85%] -translate-x-1/2 rounded-[50%] bg-white/45" />
+          <span key={pop} className={cn("relative mb-1.5 block h-[164px] origin-bottom", pop > 0 && "animate-boing", mood === "happy" && "arms-up")}>
+            <Animal avatar={encodeLook(look)} mood={mood} view="body" className="h-full w-auto" />
           </span>
         </button>
         <button
           type="button"
           onClick={() => change(randomLook(won, festive))}
-          className="absolute -right-3 bottom-0 flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-300 text-ink shadow-[0_4px_0_0_#4d7c0f] active:translate-y-0.5 active:shadow-none"
+          className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-300 text-ink shadow-[0_4px_0_0_#4d7c0f] active:translate-y-0.5 active:shadow-none"
           aria-label="Vishe rastësisht"
           title="Vishe rastësisht"
         >
@@ -70,7 +73,7 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
         </button>
       </div>
 
-      <div className="mt-4 grid grid-cols-5 gap-1 rounded-2xl bg-[#f4effd] p-1" role="tablist" aria-label="Dollapi">
+      <div className="mt-3 grid grid-cols-5 gap-1 rounded-2xl bg-[#f4effd] p-1" role="tablist" aria-label="Dollapi">
         {TABS.map(({ tab: t, label, icon: Icon }) => (
           <button
             key={t}
@@ -105,7 +108,7 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
                 onClick={() => change({ ...look, animal: a })}
                 className={cn(cell, look.animal === a ? on : off)}
               >
-                <Animal avatar={a} className="h-full w-full" />
+                <Animal avatar={a} className="h-full w-full p-0.5 pt-1.5" />
               </button>
             ))}
           </div>
@@ -132,8 +135,8 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
                     {tab === "bg" ? (
                       <span className={cn("h-full w-full rounded-xl", !open && "opacity-35")} style={{ background: BACKGROUNDS[item.code] }} aria-hidden />
                     ) : (
-                      <span className={cn("block h-full w-full", tab === "hat" && "px-1 pt-2.5", tab === "neck" && "pb-2", !open && "opacity-35 grayscale")}>
-                        <Animal avatar={encodeLook({ ...look, hat: "0", glasses: "0", neck: "0", bg: "0", [tab]: item.code })} className="h-full w-full" />
+                      <span className={cn("block h-full w-full overflow-hidden rounded-xl", !open && "opacity-35 grayscale")}>
+                        <Animal avatar={encodeLook({ ...look, hat: "0", glasses: "0", neck: "0", bg: "0", [tab]: item.code })} view={tab} className="h-full w-full" />
                       </span>
                     )}
                     {!open && (

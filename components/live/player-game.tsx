@@ -326,7 +326,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             <div className="relative mx-auto w-fit animate-pop-in">
               {state.rank === 1 && <Crown className="absolute -right-3 -top-3 z-10 h-10 w-10 rotate-12 fill-[#ffbf1f] text-[#b07d00]" aria-hidden />}
               <div className="arms-up h-44 w-32">
-                <Animal avatar={state.avatar} body mood="happy" className="h-full w-full" />
+                <Animal avatar={state.avatar} view="body" mood="happy" className="h-full w-full" />
               </div>
             </div>
           ) : (

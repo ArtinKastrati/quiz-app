@@ -47,8 +47,8 @@ export function GiftBox({ gameId, index, avatar, onWear }: { gameId: string; ind
   return (
     <div className="mx-auto mt-6 w-full max-w-sm animate-gift-open rounded-3xl bg-white p-5 text-center text-ink shadow-[0_6px_0_0_rgb(0_0_0/0.25)]" role="status">
       <p className="font-display text-[15px] font-bold text-[#b45309]">★ Send i rrallë ★</p>
-      <div className="mx-auto mt-3 h-28 w-28 rounded-full p-3 pt-5" style={{ background: look.bg === "0" ? "#ece2ff" : BACKGROUNDS[look.bg] }}>
-        <Animal avatar={encodeLook(look)} mood="happy" className="h-full w-full" />
+      <div className="mx-auto mt-3 h-32 w-32 rounded-full" style={{ background: look.bg === "0" ? "#ece2ff" : BACKGROUNDS[look.bg] }}>
+        <Animal avatar={encodeLook(look)} mood="happy" view="bust" className="h-full w-full" />
       </div>
       <p className="mt-3 font-display text-2xl font-bold">{gift.item.name}</p>
       {worn ? (

@@ -92,7 +92,7 @@ export function PhoneLobby({
           move?.move === "throw" && "arm-throw",
         )}
       >
-        <Animal avatar={avatar} body mood={move ? "happy" : "idle"} className="h-full w-full" />
+        <Animal avatar={avatar} view="body" mood={move ? "happy" : "idle"} className="h-full w-full" />
       </div>
       <h1 className="mt-2 text-3xl font-bold text-white">Je brenda, {nickname}!</h1>
       <p className="mt-1 text-white/80">Shiko ekranin e madh dhe luaj me kafshën tënde.</p>
