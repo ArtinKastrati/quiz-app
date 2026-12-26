@@ -21,7 +21,7 @@ const FEATURES = [
   { icon: Maximize, color: "bg-[#7432ee]", title: "Gati për klasën", text: "Ekran i plotë, tinguj, muzikë dhe kontroll me tastierë." },
   { icon: FileUp, color: "bg-[#ffbf1f]", title: "Importo me një klik", text: "Sill pyetjet nga Excel, CSV ose JSON dhe rregulloji menjëherë." },
   { icon: BarChart3, color: "bg-[#1f95f0]", title: "Raporte të qarta", text: "Shiko rezultatet për çdo nxënës e pyetje dhe eksportoji në Excel." },
-  { icon: Trophy, color: "bg-[#e8479d]", title: "Kafshë që vishen", text: "Kapele, syze e shalle. Tre përgjigje radhazi fitojnë një send të rrallë." },
+  { icon: Trophy, color: "bg-[#e8479d]", title: "Figura që vishen", text: "Kapele, syze e shalle. Tre përgjigje radhazi fitojnë një send të rrallë." },
 ];
 
 const SAMPLE = ["Tirana", "Durrësi", "Shkodra", "Vlora"];

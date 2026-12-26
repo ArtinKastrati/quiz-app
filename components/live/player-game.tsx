@@ -21,16 +21,19 @@ import { PlayerReview } from "./player-review";
 import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
 import { Explanation } from "@/components/quiz/explanation";
-import { AvatarReaction, PlayerAvatar, avatarLine } from "./avatar";
+import { AvatarReaction, PlayerAvatar, avatarLine, waitingLine } from "./avatar";
 import { CheerBar } from "./cheers";
 import { GiftBox } from "./gift-box";
 import { PhoneLobby } from "./phone-lobby";
 import { earnsGift, parseLook, saveLook } from "@/lib/outfits";
 import { liveBadges } from "@/lib/awards";
+import { ConnectionNotice, useConnection } from "./connection-notice";
+import { useWakeLock } from "./use-wake-lock";
 
-function Shell({ children, state, screen }: { children: React.ReactNode; state?: PlayerState | null; screen?: string }) {
+function Shell({ children, state, screen, lost = false }: { children: React.ReactNode; state?: PlayerState | null; screen?: string; lost?: boolean }) {
   return (
     <Stage theme={state?.theme}>
+      <ConnectionNotice lost={lost} />
       <header className="flex h-16 festive:h-20 festive:pt-5 items-center justify-between px-4">
         <Brand href="/join" light />
         <div className="flex items-center gap-2">
@@ -80,6 +83,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // The quickest round trip gives the most precise server clock.
   const bestTrip = useRef(Infinity);
 
+  const { lost, report } = useConnection();
+  // Not for challenges: those are played alone, over days.
+  useWakeLock(!!state && state.mode !== "challenge" && state.status !== "finished");
+
   const refresh = useCallback(async () => {
     if (!creds) return;
     const request = ++requests.current.sent;
@@ -88,6 +95,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
       const { data, error } = await createClient().rpc("player_state", { p_player_id: creds.player_id, p_token: creds.token });
       const after = Date.now();
       if (error) throw error;
+      report(true);
       const s = data as PlayerState;
       if (after - before <= bestTrip.current) {
         bestTrip.current = after - before;
@@ -100,10 +108,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
       if (isRemovedError(e)) {
         clearCredentials(gameId);
         setFatal("Mësuesi të largoi nga kjo lojë.");
-      }
+      } else report(false);
       // Network hiccups are retried by the next poll.
     }
-  }, [creds, gameId]);
+  }, [creds, gameId, report]);
 
   const ping = useLiveSync(gameId, refresh, 2000);
 
@@ -135,6 +143,12 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     window.setTimeout(() => buzz([60, 40, 60, 40, 220]), 550);
   }, [questionKey, state]);
 
+  // The last three seconds tick in the hand of whoever has not answered yet.
+  const hurry = state?.status === "question" && ready && leadIn === 0 && !state.my_answer && submitting === null && remaining > 0 && remaining <= 5;
+  useEffect(() => {
+    if (hurry && remaining <= 3) buzz(25);
+  }, [hurry, remaining]);
+
   // Sounds for the result of each question and the end of the game.
   const lastSound = useRef("");
   useEffect(() => {
@@ -143,7 +157,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     if (state.status === "reveal") {
       if (state.question?.type === "poll") return; // nothing right or wrong
       if (state.my_answer?.is_correct) {
-        sounds.correct();
+        sounds.correct(state.streak ?? 1);
         buzz([35, 60, 35]);
       } else {
         sounds.wrong();
@@ -275,11 +289,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Lobby ----------------
   if (state.status === "lobby" && challenge) {
     return (
-      <Shell state={state} screen={"challenge-lobby"}>
+      <Shell state={state} lost={lost} screen={"challenge-lobby"}>
         <Centered>
-          <div className="-rotate-6 rounded-3xl bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
-            <CalendarClock className="h-12 w-12" aria-hidden />
-          </div>
+          {state.avatar ? (
+            <Animal avatar={state.avatar} view="body" mood="happy" className="h-44 w-32 animate-pop-in" />
+          ) : (
+            <div className="-rotate-6 rounded-3xl bg-lime-300 p-5 text-ink shadow-[0_6px_0_0_#4d7c0f]">
+              <CalendarClock className="h-12 w-12" aria-hidden />
+            </div>
+          )}
           <h1 className="mt-7 text-4xl font-bold text-white">Përshëndetje, {state.nickname}!</h1>
           <p className="mt-2 font-display text-xl text-white/90">{state.quiz_title}</p>
           <p className="mt-3 max-w-sm text-white/70">
@@ -297,7 +315,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
 
   if (state.status === "lobby") {
     return (
-      <Shell state={state} screen={"lobby"}>
+      <Shell state={state} lost={lost} screen={"lobby"}>
         {state.avatar ? (
           <PhoneLobby gameId={gameId} playerId={creds.player_id} nickname={state.nickname} avatar={state.avatar} canDress={canDress} onWear={wear} />
         ) : (
@@ -320,7 +338,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   if (state.status === "finished") {
     const top3 = state.rank <= 3;
     return (
-      <Shell state={state} screen={"finished"}>
+      <Shell state={state} lost={lost} screen={"finished"}>
         <div className="pt-4 text-center">
           {state.avatar ? (
             <div className="relative mx-auto w-fit animate-pop-in">
@@ -396,7 +414,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Reveal: poll ----------------
   if (state.status === "reveal" && q.type === "poll") {
     return (
-      <Shell state={state} screen={`poll-${state.current_index}`}>
+      <Shell state={state} lost={lost} screen={`poll-${state.current_index}`}>
         {header}
         <Centered>
           <div className="w-full animate-pop-in rounded-[28px] bg-white/15 p-8 text-white shadow-[0_8px_0_0_rgb(0_0_0/0.25)]">
@@ -445,7 +463,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     const correctList = state.correct_indexes?.length ? state.correct_indexes : state.correct_index != null ? [state.correct_index] : [];
     const correctText = correctList.length ? correctList.map((i) => optionLabel(q.options[i])).join(", ") : null;
     return (
-      <Shell state={state} screen={`reveal-${state.current_index}`}>
+      <Shell state={state} lost={lost} screen={`reveal-${state.current_index}`}>
         {header}
         <Centered>
           <div
@@ -544,7 +562,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Get ready ----------------
   if (!mine && (!ready || leadIn > 0) && q.points === 2 && q.type !== "poll") {
     return (
-      <Shell state={state} screen={`ready-${state.current_index}`}>
+      <Shell state={state} lost={lost} screen={`ready-${state.current_index}`}>
         {header}
         <Centered>
           <div className="relative flex w-full flex-col items-center overflow-hidden rounded-[2rem] bg-gradient-to-b from-[#ffbf1f]/25 to-transparent px-4 py-8">
@@ -576,9 +594,10 @@ export function PlayerGame({ gameId }: { gameId: string }) {
 
   if (!mine && (!ready || leadIn > 0)) {
     return (
-      <Shell state={state} screen={`ready-${state.current_index}`}>
+      <Shell state={state} lost={lost} screen={`ready-${state.current_index}`}>
         {header}
         <Centered>
+          {state.avatar && <Animal avatar={state.avatar} view="body" mood="happy" className="mb-3 h-32 w-24 animate-pop-in" />}
           <p className="font-display text-2xl font-semibold text-lime-300">Bëhu gati!</p>
           {state.current_index + 1 === state.total_questions && state.total_questions > 1 && (
             <p className="mt-2 rounded-full bg-[#ff6145] px-4 py-1 font-display text-lg font-bold text-white">Pyetja e fundit!</p>
@@ -591,7 +610,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
             )
           )}
           <p className="mt-5 font-display text-2xl font-semibold text-white"><QuestionText text={q.text} /></p>
-          <div className="mt-10 flex h-28 w-28 animate-pop-in items-center justify-center rounded-full bg-white font-display text-6xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_rgb(0_0_0/0.3)] [animation-delay:250ms]">
+          <div className="mt-7 flex h-24 w-24 animate-pop-in items-center justify-center rounded-full bg-white font-display text-5xl font-bold tabular-nums text-ink shadow-[0_8px_0_0_rgb(0_0_0/0.3)] [animation-delay:250ms]">
             <span key={leadIn} className="animate-count">
               {ready ? leadIn : ""}
             </span>
@@ -604,32 +623,42 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // ---------------- Answer locked / time up ----------------
   if (mine || remaining <= 0 || notice) {
     return (
-      <Shell state={state} screen={`locked-${state.current_index}`}>
+      <Shell state={state} lost={lost} screen={`locked-${state.current_index}`}>
         {header}
         <Centered>
           {mine ? (
             <>
+              {state.avatar && (
+                <div className="mb-5 flex flex-col items-center">
+                  <span className="relative mb-4 animate-bubble rounded-2xl bg-white px-4 py-2 font-display text-lg font-bold leading-tight text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.2)] after:absolute after:-bottom-1.5 after:left-1/2 after:h-3 after:w-3 after:-translate-x-1/2 after:rotate-45 after:bg-white">
+                    {waitingLine(state.current_index, q.type === "poll")}
+                  </span>
+                  <div className="h-44 w-32 animate-pop-in">
+                    <Animal avatar={state.avatar} view="body" mood={q.type === "poll" ? "happy" : "think"} className="h-full w-full animate-idle-bob" />
+                  </div>
+                </div>
+              )}
               <div className="flex flex-wrap justify-center gap-3">
                 {(mine.option_indexes?.length ? mine.option_indexes : [mine.option_index]).map((i, n, all) => (
                   <div
                     key={i}
                     className={cn(
                       "flex animate-pop-in items-center justify-center rounded-3xl",
-                      all.length > 1 ? "h-20 w-20" : "h-28 w-28",
+                      state.avatar ? "h-14 w-14 rounded-2xl" : all.length > 1 ? "h-20 w-20" : "h-28 w-28",
                       ANSWER_STYLES[i].tile,
                       ANSWER_STYLES[i].text,
                     )}
                   >
-                    <AnswerIcon index={i} className="h-full w-full bg-transparent" iconClassName={all.length > 1 ? "h-10 w-10" : "h-14 w-14"} />
+                    <AnswerIcon index={i} className="h-full w-full bg-transparent" iconClassName={state.avatar ? "h-8 w-8" : all.length > 1 ? "h-10 w-10" : "h-14 w-14"} />
                   </div>
                 ))}
               </div>
-              <p className="mt-7 font-display text-3xl font-bold text-white">Përgjigja u dërgua!</p>
+              <p className="mt-5 font-display text-3xl font-bold text-white">Përgjigja u dërgua!</p>
               <p className="mt-1 text-lg text-white/70">Po presim të tjerët…</p>
             </>
           ) : (
             <>
-              <Hourglass className="h-14 w-14 text-white/70" aria-hidden />
+              {state.avatar ? <Animal avatar={state.avatar} view="body" mood="sad" className="h-44 w-32 animate-pop-in" /> : <Hourglass className="h-14 w-14 text-white/70" aria-hidden />}
               <p className="mt-5 font-display text-3xl font-bold text-white">{notice ?? "Koha mbaroi!"}</p>
             </>
           )}
@@ -640,7 +669,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
 
   // ---------------- Question ----------------
   return (
-    <Shell state={state} screen={`question-${state.current_index}`}>
+    <Shell state={state} lost={lost} screen={`question-${state.current_index}`}>
+      {hurry && <div aria-hidden className="pointer-events-none fixed hurry inset-0 z-30 shadow-[inset_0_0_60px_8px_rgb(255_97_69/0.75)]" />}
       {header}
       <h1 className="rounded-3xl bg-white p-5 text-center font-display text-2xl font-semibold leading-snug text-ink shadow-[0_5px_0_0_rgb(0_0_0/0.25)]">
         <QuestionText text={q.text} />
@@ -672,11 +702,14 @@ export function PlayerGame({ gameId }: { gameId: string }) {
               disabled={submitting !== null}
               aria-pressed={q.select_all ? picked : undefined}
               className={cn(
-                "motion-transition relative flex min-h-28 animate-pop-in flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center transition-[filter,box-shadow,transform] duration-300 active:translate-y-[4px] active:shadow-none disabled:opacity-60",
+                "motion-transition relative flex min-h-28 animate-pop-in flex-col items-center justify-center gap-2 rounded-3xl p-4 text-center transition-[filter,box-shadow,transform] duration-300 active:translate-y-[4px] active:shadow-none",
                 ANSWER_STYLES[i].tile,
                 ANSWER_STYLES[i].hover,
                 ANSWER_STYLES[i].text,
                 (submitting === i || picked) && "ring-4 ring-white",
+                // The tap shows at once: the others step back while it is sent.
+                submitting === i && "scale-[1.03]",
+                submitting !== null && submitting !== i && !picked && "scale-95 brightness-[0.45]",
                 q.select_all && picks.length > 0 && !picked && "brightness-[0.7]",
               )}
               style={{ animationDelay: `${80 + i * 70}ms` }}
@@ -692,11 +725,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                   {picked && <Check className="h-4 w-4" strokeWidth={4} />}
                 </span>
               )}
-              {submitting === i ? (
-                <Loader2 className="h-10 w-10 animate-spin" aria-hidden />
-              ) : (
-                <AnswerIcon index={i} className="h-12 w-12 bg-transparent" iconClassName="h-10 w-10" />
-              )}
+              <AnswerIcon index={i} className="h-12 w-12 bg-transparent" iconClassName="h-10 w-10" />
               <span className="break-words font-display text-lg font-semibold sm:text-xl">{optionLabel(option)}</span>
             </button>
           );

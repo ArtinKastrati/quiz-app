@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { cn } from "@/lib/cn";
 import { parseLook } from "@/lib/outfits";
-import { Cape, Glasses, Hat, Neck } from "./clothes";
+import { Cape, Glasses, Hat, Neck, Wings } from "./clothes";
 import { BODY, FOOT_COLORS, SPECIES, pair, type Paint, type Species } from "./species";
 
-export type Mood = "idle" | "happy" | "sad" | "sleep";
+export type Mood = "idle" | "happy" | "sad" | "sleep" | "think";
 /**
  * head: only the head. bust: head and shoulders inside a circle the size of
  * the picture (hats stick out). body: standing on two feet. The rest are
@@ -44,8 +44,8 @@ function Eyes({ s, mood, fill }: { s: Species; mood: Mood; fill: string }) {
         <>
           {s.eyeball === "rim" && <ellipse cx={cx} cy={y} rx="9.6" ry="11" fill="#fff" />}
           <ellipse cx={cx} cy={y} rx={s.eyeball ? 8.2 : 8.8} ry={s.eyeball ? 9.4 : 10.8} fill={fill} />
-          <ellipse cx={cx - 2.6} cy={y - 3.8} rx="3.4" ry="3.9" fill="#fff" />
-          <circle cx={cx + 3.2} cy={y + 4.2} r="1.9" fill="#fff" opacity=".9" />
+          <ellipse cx={mood === "think" ? cx + 2.6 : cx - 2.6} cy={y - (mood === "think" ? 5 : 3.8)} rx="3.4" ry="3.9" fill="#fff" />
+          <circle cx={mood === "think" ? cx - 3 : cx + 3.2} cy={y + 4.2} r="1.9" fill="#fff" opacity=".9" />
           {mood === "sad" && <path d={`M${cx - 9} ${y + 6.5}q9 6 18 0`} stroke="#8fdcff" strokeWidth="3.4" fill="none" strokeLinecap="round" opacity=".95" />}
         </>
       )}
@@ -55,7 +55,7 @@ function Eyes({ s, mood, fill }: { s: Species; mood: Mood; fill: string }) {
   const browY = y - 15;
   return (
     <>
-      <g className={mood === "idle" ? "avatar-blink" : undefined} style={{ transformOrigin: `60px ${y}px` }}>
+      <g className={mood === "idle" || mood === "think" ? "avatar-blink" : undefined} style={{ transformOrigin: `60px ${y}px` }}>
         {one(60 - x, 1)}
         {one(60 + x, -1)}
       </g>
@@ -64,6 +64,15 @@ function Eyes({ s, mood, fill }: { s: Species; mood: Mood; fill: string }) {
           {pair(<path d={`M${60 - x - 8} ${browY + 2}q7 -1 13 -6`} fill="none" stroke={s.eyeball === "rim" ? "#312b49" : INK} strokeWidth="3.4" strokeLinecap="round" />)}
           <path d={`M${60 + x + 8} ${y + 11}c-5 7 -5 12 0 12s5 -5 0 -12z`} fill="#6fd0ff" stroke="#2b9fdc" strokeWidth="1.4" />
         </>
+      )}
+      {mood === "think" && (
+        <path
+          d={`M${60 - x - 7} ${browY}q6 -4 12 -2M${60 + x - 6} ${browY - 3}q6 -6 13 0`}
+          fill="none"
+          stroke={s.eyeball === "rim" ? "#312b49" : s.eyeball ? s.line : INK}
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
       )}
       {mood === "happy" && !s.eyeball && pair(<path d={`M${60 - x - 6} ${browY}q6 -5 12 -1`} fill="none" stroke={s.line} strokeWidth="2.6" strokeLinecap="round" opacity=".7" />)}
     </>
@@ -103,6 +112,7 @@ function Mouth({ s, mood }: { s: Species; mood: Mood }) {
   const y = s.nose === "big" ? 90 : s.mouth === "tiny" ? 85 : s.mouth === "wide" ? 80 : 84;
   if (mood === "sleep") return <ellipse cx="60" cy={y + 4} rx="4" ry="4.600" fill="#8c1f3f" />;
   if (mood === "sad") return <path d={`M51 ${y + 8}q9 -9 18 0`} {...line} />;
+  if (mood === "think") return <ellipse cx="63" cy={y + 4} rx="3.600" ry="3.200" fill="#8c1f3f" stroke={INK} strokeWidth="2.2" />;
   if (mood === "happy") {
     const w = s.mouth === "wide" ? 17 : s.mouth === "tiny" ? 8 : 11;
     const h = s.nose === "big" ? 8 : 14;
@@ -178,6 +188,7 @@ export function Animal({ avatar, mood = "idle", view = "head", className }: { av
         <g clipPath={view === "bust" ? url("bust") : undefined}>
           {view === "body" && <ellipse cx="60" cy="158" rx="37" ry="5" fill="#12082b" opacity=".2" />}
           {look.neck === "7" && <Cape id={id} />}
+          {look.neck === "b" && <Wings id={id} />}
           {s.tail?.(paint)}
           {!s.noLimbs && (
             <>

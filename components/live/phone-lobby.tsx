@@ -95,9 +95,9 @@ export function PhoneLobby({
         <Animal avatar={avatar} view="body" mood={move ? "happy" : "idle"} className="h-full w-full" />
       </div>
       <h1 className="mt-2 text-3xl font-bold text-white">Je brenda, {nickname}!</h1>
-      <p className="mt-1 text-white/80">Shiko ekranin e madh dhe luaj me kafshën tënde.</p>
+      <p className="mt-1 text-white/80">Shiko ekranin e madh dhe luaj me figurën tënde.</p>
 
-      <div className="mt-5 grid w-full grid-cols-2 gap-3" role="group" aria-label="Lëviz kafshën">
+      <div className="mt-5 grid w-full grid-cols-2 gap-3" role="group" aria-label="Lëviz figurën">
         {pad.map(({ move: m, label, icon: Icon, color }) => (
           <button
             key={m}

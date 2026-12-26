@@ -244,6 +244,82 @@ export function Hat({ code, id }: { code: string; id: string }) {
           <circle cx="-1.500" cy="-43.500" r="1.600" fill="#ffc9ce" />
         </>
       );
+    case "h": // Plis: the white felt cap
+      return (
+        <>
+          <Fill id={a} c={["#ffffff", "#ddd5c6"]} />
+          <path d="M-31 4C-34-16-26-35-10-39-4-42 4-42 10-39 26-35 34-16 31 4 12 12-12 12-31 4z" fill={A} {...line("#8d8371", 2.400)} />
+          <path d="M-20-12c2-9 7-16 14-19" fill="none" {...line("#fff", 5)} opacity=".95" />
+          <path d="M-30-1C-12 7 12 7 30-1" fill="none" {...line("#a89f8c", 1.800)} opacity=".7" />
+          <path d="M14-27h.1M21-16h.1M6-18h.1M-2-28h.1M16-6h.1M-9-6h.1" {...line("#c9bfae", 2.200)} />
+        </>
+      );
+    case "i": // Pirate
+      return (
+        <>
+          <Fill id={a} c={["#4a4170", "#17112b"]} />
+          <path d="M-48 6C-40-6-32-14-25-28c10-14 40-14 50 0C32-14 40-6 48 6 22-7-22-7-48 6z" fill={A} {...line("#0b0717")} />
+          <path d="M-45 3C-22-9 22-9 45 3" fill="none" {...line(GOLD_LINE, 4.600)} />
+          <path d="M-45 3C-22-9 22-9 45 3" fill="none" {...line("#ffcb33", 2.600)} />
+          <path d="M-11-12l22-8M-11-20l22 8" {...line("#efe9ff", 3.600)} />
+          <path d="M0-31c7 0 10 5 9 10 0 3-2 4-4 5v3H-5v-3c-2-1-4-2-4-5-1-5 2-10 9-10z" fill="#fff" {...line("#0b0717", 1.600)} />
+          <path d="M-3.500-21.500h.1M3.500-21.500h.1" {...line("#17112b", 4.400)} />
+        </>
+      );
+    case "j": // Viking
+      return (
+        <>
+          <Fill id={a} c={["#dfe7f7", "#8090b4"]} />
+          <Fill id={b} c={["#fffbe9", "#e3c48c"]} />
+          {[1, -1].map((k) => (
+            <path key={k} transform={`scale(${k} 1)`} d="M24-12c12 1 19-7 17-24 12 8 16 27 5 37-6 6-15 7-21 4z" fill={B} {...line("#7a5a22")} />
+          ))}
+          <path d="M-31 3c-3-46 65-46 62 0z" fill={A} {...line("#3f4d70")} />
+          <path d="M-20-12q4-13 14-17" fill="none" {...line("#fff", 4)} opacity=".85" />
+          <path d="M-6-33h12l2 34H-8z" fill="#ffcb33" {...line(GOLD_LINE, 2)} />
+          <path d="M-33-7c20-7 46-7 66 0v11c-20-6-46-6-66 0z" fill="#ffcb33" {...line(GOLD_LINE, 2)} />
+          <path d="M-25-3h.1M-13-5h.1M0-5.500h.1M13-5h.1M25-3h.1" {...line(GOLD_LINE, 4.400)} />
+        </>
+      );
+    case "k": // Propeller cap
+      return (
+        <>
+          <path d="M-31 4c-3-46 65-46 62 0z" fill="#ffd23f" {...line("#1b1530")} />
+          <path d="M-31 4C-32-16-20-30 0-31-10-22-13-8-13 4z" fill="#ff4f5e" />
+          <path d="M31 4C32-16 20-30 0-31 10-22 13-8 13 4z" fill="#2f8fe8" />
+          <path d="M-13 4C-13-8-10-22 0-31 10-22 13-8 13 4" fill="none" {...line("#1b1530", 1.800)} opacity=".55" />
+          <path d="M-31 4c-3-46 65-46 62 0z" fill="none" {...line("#1b1530")} />
+          <path d="M-22-10q4-10 12-14" fill="none" {...line("#fff", 3.400)} opacity=".75" />
+          <path d="M-33 3c20-8 46-8 66 0 3 3 1 7-3 7C10 5-10 5-30 10c-4 0-6-4-3-7z" fill="#5fd06a" {...line("#1b1530")} />
+          <path d="M0-31v-9" {...line("#1b1530", 5)} />
+          <g className="avatar-propeller">
+            <path d="M0-43c-10-8-24-8-30-2 6 6 20 7 30 2zM0-43c10-8 24-8 30-2-6 6-20 7-30 2z" fill="#ff8a3d" {...line("#1b1530", 2)} />
+          </g>
+          <circle cy="-43" r="4" fill="#ffd23f" {...line("#1b1530", 1.800)} />
+        </>
+      );
+    case "l": // Ninja band
+      return (
+        <>
+          <Fill id={a} c={["#ff5a64", "#b3122b"]} />
+          <path d="M35-1c10-2 17-8 21-16 2 7 1 13-3 18 5 0 9 2 12 6-9 4-20 3-29-2z" fill={A} {...line("#7d0a1c")} />
+          <path d="M-37 1C-22-11 22-11 37 1l2 10C22-1-22-1-39 11z" fill={A} {...line("#7d0a1c")} />
+          <rect x="-15" y="-11" width="30" height="14" rx="4" fill="#dfe7f7" {...line("#3f4d70", 2)} />
+          <path d="M0-10l1.800 4.200L6-4 1.800-2.200 0 2l-1.800-4.200L-6-4l4.200-1.800z" fill="#3f4d70" />
+          <path d="M-10-7h.1M10-7h.1" {...line("#3f4d70", 2.600)} />
+        </>
+      );
+    case "m": // Burning hair
+      return (
+        <>
+          <Fill id={a} c={["#ffb21f", "#f0361c"]} />
+          <Fill id={b} c={["#fff6a8", "#ffb21f"]} />
+          <g className="avatar-flame">
+            <path d="M-32 5c-8-14-5-27 4-37 0 7 2 11 6 14 0-16 7-27 20-36-1 11 3 17 9 23 1-5 1-9 0-13 13 8 19 19 17 32 4-3 6-6 7-10 7 10 7 20 1 28C15-2-15-2-32 5z" fill={A} {...line("#9c1d0a")} />
+            <path d="M-21 0c-4-8-2-15 3-21 1 5 3 8 7 9 0-9 4-16 11-21 0 8 3 12 8 16 2-2 3-4 3-7 7 7 9 15 7 23C6-4-9-4-21 0z" fill={B} />
+          </g>
+        </>
+      );
     default:
       return null;
   }
@@ -405,6 +481,41 @@ export function Glasses({ code, x, id }: { code: string; x: number; id: string }
           </g>
         </>
       );
+    case "b": // Eye patch
+      return (
+        <>
+          <path d="M-44-15C-20-20 20-22 44-6" fill="none" {...line("#0b0717", 4.400)} />
+          <g transform={`translate(${-x} 0)`}>
+            <path d="M-14-11c8-4 20-4 28 0 2 13-3 25-14 25S-16 2-14-11z" fill="#241a3d" {...line("#0b0717", 2.400)} />
+            <path d="M-8-6q4-2 9-2" fill="none" {...line("#a79ed1", 2.600)} opacity=".8" />
+          </g>
+        </>
+      );
+    case "c": // Diving mask
+      return (
+        <>
+          <Fill id={a} c={["#ffe15c", "#f59a1d"]} />
+          <path d="M36 8c12 4 15-4 14-16l-3-34" fill="none" {...line("#8a4a00", 11)} />
+          <path d="M36 8c12 4 15-4 14-16l-3-34" fill="none" {...line("#ffb52e", 6)} />
+          <path d="M47-40v-8" {...line("#e0304f", 9)} />
+          <path d="M-30-17h60c7 0 10 5 9 12-1 15-9 23-20 22-8 0-10-8-19-8s-11 8-19 8c-11 1-19-7-20-22-1-7 2-12 9-12z" fill={A} {...line("#8a4a00", 2.400)} />
+          <path d="M-29-11h58c3 0 5 2 5 6-1 11-7 16-14 16-7-1-9-8-20-8s-13 7-20 8c-7 0-13-5-14-16 0-4 2-6 5-6z" fill="#aeeaff" fillOpacity=".45" {...line("#8a4a00", 1.600)} />
+          <path d="M-27-7l-3 7M-20-8l-6 14M17-8l-4 9" {...line("#fff", 3)} opacity=".85" />
+        </>
+      );
+    case "d": // Lightning
+      return (
+        <>
+          <Fill id={a} c={["#7df3ff", "#5b4bff"]} />
+          {bridge("#2b1a9c")}
+          {both((k) => (
+            <g transform={`scale(${k} 1)`}>
+              <path d="M-15-6L12-17 7-5l11-1L-6 17l3-12-13 1z" fill={A} {...line("#2b1a9c", 2.600)} />
+              <path d="M-7-5L4-10" {...line("#fff", 3)} opacity=".9" />
+            </g>
+          ))}
+        </>
+      );
     default:
       return null;
   }
@@ -497,9 +608,62 @@ export function Neck({ code, id }: { code: string; id: string }) {
           </text>
         </>
       );
+    case "c":
+      return <Scarf id={id} colors={["#ff4a52", "#c8102e"]} dark="#5a0714" stripes="#1b1220" />;
+    case "9": // Flower garland
+      return (
+        <>
+          <path d="M-29-7C-20 18 20 18 29-7" fill="none" {...line("#1f6b2c", 5)} />
+          {[
+            [-28, -5, "#ff7ab8", "#b8246f"],
+            [-20, 6, "#ffd65c", "#c98a00"],
+            [-8, 12, "#ff7a5c", "#c23a1c"],
+            [28, -5, "#ff7ab8", "#b8246f"],
+            [20, 6, "#ffd65c", "#c98a00"],
+            [8, 12, "#ff7a5c", "#c23a1c"],
+          ].map(([fx, fy, color, dark]) => (
+            <g key={fx} transform={`translate(${fx} ${fy})`}>
+              {[0, 72, 144, 216, 288].map((r) => (
+                <ellipse key={r} cy="-4.800" rx="3.900" ry="4.500" fill={String(color)} {...line(String(dark), 1.300)} transform={`rotate(${r})`} />
+              ))}
+              <circle r="2.800" fill="#fff3b8" />
+            </g>
+          ))}
+        </>
+      );
+    case "a": // Camera
+      return (
+        <>
+          <Fill id={a} c={["#5c5280", "#1f1833"]} />
+          <path d="M-27-7L-13 18M27-7L13 18" {...line("#7a3f18", 4)} />
+          <path d="M-8 13l3-5H5l3 5z" fill="#6f6496" {...line("#0f0a1c", 2)} />
+          <rect x="-18" y="13" width="36" height="25" rx="6" fill={A} {...line("#0f0a1c", 2.400)} />
+          <circle cy="26" r="9" fill="#dfe7f7" {...line("#0f0a1c", 2)} />
+          <circle cy="26" r="5.500" fill="#2f8fe8" {...line("#0f0a1c", 1.600)} />
+          <circle cx="-2" cy="24" r="1.800" fill="#fff" />
+          <path d="M13 18h.1" {...line("#ff4f5e", 4)} />
+        </>
+      );
     default:
       return null;
   }
+}
+
+/** Angel wings, drawn behind the body like the cape. */
+export function Wings({ id }: { id: string }) {
+  return (
+    <>
+      <Fill id={`${id}wing`} c={["#ffffff", "#c9d9ff"]} />
+      {[0, 1].map((k) => (
+        <g key={k} transform={k ? "translate(120 0) scale(-1 1)" : undefined}>
+          <g className="avatar-wing">
+            <path d="M42 106C32 84 10 74-14 78c-3 8 0 14 5 18-6 2-7 9-2 14-4 4-3 11 4 13-1 6 4 11 12 10 4 6 12 6 18 1 10-2 17-12 19-28z" fill={`url(#${id}wing)`} {...line("#7f93cc", 2.600)} />
+            <path d="M-9 96c12-2 24 1 33 8M-11 110c12-3 22-1 32 4M-7 123c11-3 19-3 28-1" fill="none" {...line("#9db0e6", 2.200)} />
+          </g>
+        </g>
+      ))}
+    </>
+  );
 }
 
 /** The superhero cape, drawn behind the body in the character's coordinates. */

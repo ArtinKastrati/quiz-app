@@ -7,6 +7,7 @@ import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { Stage } from "./stage";
+import { availableAvatars } from "@/components/avatar/use-avatars";
 import { friendlyError } from "@/lib/errors";
 import { clearCredentials, loadCredentials, randomNickname, saveCredentials, type GameMode } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
@@ -51,7 +52,13 @@ export function JoinForm() {
   useEffect(() => {
     const mine = loadWon();
     setWon(mine);
-    setLook(loadLook(festive) ?? randomLook(mine, festive));
+    let here = true;
+    availableAvatars().then((animals) => {
+      if (here) setLook(loadLook(festive, animals) ?? randomLook(mine, festive, Math.random, animals));
+    });
+    return () => {
+      here = false;
+    };
   }, [festive]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);

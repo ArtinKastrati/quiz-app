@@ -55,7 +55,7 @@ import {
   type LiveAnswer,
   type LivePlayer,
 } from "@/lib/live";
-import { setSoundEnabled, soundEnabled, sounds, startMusic, stopMusic } from "@/lib/sound";
+import { onSoundChange, setSoundEnabled, soundEnabled, sounds, startMusic, startThinking, stopMusic } from "@/lib/sound";
 import { createClient } from "@/lib/supabase/client";
 import { QuestionText } from "@/components/quiz/question-text";
 import { Explanation } from "@/components/quiz/explanation";
@@ -71,6 +71,8 @@ import { useFestive } from "@/components/festive/use-festive";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CheerLayer } from "./cheers";
 import { Playground } from "./playground";
+import { ConnectionNotice, useConnection } from "./connection-notice";
+import { useWakeLock } from "./use-wake-lock";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
 
@@ -112,6 +114,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   // A slow reply must never overwrite a newer one.
   const requests = useRef({ sent: 0, shown: 0 });
+  const { lost, report } = useConnection();
+  useWakeLock(game.status !== "finished");
   const refresh = useCallback(async () => {
     const request = ++requests.current.sent;
     const supabase = createClient();
@@ -119,6 +123,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       supabase.from("live_games").select(HOST_GAME_COLUMNS).eq("id", initialGame.id).maybeSingle(),
       fetchPlayers(supabase, initialGame.id),
     ]);
+    report(!g.error);
     if (!g.data) return;
     const nextGame = g.data as HostGameRow;
     const a = await supabase
@@ -132,7 +137,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     setGame(nextGame);
     if (a.data) setAnswerSet({ index: nextGame.current_index, list: a.data as LiveAnswer[] });
     if (p.data) setPlayers(p.data as LivePlayer[]);
-  }, [initialGame.id]);
+  }, [initialGame.id, report]);
 
   const ping = useLiveSync(initialGame.id, refresh, 2000);
 
@@ -215,6 +220,18 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   }, [game.status, winter]);
 
   const answering = game.status === "question" && ready && leadIn === 0;
+  // Quiet music while the class thinks; it makes room for the last ticks.
+  const thinking = answering && remaining > 5;
+  useEffect(() => {
+    if (!thinking) return;
+    const begin = window.setTimeout(startThinking, 700);
+    const off = onSoundChange((on) => on && startThinking());
+    return () => {
+      window.clearTimeout(begin);
+      off();
+      stopMusic();
+    };
+  }, [thinking, game.current_index]);
   const isDouble = question?.points === 2 && question?.type !== "poll";
   useEffect(() => {
     if (game.status === "question" && leadIn > 0 && !isDouble) sounds.tick();
@@ -241,7 +258,9 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     const timers = [1, 2, 3].map((step) =>
       window.setTimeout(() => {
         setPodiumStep(step);
-        if (step === 3) sounds.fanfare();
+        if (step === 3) return sounds.fanfare();
+        sounds.place(step);
+        if (step === 2) sounds.drumroll(1.4);
       }, 600 + step * 1500),
     );
     return () => timers.forEach(window.clearTimeout);
@@ -258,6 +277,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   }, [answers, question]);
   const maxCount = Math.max(1, ...counts);
   const rightCount = answers.filter((a) => a.is_correct === true).length;
+  // Everyone here answered, and everyone was right.
+  const perfect = game.status === "reveal" && answersLoaded && question?.type !== "poll" && players.length > 1 && rightCount >= players.length;
+  useEffect(() => {
+    if (perfect) sounds.cheer();
+  }, [perfect, game.current_index]);
 
   // Rank each player had before this question, to show who moved up.
   const previousRank = useMemo(() => {
@@ -269,9 +293,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   // Earned badges on the scoreboard: leader, on fire, fastest right answer, big climb.
   const fastestId = useMemo(() => {
-    const right = answers.filter((a) => a.is_correct === true).sort((x, y) => y.points - x.points);
+    const right = answers.filter((a) => a.is_correct === true && a.points > 0).sort((x, y) => y.points - x.points);
     return right[0]?.player_id ?? null;
   }, [answers]);
+  const fastest = players.find((p) => p.id === fastestId);
   const badgesFor = useCallback(
     (p: LivePlayer, i: number) =>
       liveBadges({
@@ -376,6 +401,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   return (
     <Stage theme={game.theme}>
+      <ConnectionNotice lost={lost} />
       <CheerLayer gameId={game.id} players={players} enabled={interactive && game.status !== "lobby"} />
       <header className="flex h-16 festive:h-20 festive:pt-5 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
         <Brand light />
@@ -604,6 +630,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Question / reveal ---------------- */}
         {((game.status === "question" && ready && leadIn === 0) || (game.status === "reveal" && !showScoreboard)) && question && (
           <div key={`q-${game.current_index}`} className="flex flex-1 animate-fade-in flex-col">
+            {perfect && !showScoreboard && <Confetti count={60} />}
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <p className="font-display text-lg font-semibold text-white/80">
@@ -622,8 +649,18 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  {!poll && answersLoaded && (
-                    <span className="animate-enter rounded-full bg-white/10 px-3.5 py-1.5 font-display text-sm font-semibold text-white ring-1 ring-inset ring-white/15 [animation-delay:500ms]">
+                  {fastest && !poll && (
+                    <span className="hidden animate-enter items-center gap-2 rounded-full bg-ink/70 py-1 pl-1.5 pr-3.5 font-display text-sm font-semibold text-white ring-1 ring-inset ring-white/15 [animation-delay:900ms] md:inline-flex">
+                      <PlayerAvatar avatar={fastest.avatar} nickname={fastest.nickname} size="xs" />
+                      <span className="max-w-40 truncate">⚡ {fastest.nickname}, më i shpejti</span>
+                    </span>
+                  )}
+                  {perfect ? (
+                    <span className="animate-pop-in rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-3.5 py-1.5 font-display text-sm font-bold text-[#2a1800] [animation-delay:500ms]">
+                      Të gjithë e qëlluan! 🎉
+                    </span>
+                  ) : !poll && answersLoaded && (
+                    <span className="animate-enter rounded-full bg-ink/70 px-3.5 py-1.5 font-display text-sm font-semibold text-white ring-1 ring-inset ring-white/15 [animation-delay:500ms]">
                       {rightCount} nga {answers.length} e qëlluan
                     </span>
                   )}

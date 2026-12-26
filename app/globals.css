@@ -270,7 +270,17 @@ h3 {
 }
 .avatar-blink { animation: avatar-blink 4.6s step-end infinite; }
 /* Big crowds keep still faces, to stay light on classroom computers. */
-.calm .avatar-blink, .calm .avatar-scan, .calm .avatar-hover { animation: none; }
+.calm .avatar-blink, .calm .avatar-scan, .calm .avatar-hover, .calm .avatar-propeller, .calm .avatar-flame, .calm .avatar-wing, .calm .avatar-lamp { animation: none; }
+@keyframes avatar-propeller { 50% { transform: scaleX(-1); } }
+.avatar-propeller { transform-box: fill-box; transform-origin: center; animation: avatar-propeller 0.7s linear infinite; }
+@keyframes avatar-flame { 50% { transform: scale(0.95, 1.08) skewX(-3deg); } }
+.avatar-flame { transform-box: fill-box; transform-origin: bottom; animation: avatar-flame 0.7s ease-in-out infinite; }
+@keyframes avatar-wing { 50% { transform: rotate(-7deg); } }
+.avatar-wing { transform-origin: 42px 108px; animation: avatar-wing 1.8s ease-in-out infinite; }
+@keyframes hurry { 50% { opacity: 0.35; } }
+.hurry { animation: hurry 1s ease-in-out infinite; }
+@keyframes avatar-lamp { 50% { opacity: 0.55; } }
+.avatar-lamp { animation: avatar-lamp 1.6s ease-in-out infinite; }
 @keyframes avatar-hover {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-4px); }
@@ -398,7 +408,7 @@ h3 {
 
 @media (prefers-reduced-motion: reduce) {
   .snow, .sleigh, .firework { display: none; }
-  .avatar-blink, .avatar-hover, .avatar-scan, .light-group, .light-stars { animation: none !important; }
+  .avatar-blink, .avatar-hover, .avatar-scan, .avatar-propeller, .avatar-flame, .avatar-wing, .avatar-lamp, .hurry, .light-group, .light-stars { animation: none !important; }
   [class*="animate-"]:not(.animate-spin) { animation: none !important; }
   .motion-transition { transition: none !important; }
   .confetti-piece { display: none; }

@@ -2,15 +2,16 @@
 
 import { useState } from "react";
 import { Crown, Dices, Gift, Glasses as GlassesIcon, Lock, Palette, PawPrint, Ribbon } from "lucide-react";
-import { AVATARS } from "@/lib/avatars";
+import { AVATAR_NAMES } from "@/lib/avatars";
 import { cn } from "@/lib/cn";
 import { BACKGROUNDS, ITEMS, canWear, encodeLook, itemKey, randomLook, rareItems, type Look, type Slot } from "@/lib/outfits";
 import { buzz, sounds } from "@/lib/sound";
 import { Animal, type Mood } from "./animal";
+import { useAvatars } from "./use-avatars";
 
 type Tab = "animal" | Slot;
 const TABS: { tab: Tab; label: string; icon: typeof Crown }[] = [
-  { tab: "animal", label: "Kafsha", icon: PawPrint },
+  { tab: "animal", label: "Figura", icon: PawPrint },
   { tab: "hat", label: "Kapele", icon: Crown },
   { tab: "glasses", label: "Syze", icon: GlassesIcon },
   { tab: "neck", label: "Qafa", icon: Ribbon },
@@ -19,6 +20,7 @@ const TABS: { tab: Tab; label: string; icon: typeof Crown }[] = [
 
 /** The dressing room: pick an animal and dress it, with a live preview. */
 export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onChange: (look: Look) => void; won: readonly string[]; festive: boolean }) {
+  const animals = useAvatars();
   const [tab, setTab] = useState<Tab>("animal");
   const [mood, setMood] = useState<Mood>("idle");
   const [pop, setPop] = useState(0);
@@ -30,13 +32,14 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
     setPop((n) => n + 1);
     setMood("happy");
     window.setTimeout(() => setMood("idle"), 900);
-    sounds.lock();
+    if (next.animal !== look.animal) sounds.voice(next.animal);
+    else sounds.lock();
   }
   function tickle() {
     setPop((n) => n + 1);
     setMood("happy");
     window.setTimeout(() => setMood("idle"), 900);
-    sounds.giggle();
+    sounds.voice(look.animal);
     buzz(20);
   }
 
@@ -54,17 +57,18 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
           onClick={tickle}
           className="relative flex h-44 w-full items-end justify-center overflow-hidden rounded-3xl shadow-[inset_0_-6px_0_0_rgb(29_17_53/0.12)]"
           style={{ background: look.bg === "0" ? "linear-gradient(#efe6ff,#d5c1ff)" : BACKGROUNDS[look.bg] }}
-          aria-label="Gudulise kafshën"
+          aria-label={`Gudulise: ${AVATAR_NAMES[look.animal] ?? ""}`}
         >
           <span aria-hidden className="absolute inset-0 bg-[radial-gradient(circle_at_50%_45%,rgb(255_255_255/0.65),transparent_60%)]" />
           <span aria-hidden className="absolute -bottom-10 left-1/2 h-20 w-[85%] -translate-x-1/2 rounded-[50%] bg-white/45" />
           <span key={pop} className={cn("relative mb-1.5 block h-[164px] origin-bottom", pop > 0 && "animate-boing", mood === "happy" && "arms-up")}>
             <Animal avatar={encodeLook(look)} mood={mood} view="body" className="h-full w-auto" />
           </span>
+          <span className="absolute left-3 top-3 rounded-full bg-white/85 px-3 py-1 font-display text-[15px] font-bold leading-none text-ink">{AVATAR_NAMES[look.animal]}</span>
         </button>
         <button
           type="button"
-          onClick={() => change(randomLook(won, festive))}
+          onClick={() => change(randomLook(won, festive, Math.random, animals))}
           className="absolute bottom-3 right-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-lime-300 text-ink shadow-[0_4px_0_0_#4d7c0f] active:translate-y-0.5 active:shadow-none"
           aria-label="Vishe rastësisht"
           title="Vishe rastësisht"
@@ -97,14 +101,15 @@ export function AvatarStudio({ look, onChange, won, festive }: { look: Look; onC
 
       <div className="calm mt-2 h-[164px] overflow-y-auto overscroll-contain p-0.5">
         {tab === "animal" ? (
-          <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Kafsha jote">
-            {AVATARS.map((a) => (
+          <div className="grid grid-cols-5 gap-1.5" role="radiogroup" aria-label="Figura jote">
+            {animals.map((a) => (
               <button
                 key={a}
                 type="button"
                 role="radio"
                 aria-checked={look.animal === a}
-                aria-label={`Kafsha ${a}`}
+                aria-label={AVATAR_NAMES[a]}
+                title={AVATAR_NAMES[a]}
                 onClick={() => change({ ...look, animal: a })}
                 className={cn(cell, look.animal === a ? on : off)}
               >

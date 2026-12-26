@@ -78,6 +78,10 @@ export function avatarLine(result: "right" | "wrong" | "none", opts: { index: nu
   return list[Math.abs(opts.index * 7 + 3) % list.length];
 }
 
+const WAITING = ["Hmm… a e qëllova?", "Gishtat kryq! 🤞", "Po më rreh zemra!", "Jam gati për përgjigjen!", "Kam besim te ti!"];
+/** What the character says after answering, until everyone has. */
+export const waitingLine = (index: number, poll: boolean) => (poll ? "Faleminderit për mendimin!" : WAITING[Math.abs(index * 3 + 1) % WAITING.length]);
+
 /** The player's animal reacting to their result: it jumps or wobbles and says something. */
 export function AvatarReaction({
   avatar,

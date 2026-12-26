@@ -68,9 +68,9 @@ The interface is in Albanian. This document is in English.
 
 ### Characters
 
-![The sixteen Quizzo characters](docs/images/characters.jpg)
+![The twenty-four Quizzo characters](docs/images/characters.jpg)
 
-- **Sixteen illustrated animals** that students dress in hats, glasses, neckwear and backgrounds. They blink, laugh, cry and fall asleep.
+- **Twenty-four illustrated characters**, from a fox to a robot, that students dress in hats, glasses, neckwear and backgrounds. They blink, laugh, cry and fall asleep.
 - **Gift boxes.** Every three right answers in a row win a rare item, remembered on the student's device.
 - **A playable lobby.** While the class gathers, phones make the animals jump, dance, spin and throw snowballs on the big screen. Together the taps light the Christmas tree or start the disco.
 - **Reactions.** Students send 👏 😂 😮 🔥 ❤️ between questions. The teacher can switch moves and reactions off.
@@ -88,7 +88,7 @@ The interface is in Albanian. This document is in English.
 ## Running a live game
 
 1. On a quiz card, or on a quiz in the public library, click **Nis lojën**, choose **Lojë live** and click **Hap lojën**. Put the lobby on a projector, and press **F** for full screen.
-2. Students scan the QR code, or open [quizzo-ks.vercel.app/join](https://quizzo-ks.vercel.app/join) and enter the 6-digit code. They pick a nickname and dress an animal.
+2. Students scan the QR code, or open [quizzo-ks.vercel.app/join](https://quizzo-ks.vercel.app/join) and enter the 6-digit code. They pick a nickname and dress a character.
 3. Open **Cilësimet** in the lobby to set the theme, the time per question, the number of questions, shuffling and random nicknames. Use **Kyç** to stop new players joining.
 4. Click **Fillo lojën**. The answer is revealed when time runs out, when everyone has answered, or when you click **Shfaq përgjigjen**.
 5. After each question, the big screen shows an answer chart and the race, while each student sees their result, points and rank.
@@ -206,6 +206,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 11 | [`0011_explanations_and_avatars.sql`](supabase/migrations/0011_explanations_and_avatars.sql) | Question explanations and player avatars |
 | 12 | [`0012_outfits_and_themes.sql`](supabase/migrations/0012_outfits_and_themes.sql) | Avatar outfits and game themes |
 | 13 | [`0013_public_library.sql`](supabase/migrations/0013_public_library.sql) | Public library, copies and reports |
+| 14 | [`0014_more_characters.sql`](supabase/migrations/0014_more_characters.sql) | Eight more characters |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -337,7 +338,7 @@ components/
   quiz/                    Editor, importer, quiz list, sharing, tags, printing
   live/                    Host and player screens, timer, effects
   library/                 Public library and the publish dialog
-  avatar/                  Drawn animals, their clothes and the dressing room
+  avatar/                  Drawn characters, their clothes and the dressing room
   festive/                 Winter holidays theme
   reports/                 Report view and exports
 lib/
@@ -349,7 +350,7 @@ lib/
   library.ts               Subjects, levels and filters of the public library
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0013)
+supabase/migrations/       SQL schema, policies and functions (0001–0014)
 public/templates/          Downloadable import templates
 docs/images/               Pictures used in this document
 scripts/                   Test suites

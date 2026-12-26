@@ -3,12 +3,20 @@ import type { createClient } from "./supabase/client";
 
 type PlayersResult = { data: LivePlayer[] | null; error: { message: string } | null };
 
-/** The animals players can pick (keep in step with live_avatars() in migration 0011). */
-export const AVATARS = ["🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🐨", "🐰", "🐻", "🐶", "🐱", "🦄", "🐙", "🐢", "🦉", "🐧"] as const;
+/** The characters players can pick (keep in step with live_avatars() in migration 0014). */
+export const AVATARS = [
+  "🦊", "🐼", "🐯", "🦁", "🐸", "🐵", "🐨", "🐰", "🐻", "🐶", "🐱", "🦄", "🐙", "🐢", "🦉", "🐧",
+  "🐲", "🦖", "🤖", "👽", "👻", "🦈", "🦔", "🐥",
+] as const;
 
-export function randomAvatar() {
-  return AVATARS[Math.floor(Math.random() * AVATARS.length)];
-}
+/** The first sixteen: the only ones a database without migration 0014 accepts. */
+export const FIRST_AVATARS: readonly string[] = AVATARS.slice(0, 16);
+
+export const AVATAR_NAMES: Record<string, string> = {
+  "🦊": "Dhelpra", "🐼": "Panda", "🐯": "Tigri", "🦁": "Luani", "🐸": "Bretkosa", "🐵": "Majmuni", "🐨": "Koala", "🐰": "Lepuri",
+  "🐻": "Ariu", "🐶": "Qeni", "🐱": "Macja", "🦄": "Njëbrirëshi", "🐙": "Oktapodi", "🐢": "Breshka", "🦉": "Bufi", "🐧": "Pinguini",
+  "🐲": "Dragoi", "🦖": "Dinosauri", "🤖": "Roboti", "👽": "Alieni", "👻": "Fantazma", "🦈": "Peshkaqeni", "🦔": "Iriqi", "🐥": "Zogu",
+};
 
 const BASE_PLAYER_COLUMNS = "id, nickname, score, streak, joined_at, current_index, finished_at";
 // Off once reading the avatar fails but the rest works (before migration 0011).

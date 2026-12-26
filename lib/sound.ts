@@ -72,6 +72,29 @@ function tone(freq: number, start: number, duration: number, type: OscillatorTyp
   osc.stop(t + duration + 0.05);
 }
 
+/** A tone that slides from one pitch to another. */
+function glide(from: number, to: number, start: number, duration: number, type: OscillatorType = "sine", volume = 0.3) {
+  const ac = audio();
+  if (!ac || !master) return;
+  const t = ac.currentTime + start;
+  const osc = ac.createOscillator();
+  const gain = ac.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(from, t);
+  osc.frequency.exponentialRampToValueAtTime(to, t + duration);
+  gain.gain.setValueAtTime(0.0001, t);
+  gain.gain.exponentialRampToValueAtTime(volume, t + 0.03);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + duration);
+  osc.connect(gain);
+  gain.connect(master);
+  osc.start(t);
+  osc.stop(t + duration + 0.05);
+}
+
+const ROAR = ["🐯", "🦁", "🐻", "🐲", "🦖"];
+const CHIRP = ["🐥", "🐧", "🦉"];
+const BUBBLE = ["🐸", "🐙", "🐢", "🦈"];
+
 const NOTE = (n: number) => 440 * Math.pow(2, (n - 69) / 12);
 
 export const sounds = {
@@ -93,8 +116,10 @@ export const sounds = {
     tone(NOTE(67), 0, 0.18, "sawtooth", 0.15);
     tone(NOTE(79), 0.12, 0.35, "triangle", 0.3);
   },
-  correct() {
-    [76, 80, 83, 88].forEach((n, i) => tone(NOTE(n), i * 0.08, 0.25, "triangle", 0.35));
+  /** A right answer: higher with every one in a row. */
+  correct(streak = 1) {
+    const up = Math.min(5, Math.max(0, streak - 1));
+    [76, 80, 83, 88].forEach((n, i) => tone(NOTE(n + up), i * 0.08, 0.25, "triangle", 0.35));
   },
   wrong() {
     tone(NOTE(55), 0, 0.25, "sawtooth", 0.2);
@@ -111,9 +136,16 @@ export const sounds = {
     [72, 79, 84].forEach((n, i) => tone(NOTE(n), 0.55 + i * 0.09, 0.7, "triangle", 0.3));
     tone(NOTE(36), 0.5, 0.8, "sine", 0.45);
   },
-  /** A tickled avatar. */
-  giggle() {
-    [84, 88, 86, 91].forEach((n, i) => tone(NOTE(n), i * 0.06, 0.08, "triangle", 0.22));
+  /** A picked or tickled character: each kind has its own voice. */
+  voice(animal: string) {
+    if (ROAR.includes(animal)) glide(210, 80, 0, 0.4, "sawtooth", 0.2);
+    else if (CHIRP.includes(animal)) [0, 0.11, 0.2].forEach((t) => glide(1500, 2500, t, 0.08, "sine", 0.22));
+    else if (BUBBLE.includes(animal)) [0, 0.1, 0.19].forEach((t, i) => glide(260 + i * 90, 620 + i * 160, t, 0.1, "sine", 0.3));
+    else if (animal === "🤖") [76, 83, 71, 88].forEach((n, i) => tone(NOTE(n), i * 0.075, 0.06, "square", 0.1));
+    else if (animal === "👻" || animal === "👽") {
+      glide(380, 760, 0, 0.32, "sine", 0.28);
+      glide(760, 330, 0.3, 0.45, "sine", 0.28);
+    } else [84, 88, 86, 91].forEach((n, i) => tone(NOTE(n), i * 0.06, 0.08, "triangle", 0.22));
   },
   /** A jump or a dance on the big screen. */
   boing() {
@@ -127,6 +159,19 @@ export const sounds = {
   /** A gift box opens. */
   gift() {
     [72, 76, 79, 84, 88, 91, 96].forEach((n, i) => tone(NOTE(n), i * 0.06, 0.3, "triangle", 0.25));
+  },
+  /** Third, then second place appear. */
+  place(step: number) {
+    [60, 64, 67].forEach((n, i) => tone(NOTE(n + (step - 1) * 5), i * 0.05, 0.4, "triangle", 0.28));
+  },
+  /** The wait for the winner. */
+  drumroll(seconds = 1.2) {
+    const hits = Math.round(seconds / 0.055);
+    for (let i = 0; i < hits; i++) tone(NOTE(i % 2 ? 43 : 45), i * 0.055, 0.06, "square", 0.04 + (i / hits) * 0.12);
+  },
+  /** The whole class was right. */
+  cheer() {
+    [72, 76, 79, 84, 88].forEach((n, i) => tone(NOTE(n), 0.35 + i * 0.06, 0.5, "triangle", 0.28));
   },
   /** Final podium. */
   fanfare() {
@@ -191,6 +236,24 @@ export function startMusic(festive = false) {
     if (i === 0) tone(NOTE(chord[0] - 12), 0, beat * 7.5, "sine", 0.18);
     const arp = [0, 1, 2, 3, 2, 1, 2, 3][i];
     tone(NOTE(chord[arp] + 12), 0, beat * 0.9, "triangle", i % 2 === 0 ? 0.12 : 0.07);
+    step += 1;
+  };
+  play();
+  musicTimer = window.setInterval(play, beat * 1000);
+}
+
+/** Quiet music while the class thinks: a soft bass pulse and a few plucks. */
+export function startThinking() {
+  if (musicTimer !== null || !audio()) return;
+  let step = 0;
+  const beat = 0.3;
+  const bass = [45, 45, 41, 43];
+  const play = () => {
+    const root = bass[Math.floor(step / 8) % bass.length];
+    const i = step % 8;
+    if (i % 4 === 0) tone(NOTE(root), 0, beat * 2.2, "sine", 0.16);
+    const pluck = [12, null, 19, null, 24, 19, null, 15][i];
+    if (pluck !== null) tone(NOTE(root + pluck + 12), 0, beat * 0.8, "triangle", 0.05);
     step += 1;
   };
   play();

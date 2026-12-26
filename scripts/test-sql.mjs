@@ -582,7 +582,13 @@ console.log("outfits + themes");
   ok("the host sees the outfit", r.rows[0].avatar === "🦊~1532", r.rows);
   r = await wear("🐧");
   ok("and change animal", r.rows?.[0]?.a === "🐧", r);
-  for (const bad of ["🦖~1111", "🦊~11", "🦊~11111", "🦊~1<b>", "🦊~", "🦊~1111~", "", null]) {
+  r = await wear("🤖~km4d");
+  ok("the characters and clothes from 0014 work", r.rows?.[0]?.a === "🤖~km4d", r);
+  r = await as(null, "select live_avatars() as a", []);
+  ok("phones can ask which characters there are", r.rows?.[0]?.a.length === 24, r);
+  r = await as(null, "select join_game($1, 'Dragoi', '🐲') as j", [gcode]);
+  ok("a player can join as a new character", r.rows?.[0]?.j.avatar === "🐲", r);
+  for (const bad of ["🐍~1111", "🦊~11", "🦊~11111", "🦊~1<b>", "🦊~", "🦊~1111~", "", null]) {
     r = await wear(bad);
     ok(`refuses the avatar ${JSON.stringify(bad)}`, !!r.error, r);
   }
