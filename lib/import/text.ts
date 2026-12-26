@@ -1,4 +1,5 @@
 import { emptyQuestion } from "../quiz";
+import { uniqueAnswers } from "../written";
 import { MAX_OPTIONS, MIN_OPTIONS, TRUE_FALSE_OPTIONS, type QuestionDraft } from "../types";
 
 /**
@@ -15,7 +16,8 @@ import { MAX_OPTIONS, MIN_OPTIONS, TRUE_FALSE_OPTIONS, type QuestionDraft } from
  * Extra markers anywhere in the block: [të gjitha] (players must pick every
  * correct answer), [x2] (double points), [sondazh] (a poll, no correct answer).
  * A block with only "E vërtetë" / "E gabuar" answers, or with no answers and
- * "Përgjigja: E vërtetë", becomes a true/false question.
+ * "Përgjigja: E vërtetë", becomes a true/false question. With no answers and
+ * any other "Përgjigja: Prishtina; Prishtinë" students write the answer.
  */
 export interface TextImportResult {
   questions: QuestionDraft[];
@@ -139,6 +141,17 @@ export function parseQuestionsText(text: string): TextImportResult {
       return;
     }
 
+    // Only "Përgjigja: …": students write it themselves.
+    const accepted = options.length === 0 && answerSpec !== null ? uniqueAnswers(answerSpec.split(/[;|]/)).slice(0, MAX_OPTIONS) : [];
+    if (!poll && accepted.length) {
+      const q = emptyQuestion("short_answer");
+      q.text = questionText;
+      q.options = accepted;
+      if (double) q.points = 2;
+      questions.push(q);
+      return;
+    }
+
     if (options.length < MIN_OPTIONS) {
       errors.push(`${label} ("${questionText.slice(0, 40)}"): duhen të paktën ${MIN_OPTIONS} përgjigje.`);
       return;
@@ -181,4 +194,7 @@ Përgjigja: E vërtetë
 3. Cilët janë planetë? [të gjitha]
 *Marsi
 Hëna
-*Venusi`;
+*Venusi
+
+4. Si quhet kryeqyteti i Kosovës?
+Përgjigja: Prishtina; Prishtinë`;

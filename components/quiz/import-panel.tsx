@@ -162,7 +162,7 @@ export function ImportPanel() {
             </li>
             <li>
               <span className="font-bold text-fg">Llojet:</span> <code>multiple_choice</code> (2–6 përgjigje), <code>true_false</code>{" "}
-              (pa përgjigje, mjafton <code>E vërtetë</code> / <code>E gabuar</code>) ose <code>poll</code> (sondazh, pa përgjigje të saktë).
+              (pa përgjigje, mjafton <code>E vërtetë</code> / <code>E gabuar</code>) <code>short_answer</code> (me shkrim; përgjigjet që pranohen ndahen me <code>;</code>) ose <code>poll</code> (sondazh, pa përgjigje të saktë).
             </li>
             <li>
               <span className="font-bold text-fg">Opsionale:</span> <code>time_limit</code> (5–240 sekonda), <code>points</code>{" "}

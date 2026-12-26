@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { LocalTime } from "@/components/ui/local-time";
-import { Check, Crown, FileSpreadsheet, FileText, Radio, Timer, Trash2, Users, X } from "lucide-react";
+import { BookOpenCheck, Check, Crown, FileSpreadsheet, FileText, Radio, SlidersHorizontal, Timer, Trash2, Users, X } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { BackLink } from "@/components/ui/back-link";
@@ -14,7 +14,11 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
-import { exportReportCsv, exportReportXlsx, pickedOptions, questionStats, scoredPlayed, type GameReport } from "@/lib/report";
+import { DEFAULT_LIMITS, gradeFor, loadLimits, saveLimits, type GradeLimits } from "@/lib/grades";
+import type { LiveQuestion } from "@/lib/live";
+import { exportReportCsv, exportReportXlsx, HARD_BELOW, hardQuestions, pickedOptions, playerPct, questionStats, scoredPlayed, snapshotToPayload, type GameReport } from "@/lib/report";
+import { WrittenAnswers } from "@/components/live/written-answers";
+import { GradeLimitsForm } from "./grade-limits";
 import { StatusBadge } from "./status-badge";
 import { QuestionText } from "@/components/quiz/question-text";
 
@@ -34,6 +38,45 @@ export function ReportView({ report }: { report: GameReport }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [limits, setLimits] = useState<GradeLimits>(DEFAULT_LIMITS);
+  const [editLimits, setEditLimits] = useState(false);
+  const [marking, setMarking] = useState(false);
+  const [revising, setRevising] = useState(false);
+  const test = Boolean(report.game.test_mode);
+
+  // Saved on this device, so only known in the browser.
+  useEffect(() => setLimits(loadLimits()), []);
+
+  async function mark(index: number, text: string, right: boolean) {
+    setMarking(true);
+    setDeleteError(null);
+    const { error } = await createClient().rpc("host_mark_written", { p_game_id: report.game.id, p_index: index, p_text: text, p_right: right });
+    setMarking(false);
+    if (error) setDeleteError(friendlyError(error, "Përgjigja nuk u ndryshua."));
+    else router.refresh();
+  }
+
+  /** New quiz with only the questions the class found hard. */
+  async function makeRevision() {
+    setRevising(true);
+    setDeleteError(null);
+    try {
+      const supabase = createClient();
+      const { data: game, error } = await supabase.from("live_games").select("questions").eq("id", report.game.id).single();
+      if (error) throw error;
+      const { data: id, error: saveError } = await supabase.rpc("save_quiz", {
+        p_quiz_id: null,
+        p_title: `Përsëritje: ${report.game.quiz_title}`.slice(0, 200),
+        p_description: "Pyetjet që klasa i kishte më të vështira.",
+        p_questions: snapshotToPayload(game.questions as LiveQuestion[], hard),
+      });
+      if (saveError) throw saveError;
+      router.push(`/quizzes/${id as string}/edit`);
+    } catch (e) {
+      setRevising(false);
+      setDeleteError(friendlyError(e, "Kuizi i përsëritjes nuk u krijua."));
+    }
+  }
 
   async function deleteReport() {
     setDeleting(true);
@@ -50,6 +93,7 @@ export function ReportView({ report }: { report: GameReport }) {
     }
   }
   const stats = useMemo(() => questionStats(report), [report]);
+  const hard = useMemo(() => hardQuestions(report), [report]);
   const played = report.game.questions_played;
   const scored = scoredPlayed(report);
   const players = report.players;
@@ -81,7 +125,13 @@ export function ReportView({ report }: { report: GameReport }) {
             {report.game.mode === "challenge" && report.game.ends_at && (
               <>
                 <span className="text-border-strong">·</span>
-                <span>Sfidë deri më <LocalTime iso={report.game.ends_at} /></span>
+                <span>{test ? "Test" : "Sfidë"} deri më <LocalTime iso={report.game.ends_at} /></span>
+              </>
+            )}
+            {test && report.game.mode !== "challenge" && (
+              <>
+                <span className="text-border-strong">·</span>
+                <span>Test</span>
               </>
             )}
             <StatusBadge status={report.game.status} />
@@ -94,14 +144,14 @@ export function ReportView({ report }: { report: GameReport }) {
                 <Radio className="h-4 w-4" aria-hidden /> Hap lojën
               </LinkButton>
             )}
-            <Button variant="secondary" onClick={() => exportReportCsv(report)} disabled={players.length === 0}>
+            <Button variant="secondary" onClick={() => exportReportCsv(report, limits)} disabled={players.length === 0}>
               <FileText className="h-4 w-4" aria-hidden /> CSV
             </Button>
             <Button
               onClick={async () => {
                 setExporting(true);
                 try {
-                  await exportReportXlsx(report);
+                  await exportReportXlsx(report, limits);
                 } finally {
                   setExporting(false);
                 }
@@ -144,17 +194,56 @@ export function ReportView({ report }: { report: GameReport }) {
         onCancel={() => setConfirmDelete(false)}
       />
 
+      {hard.length > 0 && (
+        <div className="mb-4 flex flex-col gap-3 rounded-2xl border-2 border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30">
+          <div>
+            <p className="font-bold">
+              {hard.length === 1 ? "Një pyetje ishte e vështirë për klasën" : `${hard.length} pyetje ishin të vështira për klasën`}
+            </p>
+            <p className="text-[14px] text-muted">
+              Nën {HARD_BELOW}% përgjigje të sakta: {hard.map((i) => `P${i + 1}`).join(", ")}. Bëji një kuiz të ri për përsëritje.
+            </p>
+          </div>
+          <Button variant="secondary" onClick={makeRevision} loading={revising} className="shrink-0">
+            {!revising && <BookOpenCheck className="h-4 w-4" aria-hidden />} Krijo kuiz përsëritjeje
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
         <Stat label="Lojtarë" value={players.length} />
         <Stat label="Pyetje të luajtura" value={`${played} / ${report.questions.length}`} />
-        <Stat label="Pikë mesatare" value={avgScore} />
+        {test ? (
+          <Stat label="Nota mesatare" value={players.length && scored ? (players.reduce((s, p) => s + gradeFor(playerPct(report, p), limits), 0) / players.length).toFixed(1).replace(".", ",") : "—"} />
+        ) : (
+          <Stat label="Pikë mesatare" value={avgScore} />
+        )}
         <Stat label="Saktësia mesatare" value={`${accuracy}%`} />
       </div>
 
       <div className="mt-6 grid items-start gap-6 xl:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
         {/* Leaderboard */}
         <Card className="overflow-hidden">
-          <CardHeader title="Renditja" description="Pikët dhe saktësia e çdo lojtari" />
+          <CardHeader
+            title={test ? "Rezultatet" : "Renditja"}
+            description="Pikët, saktësia dhe nota e çdo lojtari"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setEditLimits((o) => !o)} aria-expanded={editLimits}>
+                <SlidersHorizontal className="h-4 w-4" aria-hidden /> Kufijtë e notave
+              </Button>
+            }
+          />
+          {editLimits && (
+            <GradeLimitsForm
+              limits={limits}
+              onClose={() => setEditLimits(false)}
+              onSave={(next) => {
+                setLimits(next);
+                saveLimits(next);
+                setEditLimits(false);
+              }}
+            />
+          )}
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -163,6 +252,7 @@ export function ReportView({ report }: { report: GameReport }) {
                   <th className="px-3 py-2.5 font-medium">Lojtari</th>
                   <th className="px-3 py-2.5 text-right font-medium">Pikët</th>
                   <th className="px-3 py-2.5 text-right font-medium">Të sakta</th>
+                  <th className="px-3 py-2.5 text-center font-medium">Nota</th>
                   <th className="px-5 py-2.5 text-right font-medium">Koha mes.</th>
                 </tr>
               </thead>
@@ -172,7 +262,7 @@ export function ReportView({ report }: { report: GameReport }) {
                     <td className="px-5 py-2.5 tabular-nums text-muted">{p.rank}</td>
                     <td className="px-3 py-2.5">
                       <span className="inline-flex items-center gap-1.5 font-medium">
-                        {p.rank === 1 && <Crown className="h-3.5 w-3.5 text-amber-500" aria-hidden />}
+                        {p.rank === 1 && !test && <Crown className="h-3.5 w-3.5 text-amber-500" aria-hidden />}
                         {p.nickname}
                       </span>
                     </td>
@@ -180,6 +270,15 @@ export function ReportView({ report }: { report: GameReport }) {
                     <td className="px-3 py-2.5 text-right tabular-nums">
                       {p.correct}
                       <span className="text-muted"> / {scored}</span>
+                    </td>
+                    <td className="px-3 py-2.5 text-center">
+                      {scored > 0 ? (
+                        <span className="font-display text-[17px] font-bold tabular-nums" title={`${playerPct(report, p)}% të sakta`}>
+                          {gradeFor(playerPct(report, p), limits)}
+                        </span>
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td className="px-5 py-2.5 text-right tabular-nums text-muted">
                       {p.avg_ms != null ? `${(p.avg_ms / 1000).toFixed(1)}s` : "—"}
@@ -201,7 +300,7 @@ export function ReportView({ report }: { report: GameReport }) {
                   <p className="text-[13.5px] font-medium leading-5">
                     <span className="text-muted">{q.index + 1}. </span>
                     <QuestionText text={q.text} />
-                    {q.correctIndexes.length > 1 && (
+                    {q.correctIndexes.length > 1 && !q.written && (
                       <span className="ml-1.5 text-xs font-bold text-muted">
                         ({q.select_all ? "duheshin të gjitha" : `${q.correctIndexes.length} të sakta`})
                       </span>
@@ -226,6 +325,14 @@ export function ReportView({ report }: { report: GameReport }) {
                   </span>
                   )}
                 </div>
+                {q.written ? (
+                  <div className="mt-3">
+                    <WrittenAnswers groups={q.groups} busy={marking} onMark={(text, right) => mark(q.index, text, right)} />
+                    <p className="mt-2 text-xs text-muted">
+                      Pranohet: <span className="font-semibold">{q.options.join(" / ")}</span>
+                    </p>
+                  </div>
+                ) : (
                 <div className="mt-3 space-y-1.5">
                   {q.options.map((option, i) => {
                     const pct = players.length ? (q.counts[i] / players.length) * 100 : 0;
@@ -249,6 +356,7 @@ export function ReportView({ report }: { report: GameReport }) {
                     );
                   })}
                 </div>
+                )}
                 {q.answered < players.length && (
                   <p className="mt-2 text-xs text-muted">{players.length - q.answered} nuk u përgjigjën</p>
                 )}
@@ -286,7 +394,7 @@ export function ReportView({ report }: { report: GameReport }) {
                         <td key={q.index} className="px-2 py-2 text-center">
                           {a ? (
                             <span
-                              title={`${pickedOptions(a).map((i) => optionLabel(q.options[i] ?? "")).join(" + ")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
+                              title={`${a.text ?? pickedOptions(a).map((i) => optionLabel(q.options[i] ?? "")).join(" + ")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
                               className={cn(
                                 "inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-1 text-[11px] font-semibold",
                                 q.poll
@@ -296,7 +404,7 @@ export function ReportView({ report }: { report: GameReport }) {
                                     : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
                               )}
                             >
-                              {pickedOptions(a).map((i) => i + 1).join("+")}
+                              {q.written ? null : pickedOptions(a).map((i) => i + 1).join("+")}
                               {q.poll ? null : a.is_correct ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
                             </span>
                           ) : (

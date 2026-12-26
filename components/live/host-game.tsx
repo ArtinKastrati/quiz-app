@@ -12,7 +12,8 @@ import {
   Check,
   Crown,
   Eye,
-  Flame,
+  GraduationCap,
+  PenLine,
   LayoutDashboard,
   Lock,
   LockOpen,
@@ -71,6 +72,8 @@ import { useFestive } from "@/components/festive/use-festive";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CheerLayer } from "./cheers";
 import { Playground } from "./playground";
+import { WrittenAnswers } from "./written-answers";
+import { groupWritten } from "@/lib/written";
 import { ConnectionNotice, useConnection } from "./connection-notice";
 import { useWakeLock } from "./use-wake-lock";
 
@@ -128,7 +131,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     const nextGame = g.data as HostGameRow;
     const a = await supabase
       .from("live_answers")
-      .select("player_id, option_index, option_indexes, is_correct, points")
+      // "*": answer_text only exists after migration 0015.
+      .select("*")
       .eq("game_id", initialGame.id)
       .eq("question_index", nextGame.current_index);
     if (request < requests.current.shown) return;
@@ -166,6 +170,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   );
 
   const total = game.questions.length;
+  // A test: no speed points, ranking, music or podium.
+  const test = Boolean(game.test_mode);
   const question = game.current_index >= 0 ? game.questions[game.current_index] : null;
   const limit = question ? questionLimit(game, game.current_index) : game.time_limit;
   const { remaining, leadIn, ready, elapsedMs } = useQuestionClock(game.question_started_at, limit, game.status === "question", clockOffset);
@@ -221,7 +227,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   const answering = game.status === "question" && ready && leadIn === 0;
   // Quiet music while the class thinks; it makes room for the last ticks.
-  const thinking = answering && remaining > 5;
+  const thinking = answering && remaining > 5 && !test;
   useEffect(() => {
     if (!thinking) return;
     const begin = window.setTimeout(startThinking, 700);
@@ -232,7 +238,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       stopMusic();
     };
   }, [thinking, game.current_index]);
-  const isDouble = question?.points === 2 && question?.type !== "poll";
+  const isDouble = !test && question?.points === 2 && question?.type !== "poll";
   useEffect(() => {
     if (game.status === "question" && leadIn > 0 && !isDouble) sounds.tick();
   }, [game.status, leadIn, isDouble]);
@@ -253,7 +259,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   // Podium: show 3rd, then 2nd, then 1st place.
   useEffect(() => {
-    if (game.status !== "finished") return;
+    if (game.status !== "finished" || test) return;
     setPodiumStep(0);
     const timers = [1, 2, 3].map((step) =>
       window.setTimeout(() => {
@@ -264,13 +270,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       }, 600 + step * 1500),
     );
     return () => timers.forEach(window.clearTimeout);
-  }, [game.status]);
+  }, [game.status, test]);
 
   const counts = useMemo(() => {
     const c = new Array(question?.options.length ?? 0).fill(0) as number[];
     answers.forEach((a) => {
       (a.option_indexes?.length ? a.option_indexes : [a.option_index]).forEach((i) => {
-        if (i < c.length) c[i] += 1;
+        if (i >= 0 && i < c.length) c[i] += 1;
       });
     });
     return c;
@@ -329,6 +335,8 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const correctSet = useMemo(() => correctIndexes(question), [question]);
   const selectAll = isSelectAllQuestion(question);
   const poll = question?.type === "poll";
+  const written = question?.type === "short_answer";
+  const groups = useMemo(() => (written ? groupWritten(answers.map((a) => ({ text: a.answer_text, is_correct: a.is_correct }))) : []), [answers, written]);
   const joinUrl = origin ? `${origin.replace(/^https?:\/\//, "")}/join` : "/join";
 
   const start = useCallback(() => run("host_next", { p_game_id: game.id, p_from_index: -1 }), [run, game.id]);
@@ -353,11 +361,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     if (game.status === "lobby") return players.length > 0 ? start : null;
     if (game.status === "question") return leadIn > 0 ? null : reveal;
     if (game.status === "reveal") {
-      if (isLast || showScoreboard) return next;
+      if (isLast || showScoreboard || test) return next;
       return () => setScoreboardFor(game.current_index);
     }
     return null;
-  }, [game.status, game.current_index, players.length, leadIn, isLast, showScoreboard, start, reveal, next]);
+  }, [game.status, game.current_index, players.length, leadIn, isLast, showScoreboard, test, start, reveal, next]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -386,6 +394,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     setBusy(true);
     const { data, error } = await createClient().rpc("host_create_game", { p_quiz_id: game.quiz_id, p_time_limit: game.time_limit });
     if (!error && game.theme) await createClient().rpc("host_set_theme", { p_game_id: data as string, p_theme: game.theme });
+    if (!error && test) await createClient().rpc("host_set_test_mode", { p_game_id: data as string, p_enabled: true });
     setBusy(false);
     if (error) return setError(friendlyError(error));
     router.push(`/live/host/${data as string}`);
@@ -402,7 +411,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   return (
     <Stage theme={game.theme}>
       <ConnectionNotice lost={lost} />
-      <CheerLayer gameId={game.id} players={players} enabled={interactive && game.status !== "lobby"} />
+      <CheerLayer gameId={game.id} players={players} enabled={interactive && !test && game.status !== "lobby"} />
       <header className="flex h-16 festive:h-20 festive:pt-5 items-center justify-between gap-4 border-b border-white/[0.06] px-4 sm:px-8">
         <Brand light />
         <p className="hidden min-w-0 truncate text-sm font-medium text-muted md:block">{game.quiz_title}</p>
@@ -465,7 +474,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         <ConfirmDialog
           open={confirmEnd}
           title="Ta mbyll lojën?"
-          description="Loja mbaron për të gjithë dhe shfaqet podiumi me pikët e deritanishme."
+          description={test ? "Testi mbaron për të gjithë. Ruhen përgjigjet e deritanishme." : "Loja mbaron për të gjithë dhe shfaqet podiumi me pikët e deritanishme."}
           confirmLabel="Mbyll lojën"
           loading={busy}
           onCancel={() => setConfirmEnd(false)}
@@ -490,6 +499,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     </p>
                     <p className="mt-4 font-display text-lg font-semibold text-lime-300">Kodi i lojës</p>
                     <p className="font-display text-7xl font-bold leading-none tracking-[0.1em] tabular-nums text-white xl:text-8xl">{game.code}</p>
+                    {test && (
+                      <p className="mr-2 mt-3 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1 text-sm font-bold text-ink">
+                        <GraduationCap className="h-4 w-4" aria-hidden /> Test: pa renditje, shpejtësia nuk ndikon
+                      </p>
+                    )}
                     {game.locked && (
                       <p className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-amber-300 px-3 py-1 text-sm font-bold text-[#2a1800]">
                         <Lock className="h-3.5 w-3.5" aria-hidden /> E kyçur: askush i ri nuk mund të hyjë
@@ -500,7 +514,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 <div className="flex shrink-0 flex-col items-center gap-3">
                   <FestiveGreeting className="font-display text-lg font-semibold text-[#ffd23f]" />
                   <Button variant="accent" size="lg" className="h-16 px-10 text-2xl" onClick={start} loading={busy} disabled={players.length === 0}>
-                    {!busy && <Play className="h-6 w-6 fill-current" aria-hidden />} Fillo lojën
+                    {!busy && <Play className="h-6 w-6 fill-current" aria-hidden />} {test ? "Fillo testin" : "Fillo lojën"}
                   </Button>
                   <button type="button" className={toggleClass(showOptions)} aria-expanded={showOptions} onClick={() => setShowOptions((o) => !o)}>
                     <SlidersHorizontal className="h-4 w-4" aria-hidden /> Cilësimet
@@ -556,6 +570,18 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     ))}
                   </select>
                 </label>
+                {game.test_mode !== undefined && (
+                  <button
+                    type="button"
+                    className={toggleClass(test)}
+                    aria-pressed={test}
+                    disabled={busy}
+                    onClick={() => run("host_set_test_mode", { p_game_id: game.id, p_enabled: !test })}
+                    title="Shpejtësia nuk ndikon te pikët dhe nuk shfaqet renditja"
+                  >
+                    <GraduationCap className="h-4 w-4" aria-hidden /> Mënyra test
+                  </button>
+                )}
                 <button
                   type="button"
                   className={toggleClass(!!game.random_names)}
@@ -591,7 +617,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               )}
             </section>
 
-            <Playground gameId={game.id} players={players} interactive={interactive} onKick={(id) => run("host_kick_player", { p_player_id: id })} />
+            <Playground gameId={game.id} players={players} interactive={interactive && !test} onKick={(id) => run("host_kick_player", { p_player_id: id })} />
           </div>
         )}
 
@@ -630,7 +656,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {/* ---------------- Question / reveal ---------------- */}
         {((game.status === "question" && ready && leadIn === 0) || (game.status === "reveal" && !showScoreboard)) && question && (
           <div key={`q-${game.current_index}`} className="flex flex-1 animate-fade-in flex-col">
-            {perfect && !showScoreboard && <Confetti count={60} />}
+            {perfect && !showScoreboard && !test && <Confetti count={60} />}
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <p className="font-display text-lg font-semibold text-white/80">
@@ -649,13 +675,13 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  {fastest && !poll && (
+                  {fastest && !poll && !test && (
                     <span className="hidden animate-enter items-center gap-2 rounded-full bg-ink/70 py-1 pl-1.5 pr-3.5 font-display text-sm font-semibold text-white ring-1 ring-inset ring-white/15 [animation-delay:900ms] md:inline-flex">
                       <PlayerAvatar avatar={fastest.avatar} nickname={fastest.nickname} size="xs" />
                       <span className="max-w-40 truncate">⚡ {fastest.nickname}, më i shpejti</span>
                     </span>
                   )}
-                  {perfect ? (
+                  {perfect && !test ? (
                     <span className="animate-pop-in rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-3.5 py-1.5 font-display text-sm font-bold text-[#2a1800] [animation-delay:500ms]">
                       Të gjithë e qëlluan! 🎉
                     </span>
@@ -665,7 +691,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     </span>
                   )}
                   <span className="animate-pop-in rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
-                    {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
+                    {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 && !written ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
                   </span>
                 </div>
               )}
@@ -700,7 +726,12 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   />
                 </div>
               )}
-              {game.status === "reveal" ? (
+              {game.status === "reveal" && written ? (
+                <div className="flex flex-1 flex-col items-center justify-center gap-6 py-6">
+                  <p className="animate-pop-in rounded-3xl bg-lime-300 px-8 py-4 text-center font-display text-4xl font-bold text-ink shadow-[0_6px_0_0_#4d7c0f] sm:text-5xl">{question.options[0]}</p>
+                  <WrittenAnswers key={game.current_index} stage groups={groups} busy={busy} onMark={(text, right) => run("host_mark_written", { p_game_id: game.id, p_index: game.current_index, p_text: text, p_right: right })} />
+                </div>
+              ) : game.status === "reveal" ? (
                 <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Sa u përgjigjën për secilën">
                   {question.options.map((option, i) => (
                     <div
@@ -731,11 +762,20 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     </div>
                   ))}
                 </div>
+              ) : test ? (
+                <div className="flex-1" />
               ) : (
                 <AnsweredCrowd players={players} answers={answers} />
               )}
             </div>
 
+            {written ? (
+              game.status === "question" && (
+                <p className="mt-4 flex animate-enter items-center justify-center gap-3 self-center rounded-2xl bg-ink/60 px-6 py-4 text-center font-display text-2xl font-semibold text-white ring-1 ring-inset ring-white/15">
+                  <PenLine className="h-7 w-7 text-lime-300" aria-hidden /> Shkruajeni përgjigjen në telefon
+                </p>
+              )
+            ) : (
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {question.options.map((option, i) => {
                 const isCorrect = correctSet.includes(i);
@@ -764,6 +804,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 );
               })}
             </div>
+            )}
 
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
               {game.status === "question" ? (
@@ -777,7 +818,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 </>
               ) : isLast ? (
                 <Button variant="accent" size="lg" onClick={next} loading={busy}>
-                  {!busy && <Trophy className="h-5 w-5" aria-hidden />} Shfaq podiumin
+                  {!busy && (test ? <Check className="h-5 w-5" strokeWidth={3} aria-hidden /> : <Trophy className="h-5 w-5" aria-hidden />)} {test ? "Mbyll testin" : "Shfaq podiumin"}
+                </Button>
+              ) : test ? (
+                <Button variant="accent" size="lg" onClick={next} loading={busy}>
+                  Pyetja tjetër {!busy && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
                 </Button>
               ) : (
                 <Button variant="accent" size="lg" onClick={() => setScoreboardFor(game.current_index)}>
@@ -855,7 +900,32 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
 
         {/* ---------------- Finished ---------------- */}
-        {game.status === "finished" && (
+        {game.status === "finished" && test && (
+          <div className="flex flex-1 flex-col items-center justify-center text-center">
+            <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-ink">
+              <GraduationCap className="h-11 w-11" aria-hidden />
+            </span>
+            <h1 className="mt-5 text-5xl font-bold text-white">Testi mbaroi</h1>
+            <p className="mt-2 text-lg text-white/75">{game.quiz_title}</p>
+            <p className="mt-5 max-w-md text-lg text-white/90">
+              Secili sheh rezultatin dhe gabimet e veta në telefon. Notat dhe përgjigjet e klasës janë te raporti.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-2">
+              <Link href={`/reports/${game.id}`} className={buttonClasses("accent", "lg")}>
+                <BarChart3 className="h-5 w-5" aria-hidden /> Shiko raportin
+              </Link>
+              {game.quiz_id && (
+                <Button variant="secondary" size="lg" onClick={hostAgain} loading={busy}>
+                  {!busy && <RotateCcw className="h-4 w-4" aria-hidden />} Përsërite testin
+                </Button>
+              )}
+              <Link href="/dashboard" className={buttonClasses("secondary", "lg")}>
+                <LayoutDashboard className="h-4 w-4" aria-hidden /> Kryefaqja
+              </Link>
+            </div>
+          </div>
+        )}
+        {game.status === "finished" && !test && (
           <div className="flex flex-1 flex-col items-center">
             {podiumStep >= 3 && players.length > 0 && <Confetti />}
             {podiumStep >= 3 && players.length > 0 && winter && <Fireworks />}
@@ -952,7 +1022,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         )}
 
         {game.status !== "finished" && game.status !== "lobby" && (
-          <p className="mt-4 hidden text-center text-[13px] text-white/60 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda · G gara/lista · R reagimet · F ekran i plotë · M pa zë</p>
+          <p className="mt-4 hidden text-center text-[13px] text-white/60 lg:block">Hapësira ose → për të vazhduar · T +10 sekonda{test ? "" : " · G gara/lista · R reagimet"} · F ekran i plotë · M pa zë</p>
         )}
       </main>
     </Stage>

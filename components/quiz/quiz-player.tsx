@@ -11,6 +11,7 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { isSelectAll, scoreAttempt, storeAttempt, type PlayableQuestion } from "@/lib/attempt";
 import { createClient } from "@/lib/supabase/client";
+import { MAX_WRITTEN } from "@/lib/written";
 
 
 
@@ -25,6 +26,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   const router = useRouter();
   const [index, setIndex] = useState(0);
   const [answers, setAnswers] = useState<number[][]>(() => questions.map(() => []));
+  const [texts, setTexts] = useState<string[]>(() => questions.map(() => ""));
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -32,9 +34,11 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   const question = questions[index];
   const picked = answers[index];
   const multi = isSelectAll(question);
-  const answered = picked.length > 0;
+  const written = question.question_type === "short_answer";
+  const has = (i: number) => (questions[i].question_type === "short_answer" ? texts[i].trim() !== "" : answers[i].length > 0);
+  const answered = has(index);
   const isLast = index === total - 1;
-  const answeredCount = answers.filter((a) => a.length > 0).length;
+  const answeredCount = questions.filter((_, i) => has(i)).length;
   const progress = Math.round(((index + (answered ? 1 : 0)) / total) * 100);
 
   const select = useCallback(
@@ -51,15 +55,15 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   );
 
   const submit = useCallback(async () => {
-    if (answers.some((a) => a.length === 0)) {
-      const firstUnanswered = answers.findIndex((a) => a.length === 0);
+    const firstUnanswered = questions.findIndex((q, i) => (q.question_type === "short_answer" ? !texts[i].trim() : answers[i].length === 0));
+    if (firstUnanswered >= 0) {
       setError(`Përgjigju pyetjes ${firstUnanswered + 1} përpara se ta dorëzosh.`);
       setIndex(firstUnanswered);
       return;
     }
     setSubmitting(true);
     setError(null);
-    const attempt = scoreAttempt(quizId, questions, answers);
+    const attempt = scoreAttempt(quizId, questions, answers, texts);
 
     try {
       // A quiz made only of polls has no score to save.
@@ -79,7 +83,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
     storeAttempt(attempt);
     router.push(`/quizzes/${quizId}/results`);
     router.refresh();
-  }, [answers, questions, quizId, router, userId]);
+  }, [answers, texts, questions, quizId, router, userId]);
 
   const next = useCallback(() => {
     if (!answered) return;
@@ -95,7 +99,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
       const n = /^[1-6]$/.test(e.key) ? Number(e.key) - 1 : /^[a-f]$/i.test(e.key) ? e.key.toLowerCase().charCodeAt(0) - 97 : -1;
-      if (n >= 0 && n < question.options.length) {
+      if (!written && n >= 0 && n < question.options.length) {
         select(n);
       } else if (e.key === "Enter" && target.tagName !== "BUTTON") {
         next();
@@ -107,7 +111,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [index, isLast, next, question.options.length, select, answered, submitting]);
+  }, [index, isLast, next, question.options.length, select, answered, submitting, written]);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -144,6 +148,8 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
             ? "E vërtetë apo e gabuar?"
             : question.question_type === "poll"
               ? "Sondazh: zgjidh mendimin tënd"
+              : written
+                ? "Shkruaj përgjigjen"
               : multi
                 ? "Zgjidh të gjitha përgjigjet e sakta"
                 : "Zgjidh përgjigjen"}
@@ -159,6 +165,28 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
           />
         )}
 
+        {written ? (
+          <input
+            key={index}
+            autoFocus
+            value={texts[index]}
+            onChange={(e) => setTexts((all) => all.map((t, i) => (i === index ? e.target.value : t)))}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                next();
+              }
+            }}
+            disabled={submitting}
+            maxLength={MAX_WRITTEN}
+            autoComplete="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            placeholder="Shkruaj këtu…"
+            aria-label="Përgjigja jote"
+            className="mt-6 h-16 w-full rounded-2xl border-2 border-border bg-surface-2 px-5 font-display text-2xl font-semibold focus:border-indigo-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
+          />
+        ) : (
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" role={multi ? "group" : "radiogroup"} aria-label="Përgjigjet">
           {question.options.map((option, i) => {
             const active = picked.includes(i);
@@ -201,6 +229,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
             );
           })}
         </div>
+        )}
       </Card>
 
       <div className="mt-6 flex items-center justify-between gap-3">
@@ -220,7 +249,9 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
         </Button>
       </div>
       <p className="mt-4 hidden text-center text-[13px] text-muted sm:block">
-        Këshillë: shtyp 1–{question.options.length} për të {multi ? "shënuar përgjigjet" : "zgjedhur"} dhe Enter për të vazhduar.
+        {written
+          ? "Këshillë: shkronjat e mëdha dhe ë/ç nuk ndikojnë. Shtyp Enter për të vazhduar."
+          : `Këshillë: shtyp 1–${question.options.length} për të ${multi ? "shënuar përgjigjet" : "zgjedhur"} dhe Enter për të vazhduar.`}
       </p>
     </div>
   );

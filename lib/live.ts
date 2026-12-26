@@ -9,7 +9,7 @@ export type GameMode = "live" | "challenge";
 
 export interface LiveQuestion {
   text: string;
-  type: "multiple_choice" | "true_false" | "poll";
+  type: "multiple_choice" | "true_false" | "poll" | "short_answer";
   options: string[];
   correct?: string;
   /** Every correct option (snapshots from older games only have `correct`). */
@@ -62,6 +62,8 @@ export interface HostGame {
   question_pool?: LiveQuestion[] | null;
   /** Players get random nicknames (migration 0010). */
   random_names?: boolean;
+  /** Same points at any speed and no ranking (migration 0015). */
+  test_mode?: boolean;
   /** Look of the game; null follows the season (migration 0012). */
   theme?: "classic" | "winter" | null;
 }
@@ -85,6 +87,8 @@ export interface LiveAnswer {
   option_indexes?: number[] | null;
   is_correct: boolean | null;
   points: number;
+  /** What the player typed (migration 0015). */
+  answer_text?: string | null;
 }
 
 /** Result of the player_state() database function. */
@@ -124,7 +128,14 @@ export interface PlayerState {
   ahead?: { nickname: string; gap: number } | null;
   /** In a challenge: true once the whole challenge has closed. */
   game_over?: boolean;
-  my_answer?: { option_index: number; option_indexes?: number[]; is_correct: boolean | null; points: number | null } | null;
+  /** Same points at any speed and no ranking (migration 0015). */
+  test_mode?: boolean;
+  /** A test done at home that has not closed yet: nothing is right or wrong so far. */
+  results_hidden?: boolean;
+  /** When finished: right answers and scored questions. null while results are hidden. */
+  correct_count?: number | null;
+  scored_count?: number;
+  my_answer?: { option_index: number; option_indexes?: number[]; text?: string | null; is_correct: boolean | null; points: number | null } | null;
   correct_index?: number | null;
   /** Every correct option, shown on reveal. */
   correct_indexes?: number[] | null;

@@ -8,6 +8,7 @@ import {
   type QuestionType,
   type QuizDraft,
 } from "./types";
+import { answerKey, MAX_WRITTEN, uniqueAnswers } from "./written";
 
 let keyCounter = 0;
 export function newKey() {
@@ -23,7 +24,7 @@ export function emptyQuestion(type: QuestionType = "multiple_choice"): QuestionD
     key: newKey(),
     text: "",
     type,
-    options: type === "true_false" ? [...TRUE_FALSE_OPTIONS] : ["", "", "", ""],
+    options: type === "true_false" ? [...TRUE_FALSE_OPTIONS] : type === "short_answer" ? [""] : ["", "", "", ""],
     correct: [],
     selectAll: false,
     timeLimit: null,
@@ -77,12 +78,24 @@ export function rowsToDraft(
   };
 }
 
-/** Switch a question between multiple choice, true/false and poll. */
+/** Switch a question between multiple choice, true/false, written answer and poll. */
 export function changeQuestionType(q: QuestionDraft, type: QuestionType): QuestionDraft {
   if (q.type === type) return q;
   // Polls give no points; coming back from a poll restores normal points.
   const points = type === "poll" ? 0 : q.type === "poll" ? 1 : q.points;
   const fromTrueFalse = q.type === "true_false";
+  if (type === "short_answer") {
+    // The right options become the accepted answers.
+    const accepted = fromTrueFalse ? [] : q.correct.map((i) => q.options[i]).filter((o) => o?.trim());
+    return { ...q, type, options: accepted.length ? accepted : [""], correct: [], selectAll: false, points };
+  }
+  if (q.type === "short_answer") {
+    // And back: the accepted answers are the right options, next to empty ones.
+    const accepted = q.options.filter((o) => o.trim());
+    const options = [...accepted, "", "", "", ""].slice(0, Math.max(4, accepted.length));
+    q = { ...q, type: "multiple_choice", options, correct: accepted.map((_, i) => i) };
+    if (type === "multiple_choice") return { ...q, points };
+  }
   if (type === "poll") {
     const options = fromTrueFalse ? ["", "", "", ""] : q.options;
     return { ...q, type, options, correct: [], selectAll: false, points };
@@ -102,7 +115,7 @@ export function changeQuestionType(q: QuestionDraft, type: QuestionType): Questi
  * correct answer; multiple choice questions can have several.
  */
 export function toggleCorrect(q: QuestionDraft, index: number): QuestionDraft {
-  if (q.type === "poll") return q;
+  if (q.type === "poll" || q.type === "short_answer") return q;
   if (q.type === "true_false") return { ...q, correct: [index] };
   const correct = q.correct.includes(index) ? q.correct.filter((i) => i !== index) : [...q.correct, index].sort((a, b) => a - b);
   return { ...q, correct, selectAll: correct.length > 1 && q.selectAll };
@@ -138,6 +151,10 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
 
     if (q.type === "true_false") {
       if (q.options.length !== 2) errs.push("Pyetjet e vërtetë/e gabuar kanë saktësisht dy përgjigje.");
+    } else if (q.type === "short_answer") {
+      if (!q.options.some((o) => o.trim())) errs.push("Shkruaj të paktën një përgjigje që pranohet.");
+      if (q.options.some((o) => o.trim().length > MAX_WRITTEN)) errs.push(`Përgjigjja mund të ketë deri në ${MAX_WRITTEN} shkronja.`);
+      if (q.options.some((o) => o.trim() && !answerKey(o))) errs.push("Përgjigjja duhet të ketë të paktën një shenjë.");
     } else {
       if (q.options.length < MIN_OPTIONS || q.options.length > MAX_OPTIONS) {
         errs.push(`Duhen ${MIN_OPTIONS}–${MAX_OPTIONS} përgjigje.`);
@@ -152,8 +169,8 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
     if (q.timeLimit !== null && (q.timeLimit < 5 || q.timeLimit > 240)) errs.push("Koha duhet të jetë 5–240 sekonda.");
     if (q.explanation.trim().length > MAX_EXPLANATION) errs.push(`Shpjegimi mund të ketë deri në ${MAX_EXPLANATION} shkronja.`);
 
-    if (q.type === "poll") {
-      // A poll has no correct answer.
+    if (q.type === "poll" || q.type === "short_answer") {
+      // A poll has no correct answer; every answer of a written question is.
     } else if (q.correct.length === 0 || q.correct.some((i) => i < 0 || i >= q.options.length)) {
       errs.push("Shëno përgjigjen e saktë.");
     } else if (q.type === "true_false" && q.correct.length > 1) {
@@ -174,9 +191,10 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
 
 export function draftToPayload(draft: QuizDraft): QuestionPayload[] {
   return draft.questions.map((q) => {
-    const options = q.options.map((o) => o.trim());
+    const written = q.type === "short_answer";
+    const options = written ? uniqueAnswers(q.options) : q.options.map((o) => o.trim());
     const poll = q.type === "poll";
-    const correct = poll ? [] : [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
+    const correct = poll ? [] : written ? options : [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
     return {
       question_text: q.text.trim(),
       question_type: q.type,

@@ -10,6 +10,14 @@ import { computeAwards, liveBadges } from "../lib/awards";
 import { AVATARS, AVATAR_NAMES, FIRST_AVATARS } from "../lib/avatars";
 import { SPECIES } from "../components/avatar/species";
 import { BACKGROUNDS, ITEMS, SLOTS, canWear, drawGift, earnsGift, encodeLook, itemKey, parseLook, plainLook, randomLook, rareItems } from "../lib/outfits";
+import { answerKey, groupWritten, matchesWritten } from "../lib/written";
+import { DEFAULT_LIMITS, gradeFor, limitsOk } from "../lib/grades";
+import { hardQuestions, reportTables, snapshotToPayload, type GameReport } from "../lib/report";
+import { scoreAttempt } from "../lib/attempt";
+import { changeQuestionType, emptyQuestion } from "../lib/quiz";
+import { friendlyError } from "../lib/errors";
+import type { LiveQuestion } from "../lib/live";
+import type { QuestionRow } from "../lib/types";
 import { festiveGreeting, isFestiveSeason, newYear } from "../lib/season";
 
 let failed = 0;
@@ -257,7 +265,7 @@ console.log("XLSX");
   console.log("Text paste");
   {
     const ex = parseQuestionsText(TEXT_IMPORT_EXAMPLE);
-    check("example: 3 questions, no errors", ex.questions.length === 3 && ex.errors.length === 0, ex);
+    check("example: 4 questions, no errors", ex.questions.length === 4 && ex.questions[3].type === "short_answer" && ex.questions[3].options.join() === "Prishtina,Prishtinë" && ex.errors.length === 0, ex);
     check("example q1 options + correct", ex.questions[0].text === "Cili planet quhet Planeti i Kuq?" && ex.questions[0].options.join("|") === "Venusi|Marsi|Jupiteri" && ex.questions[0].correct.join() === "1", ex.questions[0]);
     check("example q2 true/false from answer line", ex.questions[1].type === "true_false" && ex.questions[1].correct.join() === "0", ex.questions[1]);
     check("example q3 pick all", ex.questions[2].correct.join() === "0,2" && ex.questions[2].selectAll === true, ex.questions[2]);
@@ -303,6 +311,63 @@ Përgjigja: a, c`);
     check("windows line endings + extra blank lines", parseQuestionsText("A?\r\n*a) x\r\nb) y\r\n\r\n\r\n\r\nB?\r\na) x\r\n*b) y").questions.length === 2);
     check("too many options rejected", parseQuestionsText("A?\n*1\n2\n3\n4\n5\n6\n7").errors.length === 1);
     check("empty text", parseQuestionsText("   \n\n ").questions.length === 0);
+  }
+
+  console.log("Written answers");
+  {
+    for (const [a, b] of [["  Prishtinë. ", "prishtine"], ["Çelësi", "CELESI"], ["x = 5", "x=5"], ["3,5", "3.5"], ["print( “A” )", 'print("a")']])
+      check(`"${a}" matches "${b}"`, matchesWritten(a, [b]), [answerKey(a), answerKey(b)]);
+    check("blank never matches, others differ", !matchesWritten("  ", [""]) && !matchesWritten("Tirana", ["Durrësi"]) && answerKey("!") === "!");
+    const groups = groupWritten([{ text: "Tirana", is_correct: true }, { text: "durresi", is_correct: false }, { text: "Durrësi", is_correct: false }, { text: null, is_correct: null }]);
+    check("answers grouped, right ones first", groups.length === 2 && groups[0].right && groups[1].count === 2, groups);
+
+    const t = parseQuestionsText("Kryeqyteti?\nPërgjigja: Prishtina; Prishtinë; Pristina\n\nDielli është yll.\nPërgjigja: E vërtetë");
+    check("pasted: only an answer line", t.questions[0]?.type === "short_answer" && t.questions[0].options.join() === "Prishtina,Prishtinë,Pristina" && t.questions[1].type === "true_false", t);
+    const csv = importCsv("question,type,correct_answer\nKryeqyteti?,short_answer,Prishtina;Pristina", "a.csv").draft;
+    check("csv", csv.questions[0].type === "short_answer" && csv.questions[0].options.length === 2, csv.questions);
+    const json = importJson(JSON.stringify({ title: "T", questions: [{ question: "7?", type: "short_answer", options: ["7", "shtatë"] }] }), "a.json").draft;
+    check("json, and it is a valid draft", validateDraft(json).valid && json.questions[0].options.length === 2, json);
+    const payload = draftToPayload(json);
+    check("every accepted answer is saved as correct", payload[0].correct_answers?.join() === "7,shtatë" && payload[0].correct_answer === "7", payload);
+    const rows = payload.map((q, i) => ({ ...q, id: String(i), position: i })) as unknown as QuestionRow[];
+    const back = importJson(JSON.stringify(quizToJson(json)), "b.json").draft;
+    check("export and import again", back.questions[0].type === "short_answer" && back.questions[0].options.join() === "7,shtatë", back.questions);
+    const a = scoreAttempt("q", rows, [[]], ["Shtate"]);
+    check("solo score", a.items[0].isCorrect && a.score === 1, a);
+
+    const mc = { ...emptyQuestion("multiple_choice"), text: "q", options: ["A", "B", "", ""], correct: [1] };
+    const written = changeQuestionType(mc, "short_answer");
+    const again = changeQuestionType(written, "multiple_choice");
+    check("switching keeps the right answer", written.options.join() === "B" && again.options[0] === "B" && again.correct.join() === "0" && again.options.length === 4, [written, again]);
+    check("switching to true/false", changeQuestionType(written, "true_false").options.length === 2);
+    check("missing migration is explained", /0015/.test(friendlyError({ message: 'new row for relation "questions" violates check constraint "questions_question_type_check"' }, "x")) && /0015/.test(friendlyError({ message: "Could not find the function public.host_set_test_mode(p_enabled, p_game_id) in the schema cache" }, "x")));
+  }
+
+  console.log("Grades and revision");
+  {
+    check("grade limits", [0, 39, 40, 55, 70, 85, 100].map((p) => gradeFor(p)).join("") === "1123455");
+    check("limits must rise", limitsOk([...DEFAULT_LIMITS]) && !limitsOk([40, 40, 70, 85]) && !limitsOk([0, 1, 2, 3]) && !limitsOk([40, 55, 70, 101]));
+    const base = { correct: "a", corrects: ["a"], select_all: false };
+    const report = {
+      game: { id: "g", quiz_id: null, quiz_title: "T", code: "1", status: "finished", mode: "live", time_limit: 20, created_at: "2026-01-01T00:00:00Z", finished_at: null, questions_played: 3 },
+      questions: [
+        { index: 0, text: "easy", type: "multiple_choice", options: ["a", "b"], ...base },
+        { index: 1, text: "written", type: "short_answer", options: ["a"], ...base },
+        { index: 2, text: "poll", type: "poll", options: ["a", "b"], correct: null, corrects: [], select_all: false },
+      ],
+      players: [{ id: "p", nickname: "Ana", score: 1000, rank: 1, correct: 1, answered: 3, avg_ms: 1000 }],
+      answers: [
+        { player_id: "p", question_index: 0, option_index: 0, is_correct: true, points: 1000, response_ms: 1 },
+        { player_id: "p", question_index: 1, option_index: -1, text: "z", is_correct: false, points: 0, response_ms: 1 },
+        { player_id: "p", question_index: 2, option_index: 0, is_correct: null, points: 0, response_ms: 1 },
+      ],
+    } as unknown as GameReport;
+    check("hard questions leave out polls", hardQuestions(report).join() === "1");
+    const tables = reportTables(report);
+    const flat = JSON.stringify(tables);
+    check("export has the grade and the written text", flat.includes("Nota") && flat.includes("z ✗"), tables);
+    const revision = snapshotToPayload([{ text: "written", type: "short_answer", options: ["a", "b"], correct: "a", corrects: ["a", "b"], points: 2, time_limit: 30 }] as unknown as LiveQuestion[], [0]);
+    check("revision quiz keeps the question", revision.length === 1 && revision[0].correct_answers?.length === 2 && revision[0].points === 2 && revision[0].time_limit === 30, revision);
   }
 
   console.log(failed ? `\n${failed} FAILED` : "\nAll import tests passed");

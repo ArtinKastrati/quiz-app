@@ -137,7 +137,7 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
           <div className="flex flex-col gap-8 md:flex-row md:items-center md:justify-between">
             <div className="min-w-0">
               <p className="inline-flex items-center gap-2 rounded-full bg-indigo-500/15 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-200 ring-1 ring-inset ring-indigo-400/30">
-                <CalendarClock className="h-3.5 w-3.5" aria-hidden /> Sfidë me afat
+                <CalendarClock className="h-3.5 w-3.5" aria-hidden /> {game.test_mode ? "Test me afat" : "Sfidë me afat"}
               </p>
               <h1 className="mt-3 truncate text-2xl font-semibold tracking-tight text-white sm:text-3xl">{game.quiz_title}</h1>
               {game.ends_at && (
@@ -166,7 +166,8 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                     </div>
                   )}
                   <p className="mt-3 max-w-md text-sm text-muted">
-                    Ndaje kodin ose lidhjen. Nxënësit përgjigjen me ritmin e tyre dhe shohin menjëherë nëse e gjetën.
+                    Ndaje kodin ose lidhjen. Nxënësit përgjigjen me ritmin e tyre
+                    {game.test_mode ? ". Rezultatet i shohin vetëm kur ta mbyllësh testin ose kur të kalojë afati." : " dhe shohin menjëherë nëse e gjetën."}
                   </p>
                 </>
               )}
@@ -205,7 +206,7 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                 const pct = Math.round((done / total) * 100);
                 return (
                   <li key={p.id} className="flex items-center gap-4 rounded-xl border border-white/[0.08] bg-white/[0.04] px-4 py-3">
-                    <span className="w-6 text-center font-semibold text-muted">{i + 1}</span>
+                    {!game.test_mode && <span className="w-6 text-center font-semibold text-muted">{i + 1}</span>}
                     <PlayerAvatar avatar={p.avatar} nickname={p.nickname} size="sm" />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-3">
@@ -222,7 +223,7 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
                         />
                       </div>
                     </div>
-                    <span className="w-16 text-right font-semibold tabular-nums text-white">{p.score}</span>
+                    {!game.test_mode && <span className="w-16 text-right font-semibold tabular-nums text-white">{p.score}</span>}
                   </li>
                 );
               })}

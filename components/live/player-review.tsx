@@ -10,6 +10,7 @@ import { createClient } from "@/lib/supabase/client";
 import type { PlayerCredentials } from "@/lib/live";
 import { QuestionText } from "@/components/quiz/question-text";
 import { Explanation } from "@/components/quiz/explanation";
+import { PracticeMistakes } from "@/components/quiz/practice-mistakes";
 
 interface ReviewItem {
   index: number;
@@ -22,10 +23,13 @@ interface ReviewItem {
   is_correct: boolean | null;
   points: number;
   explanation?: string | null;
+  /** From migration 0015. */
+  image_url?: string | null;
+  answer_text?: string | null;
 }
 
 /** After the game: the player's own answers next to the correct ones. */
-export function PlayerReview({ creds }: { creds: PlayerCredentials }) {
+export function PlayerReview({ creds, test = false }: { creds: PlayerCredentials; test?: boolean }) {
   const [items, setItems] = useState<ReviewItem[] | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -63,6 +67,20 @@ export function PlayerReview({ creds }: { creds: PlayerCredentials }) {
               Të sakta: <span className="font-bold text-lime-300">{right}</span> nga {scored.length}
             </p>
           )}
+          <PracticeMistakes
+            className="mb-5"
+            questions={scored
+              .filter((i) => !i.is_correct)
+              .map((i) => ({
+                text: i.text,
+                written: i.type === "short_answer",
+                options: i.options,
+                correct: i.correct_indexes,
+                selectAll: i.select_all,
+                explanation: i.explanation,
+                imageUrl: i.image_url,
+              }))}
+          />
           <ol className="space-y-3">
             {items.map((item) => {
               const poll = item.type === "poll";
@@ -84,11 +102,17 @@ export function PlayerReview({ creds }: { creds: PlayerCredentials }) {
                         {item.index + 1}. <QuestionText text={item.text} />
                       </p>
                       <p className="mt-0.5 text-[13px] font-bold text-ink/55">
-                        {poll ? "Sondazh" : !item.picked ? "Nuk u përgjigje" : item.is_correct ? `+${item.points} pikë` : "0 pikë"}
+                        {poll ? "Sondazh" : !item.picked ? "Nuk u përgjigje" : test ? (item.is_correct ? "E saktë" : "E gabuar") : item.is_correct ? `+${item.points} pikë` : "0 pikë"}
                         {item.select_all && " · duheshin të gjitha"}
                       </p>
                     </div>
                   </div>
+                  {item.type === "short_answer" ? (
+                    <div className="mt-3 space-y-1.5 text-[15px] font-semibold">
+                      {item.answer_text && <p className={cn("rounded-xl px-3 py-2", item.is_correct ? "bg-lime-100 text-lime-950" : "bg-red-100 text-red-900")}>Shkruajte: {item.answer_text}</p>}
+                      {!item.is_correct && <p className="rounded-xl bg-lime-100 px-3 py-2 text-lime-950">Përgjigja e saktë: {item.options.join(" / ")}</p>}
+                    </div>
+                  ) : (
                   <ul className="mt-3 grid gap-1.5">
                     {item.options.map((option, i) => {
                       const isRight = item.correct_indexes.includes(i);
@@ -109,6 +133,7 @@ export function PlayerReview({ creds }: { creds: PlayerCredentials }) {
                       );
                     })}
                   </ul>
+                  )}
                   <Explanation variant="stage" text={item.explanation} className="mt-2 bg-amber-50 shadow-none" />
                 </li>
               );

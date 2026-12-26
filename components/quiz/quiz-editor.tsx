@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, Lightbulb, ListChecks, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, Lightbulb, ListChecks, PenLine, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand";
@@ -15,6 +15,7 @@ import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
 import { changeQuestionType, draftToPayload, emptyQuestion, formatDateTime, MAX_EXPLANATION, newKey, removeOption as withoutOption, toggleCorrect, validateDraft } from "@/lib/quiz";
 import { createClient } from "@/lib/supabase/client";
+import { MAX_WRITTEN } from "@/lib/written";
 import { MAX_OPTIONS, MIN_OPTIONS, QUESTION_TIME_LIMITS, type QuestionDraft, type QuestionPoints, type QuestionType, type QuizDraft } from "@/lib/types";
 
 interface Props {
@@ -61,6 +62,7 @@ function readSavedDraft(storageKey: string): SavedDraft | null {
 const TYPE_LABEL: Record<QuestionType, string> = {
   multiple_choice: "Zgjedhje e shumëfishtë",
   true_false: "E vërtetë / E gabuar",
+  short_answer: "Përgjigje me shkrim",
   poll: "Sondazh",
 };
 
@@ -372,6 +374,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
   const titleMissing = showErrors && !draft.title.trim();
   const multi = q.type === "multiple_choice" && q.correct.length > 1;
   const poll = q.type === "poll";
+  const written = q.type === "short_answer";
   const timeOptions = [...new Set([...QUESTION_TIME_LIMITS, ...(q.timeLimit ? [q.timeLimit] : [])])].sort((a, b) => a - b);
 
   return (
@@ -481,7 +484,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   >
                     <span className="flex items-center justify-between text-[12px] font-extrabold text-muted">
                       <span>
-                        {i + 1}. {item.type === "true_false" ? "V / G" : item.type === "poll" ? "Sondazh" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
+                        {i + 1}. {item.type === "true_false" ? "V / G" : item.type === "poll" ? "Sondazh" : item.type === "short_answer" ? "Me shkrim" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
                       </span>
                       {hasError ? (
                         <AlertTriangle className="h-3.5 w-3.5 text-red-500" aria-label="Ka gabime" />
@@ -492,6 +495,11 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                     <span className="line-clamp-2 min-h-8 text-[12.5px] font-bold leading-4 text-fg">
                       {item.text.trim() || <span className="font-semibold text-muted/70">Pyetje e re</span>}
                     </span>
+                    {item.type === "short_answer" ? (
+                      <span className="flex h-6 items-center rounded-md border-2 border-border-strong bg-surface px-1.5 text-[11px] font-bold text-muted">
+                        <span className="truncate">{item.options[0]?.trim() || "…"}</span>
+                      </span>
+                    ) : (
                     <span className="grid grid-cols-2 gap-1">
                       {item.options.map((o, oi) => (
                         <span
@@ -505,6 +513,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                         />
                       ))}
                     </span>
+                    )}
                   </button>
                 </li>
               );
@@ -540,6 +549,19 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   <span>
                     <span className="block font-bold">E vërtetë / E gabuar</span>
                     <span className="block text-[13px] text-muted">Dy përgjigje</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addQuestion("short_answer")}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-sky-100 p-2 text-sky-800 dark:bg-sky-950 dark:text-sky-300">
+                    <PenLine className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">Përgjigje me shkrim</span>
+                    <span className="block text-[13px] text-muted">Nxënësi e shkruan vetë përgjigjen</span>
                   </span>
                 </button>
                 <button
@@ -661,6 +683,15 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
             </div>
 
             {/* Answers */}
+            {written ? (
+              <WrittenAnswersEditor
+                key={q.key}
+                answers={q.options}
+                onChange={(i, value) => setOption(i, value)}
+                onAdd={() => setQuestion((old) => ({ ...old, options: [...old.options, ""] }))}
+                onRemove={(i) => removeOption(i)}
+              />
+            ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {q.options.map((option, i) => {
                 const style = ANSWER_STYLES[i];
@@ -729,6 +760,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                 </button>
               )}
             </div>
+            )}
 
             {multi && (
               <div className="flex flex-col items-center gap-2 rounded-2xl border-2 border-lime-300 bg-lime-50 p-3 text-center sm:flex-row sm:justify-between sm:text-left dark:border-lime-800 dark:bg-lime-950/30">
@@ -778,7 +810,9 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                 <CircleCheck className="h-4 w-4 shrink-0" aria-hidden />
                 {poll
                   ? "Sondazh: nuk ka përgjigje të saktë dhe nuk jep pikë. Klasa sheh se çfarë mendojnë të tjerët."
-                  : q.type === "true_false"
+                  : written
+                    ? "Shkronjat e mëdha, ë/e, ç/c dhe pika në fund nuk ndikojnë. Edhe pas lojës mund të pranosh një përgjigje tjetër."
+                    : q.type === "true_false"
                     ? "Kliko rrethin te përgjigja e saktë."
                     : "Kliko katrorin te përgjigja e saktë. Mund të shënosh më shumë se një."}
               </p>
@@ -935,6 +969,52 @@ function SelectAllToggle({ value, onChange, full = false }: { value: boolean; on
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** The answers that count as right on a question students answer in writing. */
+function WrittenAnswersEditor({
+  answers,
+  onChange,
+  onAdd,
+  onRemove,
+}: {
+  answers: string[];
+  onChange: (index: number, value: string) => void;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+}) {
+  return (
+    <div className="rounded-3xl border-2 border-border bg-surface p-4 sm:p-5">
+      <p className="flex items-center gap-2 font-bold">
+        <PenLine className="h-4 w-4 text-indigo-600" aria-hidden /> Përgjigjet që pranohen
+      </p>
+      <p className="mt-0.5 text-[14px] text-muted">Shto edhe mënyra të tjera për ta shkruar, p.sh. “7” dhe “shtatë”.</p>
+      <ul className="mt-3 space-y-2">
+        {answers.map((answer, i) => (
+          <li key={i} className="flex items-center gap-2">
+            <input
+              value={answer}
+              onChange={(e) => onChange(i, e.target.value)}
+              placeholder={i === 0 ? "Përgjigja e saktë" : "Mënyrë tjetër për ta shkruar"}
+              aria-label={`Përgjigja e pranuar ${i + 1}`}
+              maxLength={MAX_WRITTEN}
+              className="h-12 min-w-0 flex-1 rounded-xl border-2 border-border bg-surface-2 px-4 font-display text-lg font-semibold focus:border-indigo-500 focus:bg-surface focus:outline-none"
+            />
+            {answers.length > 1 && (
+              <button type="button" onClick={() => onRemove(i)} className="rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Hiq përgjigjen e pranuar ${i + 1}`} title="Hiq përgjigjen">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {answers.length < MAX_OPTIONS && (
+        <Button variant="secondary" size="sm" className="mt-3" onClick={onAdd}>
+          <Plus className="h-4 w-4" aria-hidden /> Shto një tjetër
+        </Button>
+      )}
     </div>
   );
 }

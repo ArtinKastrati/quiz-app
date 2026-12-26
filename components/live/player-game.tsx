@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { LocalTime } from "@/components/ui/local-time";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowRight, ArrowUp, BarChart3, CalendarClock, Check, Crown, Flame, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
+import { ArrowRight, ArrowUp, BarChart3, CalendarClock, Check, Crown, Flame, GraduationCap, Hourglass, Loader2, PartyPopper, Play, Send, Trophy, X } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button, buttonClasses } from "@/components/ui/button";
 import { Stage } from "./stage";
@@ -29,6 +29,7 @@ import { earnsGift, parseLook, saveLook } from "@/lib/outfits";
 import { liveBadges } from "@/lib/awards";
 import { ConnectionNotice, useConnection } from "./connection-notice";
 import { useWakeLock } from "./use-wake-lock";
+import { MAX_WRITTEN } from "@/lib/written";
 
 function Shell({ children, state, screen, lost = false }: { children: React.ReactNode; state?: PlayerState | null; screen?: string; lost?: boolean }) {
   return (
@@ -41,9 +42,11 @@ function Shell({ children, state, screen, lost = false }: { children: React.Reac
             <>
               {state.avatar && <PlayerAvatar avatar={state.avatar} nickname={state.nickname} size="xs" />}
               <span className="max-w-28 truncate font-display font-semibold text-white">{state.nickname}</span>
-              <span className="rounded-xl bg-white px-2.5 py-1 font-display font-bold tabular-nums text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.25)]">
-                {state.score}
-              </span>
+              {!state.test_mode && (
+                <span className="rounded-xl bg-white px-2.5 py-1 font-display font-bold tabular-nums text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.25)]">
+                  {state.score}
+                </span>
+              )}
             </>
           )}
           <SoundToggle />
@@ -72,6 +75,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   const [notice, setNotice] = useState<string | null>(null);
   // Options picked so far on a "pick all correct answers" question.
   const [picks, setPicks] = useState<number[]>([]);
+  // The answer being typed on a written question.
+  const [draft, setDraft] = useState("");
 
   useEffect(() => {
     setCreds(loadCredentials(gameId));
@@ -125,6 +130,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     setNotice(null);
     setSubmitting(null);
     setPicks([]);
+    setDraft("");
   }, [questionKey]);
 
   const { remaining, leadIn, ready, elapsedMs } = useQuestionClock(
@@ -137,7 +143,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // A double-points question shakes the phone as the "×2" lands.
   const doubleBuzzed = useRef("");
   useEffect(() => {
-    if (!state || state.status !== "question" || state.question?.points !== 2 || state.question?.type === "poll") return;
+    if (!state || state.status !== "question" || state.question?.points !== 2 || state.question?.type === "poll" || state.test_mode) return;
     if (doubleBuzzed.current === questionKey) return;
     doubleBuzzed.current = questionKey;
     window.setTimeout(() => buzz([60, 40, 60, 40, 220]), 550);
@@ -155,7 +161,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     if (!state || questionKey === lastSound.current) return;
     lastSound.current = questionKey;
     if (state.status === "reveal") {
-      if (state.question?.type === "poll") return; // nothing right or wrong
+      if (state.question?.type === "poll" || state.results_hidden) return; // nothing right or wrong
       if (state.my_answer?.is_correct) {
         sounds.correct(state.streak ?? 1);
         buzz([35, 60, 35]);
@@ -163,7 +169,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         sounds.wrong();
         buzz(160);
       }
-    } else if (state.status === "finished" && state.rank <= 3) {
+    } else if (state.status === "finished" && state.rank <= 3 && !state.test_mode) {
       sounds.fanfare();
     }
   }, [questionKey, state]);
@@ -208,24 +214,22 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     await refresh();
   }
 
-  /** Send one option, or (for a "pick all" question) every picked option. */
-  async function answer(optionIndex: number | number[]) {
+  /** Send one option, every picked option of a "pick all" question, or a typed answer. */
+  async function answer(value: number | number[] | string) {
     if (!creds || !state || submitting !== null || state.my_answer) return;
-    const many = Array.isArray(optionIndex);
-    if (many && optionIndex.length === 0) return;
-    setSubmitting(many ? -1 : optionIndex);
+    if (typeof value === "string" ? !value.trim() : Array.isArray(value) && value.length === 0) return;
+    setSubmitting(typeof value === "number" ? value : -1);
     sounds.lock();
     buzz(18);
     try {
-      const { data, error } = await createClient().rpc("submit_answer", {
-        p_player_id: creds.player_id,
-        p_token: creds.token,
-        p_question_index: state.current_index,
-        // Always send the list too: only the current submit_answer accepts it,
-        // so the call can't clash with an old copy left in the database.
-        p_option_index: many ? optionIndex[0] : optionIndex,
-        p_option_indexes: many ? optionIndex : [optionIndex],
-      });
+      const base = { p_player_id: creds.player_id, p_token: creds.token, p_question_index: state.current_index };
+      const picked = typeof value === "number" ? [value] : value;
+      const { data, error } =
+        typeof picked === "string"
+          ? await createClient().rpc("submit_written_answer", { ...base, p_text: picked.trim() })
+          : // Always send the list too: only the current submit_answer accepts it,
+            // so the call can't clash with an old copy left in the database.
+            await createClient().rpc("submit_answer", { ...base, p_option_index: picked[0], p_option_indexes: picked });
       if (error) throw error;
       const res = data as { accepted: boolean; reason?: string };
       if (!res.accepted) {
@@ -276,6 +280,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   }
 
   const challenge = state.mode === "challenge";
+  const test = Boolean(state.test_mode);
   const behind = state.ahead ? (
     <>
       {state.ahead.gap} pikë pas <span className="font-bold text-white">{state.ahead.nickname}</span>
@@ -301,7 +306,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           <h1 className="mt-7 text-4xl font-bold text-white">Përshëndetje, {state.nickname}!</h1>
           <p className="mt-2 font-display text-xl text-white/90">{state.quiz_title}</p>
           <p className="mt-3 max-w-sm text-white/70">
-            {state.total_questions} pyetje me ritmin tënd. Përgjigju shpejt për më shumë pikë!
+            {state.total_questions} pyetje me ritmin tënd.{" "}
+            {test ? "Ky është një test: shpejtësia nuk ndikon dhe rezultati shfaqet kur të mbyllet." : "Përgjigju shpejt për më shumë pikë!"}
             {state.ends_at && <> E hapur deri më <LocalTime iso={state.ends_at} />.</>}
           </p>
           {notice && <p className="mt-4 font-bold text-red-300">{notice}</p>}
@@ -330,6 +336,42 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           </p>
         </Centered>
         )}
+      </Shell>
+    );
+  }
+
+  // ---------------- Finished: test ----------------
+  if (state.status === "finished" && test) {
+    const total = state.scored_count ?? 0;
+    return (
+      <Shell state={state} lost={lost} screen={`test-finished-${state.results_hidden}`}>
+        <div className="flex flex-col items-center pt-8 text-center">
+          <span className="flex h-20 w-20 items-center justify-center rounded-3xl bg-white text-ink">
+            <GraduationCap className="h-11 w-11" aria-hidden />
+          </span>
+          <h1 className="mt-5 text-4xl font-bold text-white">{state.results_hidden ? "Testi u dorëzua" : "Testi mbaroi"}</h1>
+          {state.results_hidden ? (
+            <p className="mt-3 max-w-sm text-lg text-white/80">
+              Rezultati dhe përgjigjet shfaqen këtu kur testi të mbyllet për të gjithë
+              {state.ends_at && <> (<LocalTime iso={state.ends_at} />)</>}. Mund ta hapësh përsëri këtë faqe nga i njëjti telefon.
+            </p>
+          ) : (
+            state.correct_count != null &&
+            total > 0 && (
+              <>
+                <p className="mt-4 font-display text-6xl font-bold tabular-nums text-white">
+                  {state.correct_count}
+                  <span className="text-3xl text-white/60"> / {total}</span>
+                </p>
+                <p className="mt-1 text-lg text-white/80">përgjigje të sakta ({Math.round((state.correct_count / total) * 100)}%)</p>
+              </>
+            )
+          )}
+        </div>
+        {!state.results_hidden && <PlayerReview creds={creds} test />}
+        <Link href="/join" className={buttonClasses("ghost", "md", "mx-auto mt-6")}>
+          Hyr në një lojë tjetër
+        </Link>
       </Shell>
     );
   }
@@ -411,6 +453,51 @@ export function PlayerGame({ gameId }: { gameId: string }) {
     </div>
   );
 
+  const nextButton = challenge ? (
+    <Button variant="accent" size="lg" className="mt-8 h-14 px-10 text-xl" onClick={challengeNext} loading={advancing}>
+      {state.current_index + 1 >= state.total_questions ? (test ? "Dorëzo testin" : "Shiko rezultatin") : "Pyetja tjetër"}
+      {!advancing && <ArrowRight className="h-5 w-5" strokeWidth={3} aria-hidden />}
+    </Button>
+  ) : (
+    <p className="mt-5 inline-flex items-center gap-2 text-white/75">
+      <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> Në pritje të pyetjes tjetër…
+    </p>
+  );
+
+  // ---------------- Reveal: test ----------------
+  if (state.status === "reveal" && test) {
+    const right = mine?.is_correct === true;
+    const solution = q.type === "short_answer" ? q.options : (state.correct_indexes ?? []).map((i) => optionLabel(q.options[i]));
+    return (
+      <Shell state={state} lost={lost} screen={`test-reveal-${state.current_index}`}>
+        {header}
+        <Centered>
+          <div className="w-full rounded-[28px] bg-white p-7 text-ink shadow-[0_8px_0_0_rgb(0_0_0/0.25)]">
+            {state.results_hidden || q.type === "poll" ? (
+              <p className="font-display text-3xl font-bold">{mine ? "Përgjigja u ruajt" : "Pa përgjigje"}</p>
+            ) : (
+              <>
+                <p className={cn("inline-flex items-center gap-2 font-display text-3xl font-bold", right ? "text-lime-700" : "text-red-700")}>
+                  {right ? <Check className="h-8 w-8" strokeWidth={3} aria-hidden /> : <X className="h-8 w-8" strokeWidth={3} aria-hidden />}
+                  {right ? "E saktë" : mine ? "E gabuar" : "Pa përgjigje"}
+                </p>
+                {!right && mine?.text && <p className="mt-3 text-lg">Shkruajte: <span className="font-bold">{mine.text}</span></p>}
+                {!right && solution.length > 0 && (
+                  <p className="mt-2 text-lg">
+                    Përgjigja e saktë: <span className="font-bold">{solution.join(q.type === "short_answer" ? " / " : ", ")}</span>
+                  </p>
+                )}
+                <Explanation variant="stage" text={state.explanation} className="mt-4 bg-amber-50 shadow-none" />
+              </>
+            )}
+          </div>
+          {notice && <p className="mt-4 font-bold text-red-300">{notice}</p>}
+          {nextButton}
+        </Centered>
+      </Shell>
+    );
+  }
+
   // ---------------- Reveal: poll ----------------
   if (state.status === "reveal" && q.type === "poll") {
     return (
@@ -461,7 +548,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   if (state.status === "reveal") {
     const correct = mine?.is_correct === true;
     const correctList = state.correct_indexes?.length ? state.correct_indexes : state.correct_index != null ? [state.correct_index] : [];
-    const correctText = correctList.length ? correctList.map((i) => optionLabel(q.options[i])).join(", ") : null;
+    const correctText = correctList.length ? correctList.map((i) => optionLabel(q.options[i])).join(q.type === "short_answer" ? " / " : ", ") : null;
     return (
       <Shell state={state} lost={lost} screen={`reveal-${state.current_index}`}>
         {header}
@@ -512,9 +599,14 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                 )}
               </p>
             )}
+            {!correct && mine?.text && (
+              <p className="mt-2 text-lg opacity-90">
+                Shkruajte: <span className="font-bold">{mine.text}</span>
+              </p>
+            )}
             {!correct && correctText && (
               <p className="mt-2 text-lg opacity-90">
-                {correctList.length > 1 ? "Përgjigjet e sakta" : "Përgjigja e saktë"}: <span className="font-bold">{correctText}</span>
+                {correctList.length > 1 && q.type !== "short_answer" ? "Përgjigjet e sakta" : "Përgjigja e saktë"}: <span className="font-bold">{correctText}</span>
               </p>
             )}
             <Explanation variant="stage" text={state.explanation} className="mt-4 w-full max-w-sm animate-enter [animation-delay:600ms]" />
@@ -560,7 +652,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   }
 
   // ---------------- Get ready ----------------
-  if (!mine && (!ready || leadIn > 0) && q.points === 2 && q.type !== "poll") {
+  if (!mine && (!ready || leadIn > 0) && q.points === 2 && q.type !== "poll" && !test) {
     return (
       <Shell state={state} lost={lost} screen={`ready-${state.current_index}`}>
         {header}
@@ -597,7 +689,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
       <Shell state={state} lost={lost} screen={`ready-${state.current_index}`}>
         {header}
         <Centered>
-          {state.avatar && <Animal avatar={state.avatar} view="body" mood="happy" className="mb-3 h-32 w-24 animate-pop-in" />}
+          {state.avatar && !test && <Animal avatar={state.avatar} view="body" mood="happy" className="mb-3 h-32 w-24 animate-pop-in" />}
           <p className="font-display text-2xl font-semibold text-lime-300">Bëhu gati!</p>
           {state.current_index + 1 === state.total_questions && state.total_questions > 1 && (
             <p className="mt-2 rounded-full bg-[#ff6145] px-4 py-1 font-display text-lg font-bold text-white">Pyetja e fundit!</p>
@@ -628,7 +720,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         <Centered>
           {mine ? (
             <>
-              {state.avatar && (
+              {state.avatar && !test && (
                 <div className="mb-5 flex flex-col items-center">
                   <span className="relative mb-4 animate-bubble rounded-2xl bg-white px-4 py-2 font-display text-lg font-bold leading-tight text-ink shadow-[0_3px_0_0_rgb(0_0_0/0.2)] after:absolute after:-bottom-1.5 after:left-1/2 after:h-3 after:w-3 after:-translate-x-1/2 after:rotate-45 after:bg-white">
                     {waitingLine(state.current_index, q.type === "poll")}
@@ -638,6 +730,9 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                   </div>
                 </div>
               )}
+              {mine.text ? (
+                <p className="max-w-full break-words rounded-2xl bg-white px-6 py-3 font-display text-2xl font-bold text-ink shadow-[0_5px_0_0_rgb(0_0_0/0.25)]">{mine.text}</p>
+              ) : (
               <div className="flex flex-wrap justify-center gap-3">
                 {(mine.option_indexes?.length ? mine.option_indexes : [mine.option_index]).map((i, n, all) => (
                   <div
@@ -653,12 +748,13 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                   </div>
                 ))}
               </div>
+              )}
               <p className="mt-5 font-display text-3xl font-bold text-white">Përgjigja u dërgua!</p>
               <p className="mt-1 text-lg text-white/70">Po presim të tjerët…</p>
             </>
           ) : (
             <>
-              {state.avatar ? <Animal avatar={state.avatar} view="body" mood="sad" className="h-44 w-32 animate-pop-in" /> : <Hourglass className="h-14 w-14 text-white/70" aria-hidden />}
+              {state.avatar && !test ? <Animal avatar={state.avatar} view="body" mood="sad" className="h-44 w-32 animate-pop-in" /> : <Hourglass className="h-14 w-14 text-white/70" aria-hidden />}
               <p className="mt-5 font-display text-3xl font-bold text-white">{notice ?? "Koha mbaroi!"}</p>
             </>
           )}
@@ -689,6 +785,35 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           Zgjidh të gjitha përgjigjet e sakta
         </p>
       )}
+      {q.type === "short_answer" ? (
+        <form
+          className="mt-5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            answer(draft);
+          }}
+        >
+          <input
+            autoFocus
+            value={draft}
+            onChange={(e) => setDraft(e.target.value)}
+            disabled={submitting !== null}
+            maxLength={MAX_WRITTEN}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            spellCheck={false}
+            enterKeyHint="send"
+            placeholder="Shkruaj përgjigjen…"
+            aria-label="Përgjigja jote"
+            className="h-16 w-full rounded-2xl border-4 border-white bg-white px-5 font-display text-2xl font-semibold text-ink placeholder:text-ink/40 focus:border-lime-300 focus:outline-none"
+          />
+          <Button type="submit" variant="accent" size="lg" className="mt-4 h-14 w-full text-xl" disabled={!draft.trim()} loading={submitting === -1}>
+            {submitting !== -1 && <Send className="h-5 w-5" aria-hidden />} Dërgo
+          </Button>
+          <p className="mt-3 text-center text-white/75">Shkronjat e mëdha dhe ë/ç nuk ndikojnë.</p>
+        </form>
+      ) : (
       <div className={cn("mt-5 grid flex-1 gap-3", q.options.length > 2 ? "grid-cols-2" : "grid-cols-1")}>
         {q.options.map((option, i) => {
           const picked = picks.includes(i);
@@ -731,6 +856,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           );
         })}
       </div>
+      )}
       {q.select_all && (
         <Button
           variant="accent"

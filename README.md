@@ -42,8 +42,9 @@ The interface is in Albanian. This document is in English.
 | Feature | Details |
 | --- | --- |
 | **Slide editor** | A full-screen builder with a slide rail you can drag to reorder, a large question canvas and per-question settings. |
-| **Question types** | Multiple choice (2–6 options), true/false, and polls (*Sondazh*) with no correct answer and no points. |
+| **Question types** | Multiple choice (2–6 options), true/false, written answers (*Përgjigje me shkrim*), and polls (*Sondazh*) with no correct answer and no points. |
 | **Several correct answers** | Any one of them scores, or students must pick all of them. |
+| **Written answers** | Students type the answer. Capitals, extra spaces, a final full stop and *ë*/*ç* make no difference, up to six answers can be accepted, and the teacher can accept another one after the question. |
 | **Explanations** | An optional short text saying why the answer is right, shown only after the reveal. |
 | **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted or linked). |
 | **Productivity tools** | Undo and redo, duplicating questions, pasting many at once as plain text, copying from other quizzes, and keyboard shortcuts (press `?`). |
@@ -64,6 +65,7 @@ The interface is in Albanian. This document is in English.
 - **A synced big screen.** Each question has a countdown, a timer, an answer chart and a scoreboard shown as a race or a list. Double-points questions get their own dramatic opening.
 - **Control for the teacher.** Lock the lobby, remove players, shuffle, play only some of the questions, give everyone a random nickname, add 10 seconds, reveal early, or see who hasn't answered.
 - **Feedback on every phone.** Points, rank, streaks and explanations after each question, and a review of all answers at the end.
+- **Test mode (*Mënyra test*).** For a graded test: speed doesn't matter, and there is no ranking, podium or music. In a homework test, students see their results only once it closes.
 - **A fair finish.** After the podium, the class awards (*Çmimet e klasës*) also celebrate the most accurate student, the fastest, the longest streak, the biggest comeback, and whoever cracked the hardest question.
 
 ### Characters
@@ -79,7 +81,10 @@ The interface is in Albanian. This document is in English.
 ### Homework, reports and the app itself
 
 - **Challenges.** Assign a quiz with a deadline. Students play at their own pace while the teacher follows their progress.
+- **Practising mistakes (*Ushtro gabimet*).** After a quiz, students can go over the questions they got wrong until every one is right.
 - **Reports.** A leaderboard, a breakdown of each question and every student's answers, with Excel and CSV export.
+- **Grades.** Each student gets a grade from 1 to 5, from their share of right answers. Teachers set their own limits.
+- **Revision quizzes.** One click turns the questions the class found hard (under 60% right) into a new quiz.
 - **Solo practice.** Teachers can try any of their quizzes and review the result.
 - **Everywhere.** Light and dark themes, and layouts for desktop, tablet and phone.
 
@@ -97,6 +102,10 @@ The interface is in Albanian. This document is in English.
 **Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `R` moves and reactions on or off, `F` full screen, `M` mute.
 
 **Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
+
+**Test mode:** switch on **Mënyra test** when you start the game, or in **Cilësimet** in the lobby. Every correct answer is then worth 1000 points at any speed.
+
+**Written answers:** when the answer is revealed, click **Prano** next to what a student wrote to count it as right. Everyone who wrote it gets the points. You can also do this later in the report.
 
 **Scoring:** a correct answer earns 1000 points if instant, falling to 500 at the time limit. Double-points questions score twice that, and no-points questions score 0. Streaks are shown but add no extra points. The server timestamps every answer, so the timing can't be faked on the student's device.
 
@@ -207,6 +216,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 12 | [`0012_outfits_and_themes.sql`](supabase/migrations/0012_outfits_and_themes.sql) | Avatar outfits and game themes |
 | 13 | [`0013_public_library.sql`](supabase/migrations/0013_public_library.sql) | Public library, copies and reports |
 | 14 | [`0014_more_characters.sql`](supabase/migrations/0014_more_characters.sql) | Eight more characters |
+| 15 | [`0015_written_answers_and_tests.sql`](supabase/migrations/0015_written_answers_and_tests.sql) | Written answers and test mode |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -262,6 +272,11 @@ Open **Importo kuiz**, choose a file, review the preview and save. Templates for
       "question": "The Pacific is the largest ocean on Earth.",
       "type": "true_false",
       "correct_answer": "True"
+    },
+    {
+      "question": "How many days are in a week?",
+      "type": "short_answer",
+      "options": ["7", "seven"]
     }
   ]
 }
@@ -275,6 +290,7 @@ Open **Importo kuiz**, choose a file, review the preview and save. Templates for
   - `correct` / `answer`
   - `correct_index` (0-based)
 - Options may be objects, such as `{ "text": "Paris", "correct": true }`.
+- For `short_answer`, `options` holds the answers that are accepted.
 - Optional keys on each question: `time_limit`, `points` (`standard`, `double`, `none`), `image_url` and `explanation` (also `shpjegimi`, up to 500 characters).
 
 ### CSV and Excel
@@ -286,6 +302,7 @@ The first row holds the column names. Case, spaces and underscores in the names 
 | What is the capital of France? | multiple_choice | Berlin | Madrid | Paris | Rome | Paris |
 | Which planet is red? | multiple_choice | Venus | Mars | Jupiter | | B |
 | The Pacific is the largest ocean. | true_false | | | | | True |
+| How many days are in a week? | short_answer | | | | | 7;seven |
 
 - Up to `option_6`. The forms `option_a`…`option_f`, `a`…`f`, or a single `options` column separated by `|` also work.
 - `correct_answer` can be the option text, a letter (A–F) or a 1-based number.
@@ -309,8 +326,8 @@ npm test
 
 | Suite | What it covers |
 | --- | --- |
-| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for class awards, outfits and the holiday season |
-| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, challenges, outfits, sharing, the public library and the migration safety checks. |
+| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for written answers, grades, revision quizzes, class awards, outfits and the holiday season |
+| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, written answers, test mode, challenges, outfits, sharing, the public library and the migration safety checks. |
 
 No Supabase project is needed to run the tests.
 
@@ -350,7 +367,7 @@ lib/
   library.ts               Subjects, levels and filters of the public library
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0014)
+supabase/migrations/       SQL schema, policies and functions (0001–0015)
 public/templates/          Downloadable import templates
 docs/images/               Pictures used in this document
 scripts/                   Test suites

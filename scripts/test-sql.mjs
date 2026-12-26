@@ -716,5 +716,86 @@ console.log("public library");
   ok("deleting the original leaves the copies", r.rows[0].n === 1, r.rows);
 }
 
+// ---------- Written answers and test mode (0015) ----------
+if (files.some((f) => f.startsWith("0015"))) {
+  const keyOf = async (t) => { await db.exec("reset role"); return (await db.query("select live_answer_key($1) as k", [t])).rows[0].k; };
+  for (const [a, b] of [["  Prishtinë. ", "prishtine"], ["Çelësi", "CELESI"], ["x = 5", "x=5"], ["3,5", "3.5"], ["print( \u201cA\u201d )", 'print("a")'], ["Nënë  Tereza", "nene tereza"]])
+    ok(`"${a}" matches "${b}"`, (await keyOf(a)) === (await keyOf(b)), [await keyOf(a), await keyOf(b)]);
+  ok("different answers stay different", (await keyOf("Prizren")) !== (await keyOf("Prishtina")) && (await keyOf("!")) === "!");
+
+  const wq = JSON.stringify([
+    { question_text: "Kryeqyteti?", question_type: "short_answer", options: ["Prishtina", "Prishtinë"], points: 1 },
+    { question_text: "2+2", question_type: "multiple_choice", options: ["4", "5"], correct_answer: "4" },
+  ]);
+  r = await as(A, "select save_quiz(null, 'Me shkrim', '', $1::jsonb) as id", [wq]);
+  const wquiz = r.rows?.[0]?.id; ok("written question saved", !!wquiz, r);
+  r = await as(A, "select correct_answers, correct_answer from questions where quiz_id=$1 and position=0", [wquiz]);
+  ok("every accepted answer is correct", r.rows?.[0]?.correct_answers.length === 2 && r.rows[0].correct_answer === "Prishtina", r);
+  r = await as(A, "select save_quiz(null, 'x', '', $1::jsonb)", [JSON.stringify([{ question_text: "q", question_type: "multiple_choice", options: ["a"], correct_answer: "a" }])]);
+  ok("other questions still need two options", !!r.error, r);
+
+  const mk = async (test) => {
+    const id = (await as(A, "select host_create_game($1, 20) as id", [wquiz])).rows[0].id;
+    if (test) { const t = await as(A, "select host_set_test_mode($1, true)", [id]); ok("test mode on", !t.error, t); }
+    const code = (await as(A, "select code from live_games where id=$1", [id])).rows[0].code;
+    const join = async (n) => (await as(null, "select join_game($1,$2) as j", [code, n])).rows[0].j;
+    return { id, p: [await join("Ana"), await join("Beni"), await join("Cufi")] };
+  };
+  const write = (p, t, i = 0) => as(null, "select submit_written_answer($1,$2,$3,$4) as s", [p.player_id, p.token, i, t]);
+  const state = async (p) => (await as(null, "select player_state($1,$2) as s", [p.player_id, p.token])).rows[0].s;
+  const g1 = await mk(false);
+  await as(A, "select host_next($1,-1)", [g1.id]); await skipLead(g1.id);
+  let s = await state(g1.p[0]);
+  ok("phones never see the accepted answers early", s.question.options.length === 0 && !JSON.stringify(s).includes("Prishtin"), s);
+  r = await write(g1.p[0], " prishtinë!"); ok("written answer accepted", r.rows?.[0]?.s.accepted === true, r);
+  r = await as(null, "select submit_answer($1,$2,0,0)", [g1.p[1].player_id, g1.p[1].token]); ok("no tapping on a written question", /invalid/i.test(r.error ?? ""), r);
+  r = await write(g1.p[1], "   "); ok("empty text refused", /invalid/i.test(r.error ?? ""), r);
+  await write(g1.p[1], "Prishtina e Kosovës"); await write(g1.p[2], "Tirana");
+  r = await as(A, "select host_mark_written($1,0,'Tirana',true)", [g1.id]); ok("no marking while the question is open", !!r.error, r);
+  await as(A, "select host_reveal($1,0)", [g1.id]);
+  s = await state(g1.p[0]); ok("right for the student", s.my_answer.is_correct === true && s.my_answer.text === "prishtinë!" && s.score > 900 && s.question.options.length === 2, s);
+  s = await state(g1.p[1]); ok("wrong until accepted", s.my_answer.is_correct === false && s.score === 0, s);
+  r = await as(B, "select host_mark_written($1,0,'Tirana',true)", [g1.id]); ok("only the host marks", !!r.error, r);
+  r = await as(null, "select host_mark_written($1,0,'Tirana',true)", [g1.id]); ok("students cannot mark", !!r.error, r);
+  r = await as(A, "select host_mark_written($1,0,'prishtina e kosoves',true)", [g1.id]); ok("teacher accepts an answer", !r.error, r);
+  s = await state(g1.p[1]); ok("points follow", s.my_answer.is_correct === true && s.score > 900, s);
+  const before = s.score; await as(A, "select host_mark_written($1,0,'prishtina e kosoves',true)", [g1.id]);
+  s = await state(g1.p[1]); ok("accepting twice changes nothing", s.score === before, s);
+  await as(A, "select host_mark_written($1,0,'Prishtina e Kosovës',false)", [g1.id]);
+  s = await state(g1.p[1]); ok("and can be taken back", s.my_answer.is_correct === false && s.score === 0, s);
+  await as(A, "select host_mark_written($1,0,'Prishtina e Kosovës',false)", [g1.id]);
+  r = await as(A, "select host_mark_written($1,0,'Prishtina',false)", [g1.id]);
+  r = await as(A, "select host_mark_written($1,0,'Prishtinë',false)", [g1.id]); ok("one accepted answer always stays", !!r.error, r);
+  await as(A, "select host_next($1,0)", [g1.id]); await skipLead(g1.id);
+  r = await write(g1.p[0], "4", 1); ok("no writing on a multiple choice question", /invalid/i.test(r.error ?? ""), r);
+  r = await as(A, "select host_set_test_mode($1,true)", [g1.id]); ok("test mode cannot start mid-game", !!r.error, r);
+  r = await as(A, "select host_game_report($1) as r", [g1.id]);
+  ok("report has the written text", r.rows[0].r.answers.some((a) => a.text === "Tirana") && r.rows[0].r.game.test_mode === false, r);
+
+  const g2 = await mk(true);
+  await as(A, "select host_next($1,-1)", [g2.id]);
+  await db.exec("reset role"); await db.query("update live_games set question_started_at = clock_timestamp() - interval '9 seconds' where id=$1", [g2.id]);
+  await write(g2.p[0], "Prishtina");
+  await as(A, "select host_reveal($1,0)", [g2.id]);
+  s = await state(g2.p[0]); ok("a slow right answer is worth the same in a test", s.my_answer.points === 1000 && s.rank === 0 && !s.ahead, s);
+  await as(A, "select host_end_game($1)", [g2.id]);
+  s = await state(g2.p[0]); ok("test ends with a count and no ranking", s.correct_count === 1 && s.scored_count === 1 && s.leaderboard.length === 0, s);
+
+  const ch = (await as(A, "select host_create_game($1, 20, 'challenge') as id", [wquiz])).rows[0].id;
+  await as(A, "select host_set_test_mode($1,true)", [ch]);
+  const cc = (await as(A, "select code from live_games where id=$1", [ch])).rows[0].code;
+  const h = (await as(null, "select join_game($1,'Hana') as j", [cc])).rows[0].j;
+  const go = () => as(null, "select challenge_next($1,$2)", [h.player_id, h.token]);
+  await go(); await write(h, "gabim");
+  s = await state(h);
+  ok("a home test gives nothing away", s.results_hidden && s.my_answer.is_correct === null && s.correct_index === undefined && s.question.options.length === 0 && s.score === 0, s);
+  await go(); await as(null, "select submit_answer($1,$2,1,0)", [h.player_id, h.token]); await go();
+  s = await state(h); ok("nor when finished", s.status === "finished" && s.correct_count === null && s.score === 0, s);
+  r = await as(null, "select player_review($1,$2)", [h.player_id, h.token]); ok("review waits for the end", !!r.error, r);
+  await as(A, "select host_end_game($1)", [ch]);
+  s = await state(h); ok("results open when it closes", s.correct_count === 1 && s.scored_count === 2 && s.game_over, s);
+  r = await as(null, "select player_review($1,$2) as v", [h.player_id, h.token]); ok("then the review opens", r.rows?.[0]?.v[0].answer_text === "gabim", r);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

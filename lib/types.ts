@@ -1,7 +1,10 @@
 import type { Publication } from "./library";
 
-/** "poll" (Sondazh): players give their opinion; no correct answer and no points. */
-export type QuestionType = "multiple_choice" | "true_false" | "poll";
+/**
+ * "poll" (Sondazh): players give their opinion; no correct answer and no points.
+ * "short_answer": players type the answer; `options` are the accepted answers.
+ */
+export type QuestionType = "multiple_choice" | "true_false" | "poll" | "short_answer";
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;

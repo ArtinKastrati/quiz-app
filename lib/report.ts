@@ -1,5 +1,8 @@
 import { optionLabel } from "./answers";
-import type { GameMode, LiveStatus } from "./live";
+import { DEFAULT_LIMITS, gradeFor, type GradeLimits } from "./grades";
+import type { GameMode, LiveQuestion, LiveStatus } from "./live";
+import type { QuestionPayload, QuestionType } from "./types";
+import { groupWritten } from "./written";
 
 export interface GameHistoryRow {
   id: string;
@@ -26,6 +29,7 @@ export interface GameReport {
     status: LiveStatus;
     mode?: GameMode;
     ends_at?: string | null;
+    test_mode?: boolean;
     time_limit: number;
     created_at: string;
     finished_at: string | null;
@@ -47,6 +51,8 @@ export interface GameReport {
     question_index: number;
     option_index: number;
     option_indexes?: number[] | null;
+    /** What the player typed (written questions). */
+    text?: string | null;
     /** null for poll answers */
     is_correct: boolean | null;
     points: number;
@@ -82,6 +88,8 @@ export function questionStats(report: GameReport) {
       answered: answers.length,
       correctCount: correct,
       poll: q.type === "poll",
+      written: q.type === "short_answer",
+      groups: q.type === "short_answer" ? groupWritten(answers) : [],
       correctIndexes: q.options.map((o, i) => (corrects.includes(o) ? i : -1)).filter((i) => i >= 0),
       pctCorrect: report.players.length ? Math.round((correct / report.players.length) * 100) : 0,
     };
@@ -89,8 +97,44 @@ export function questionStats(report: GameReport) {
 }
 
 
+/** Below this share of right answers a question is worth going over again. */
+export const HARD_BELOW = 60;
+
+/** Indexes of the questions the class found hard. */
+export function hardQuestions(report: GameReport) {
+  return report.players.length ? questionStats(report).filter((q) => !q.poll && q.pctCorrect < HARD_BELOW).map((q) => q.index) : [];
+}
+
+/** Questions of a played game as a new quiz (for a revision quiz). */
+export function snapshotToPayload(questions: LiveQuestion[], indexes: number[]): QuestionPayload[] {
+  return indexes
+    .map((i) => questions[i])
+    .filter(Boolean)
+    .map((q) => {
+      const corrects = q.type === "poll" ? [] : q.corrects?.length ? q.corrects : [q.correct ?? ""];
+      return {
+        question_text: q.text,
+        question_type: q.type as QuestionType,
+        options: q.options.slice(0, 6),
+        correct_answer: corrects[0] ?? null,
+        correct_answers: corrects.slice(0, 6),
+        select_all: Boolean(q.select_all),
+        time_limit: q.time_limit ?? null,
+        points: q.points === 0 || q.points === 2 ? q.points : 1,
+        image_url: q.image_url ?? null,
+        explanation: q.explanation ?? null,
+      };
+    });
+}
+
+/** Share of right answers of a player, in whole percent. */
+export function playerPct(report: GameReport, p: GameReport["players"][number]) {
+  const scored = scoredPlayed(report);
+  return scored ? Math.round((p.correct / scored) * 100) : 0;
+}
+
 /** Rows of [header, ...] for spreadsheet / CSV export. */
-export function reportTables(report: GameReport) {
+export function reportTables(report: GameReport, limits: GradeLimits = DEFAULT_LIMITS) {
   const played = report.questions.slice(0, report.game.questions_played);
   const scored = scoredPlayed(report);
   const byPlayer = new Map<string, Map<number, GameReport["answers"][number]>>();
@@ -100,14 +144,15 @@ export function reportTables(report: GameReport) {
   });
 
   const leaderboard: (string | number)[][] = [
-    ["Vendi", "Lojtari", "Pikët", "Të sakta", "Të përgjigjura", "Saktësia %", "Koha mesatare (s)"],
+    ["Vendi", "Lojtari", "Pikët", "Të sakta", "Të përgjigjura", "Saktësia %", "Nota", "Koha mesatare (s)"],
     ...report.players.map((p) => [
       p.rank,
       p.nickname,
       p.score,
       p.correct,
       p.answered,
-      scored ? Math.round((p.correct / scored) * 100) : 0,
+      playerPct(report, p),
+      scored ? gradeFor(playerPct(report, p), limits) : "",
       p.avg_ms != null ? Math.round(p.avg_ms / 100) / 10 : "",
     ]),
   ];
@@ -119,6 +164,7 @@ export function reportTables(report: GameReport) {
       ...played.map((q) => {
         const a = byPlayer.get(p.id)?.get(q.index);
         if (!a) return "—";
+        if (q.type === "short_answer") return `${a.text ?? ""} ${a.is_correct ? "✓" : "✗"}`.trim();
         const picked = pickedOptions(a).map((i) => `${i + 1}. ${optionLabel(q.options[i] ?? "")}`).join(" + ");
         return q.type === "poll" ? picked : `${picked} ${a.is_correct ? "✓" : "✗"}`;
       }),
@@ -149,23 +195,23 @@ function fileBase(report: GameReport) {
   return `${title}-${date}`;
 }
 
-export async function exportReportXlsx(report: GameReport) {
+export async function exportReportXlsx(report: GameReport, limits?: GradeLimits) {
   const XLSX = await import("xlsx");
-  const { leaderboard, answers, questions } = reportTables(report);
+  const { leaderboard, answers, questions } = reportTables(report, limits);
   const wb = XLSX.utils.book_new();
   const add = (rows: (string | number)[][], name: string, widths: number[]) => {
     const ws = XLSX.utils.aoa_to_sheet(rows);
     ws["!cols"] = widths.map((wch) => ({ wch }));
     XLSX.utils.book_append_sheet(wb, ws, name);
   };
-  add(leaderboard, "Renditja", [6, 22, 10, 9, 10, 11, 20]);
+  add(leaderboard, "Renditja", [6, 22, 10, 9, 14, 11, 6, 20]);
   add(answers, "Përgjigjet", [22, ...answers[0].slice(1, -1).map(() => 24), 10]);
   add(questions, "Pyetjet", [5, 50, 24, 10, 9, 10]);
   XLSX.writeFile(wb, `${fileBase(report)}.xlsx`);
 }
 
-export function exportReportCsv(report: GameReport) {
-  const { leaderboard, answers } = reportTables(report);
+export function exportReportCsv(report: GameReport, limits?: GradeLimits) {
+  const { leaderboard, answers } = reportTables(report, limits);
   // One table: leaderboard columns followed by each question's answer.
   const answerByName = new Map(answers.slice(1).map((row) => [row[0], row.slice(1, -1)]));
   const rows = [

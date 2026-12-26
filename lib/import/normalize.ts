@@ -1,4 +1,5 @@
 import { MAX_EXPLANATION, newKey } from "../quiz";
+import { uniqueAnswers } from "../written";
 import { MAX_OPTIONS, TRUE_FALSE_OPTIONS, type QuestionDraft, type QuestionPoints, type QuestionType } from "../types";
 
 export const MAX_IMPORT_QUESTIONS = 500;
@@ -58,6 +59,17 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   opinion: "poll",
   sondazh: "poll",
   mendim: "poll",
+  short: "short_answer",
+  shortanswer: "short_answer",
+  written: "short_answer",
+  text: "short_answer",
+  typed: "short_answer",
+  fillin: "short_answer",
+  fillintheblank: "short_answer",
+  shkrim: "short_answer",
+  meshkrim: "short_answer",
+  pergjigjeeshkruar: "short_answer",
+  plotesim: "short_answer",
   boolean: "true_false",
   bool: "true_false",
   yesno: "true_false",
@@ -220,6 +232,18 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       const rawCorrect = hasCorrect ? r.correct : indexList.length ? options[indexList[0]] : undefined;
       correct = resolveCorrect(rawCorrect, options, type);
       options = [...TRUE_FALSE_OPTIONS];
+    } else if (type === "short_answer") {
+      // Accepted answers: the options, or else the correct answer(s).
+      if (!options.length) options = (Array.isArray(r.correct) ? r.correct.map(cellToString) : cellToString(r.correct).split(/[;|]/));
+      options = uniqueAnswers(options);
+      if (options.length > MAX_OPTIONS) {
+        warnings.push(`${r.label}: ka ${options.length} përgjigje; u mbajtën vetëm ${MAX_OPTIONS} të parat.`);
+        options = options.slice(0, MAX_OPTIONS);
+      }
+      if (!options.length) {
+        warnings.push(`${r.label}: nuk është dhënë përgjigja e saktë. Shkruaje në redaktues.`);
+        options = [""];
+      }
     } else {
       if (options.length > MAX_OPTIONS) {
         warnings.push(`${r.label}: ka ${options.length} përgjigje; u mbajtën vetëm ${MAX_OPTIONS} të parat.`);
@@ -240,7 +264,7 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
     }
 
     if (type === "poll") correct = [];
-    if (correct.length === 0 && type !== "poll") {
+    if (correct.length === 0 && type !== "poll" && type !== "short_answer") {
       const given = Array.isArray(r.correct) ? r.correct.map(cellToString).join("; ") : cellToString(r.correct);
       warnings.push(
         given

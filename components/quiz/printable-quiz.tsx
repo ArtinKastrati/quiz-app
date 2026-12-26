@@ -91,6 +91,12 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
                   // eslint-disable-next-line @next/next/no-img-element
                   <img src={q.imageUrl} alt="" referrerPolicy="no-referrer" className="mt-2 max-h-48 max-w-[60%] rounded border border-neutral-300 object-contain" />
                 )}
+                {q.type === "short_answer" && (
+                  <p className="mt-6 max-w-xl border-b border-black text-[15px] font-bold" aria-label="Vendi për përgjigjen">
+                    {key === "inline" ? q.options.join(" / ") : "\u00a0"}
+                  </p>
+                )}
+                {q.type !== "short_answer" && (
                 <ul className={cn("mt-2 grid gap-x-8 gap-y-1.5 pl-5", q.options.length > 2 && q.options.every((o) => o.length < 40) ? "grid-cols-2" : "grid-cols-1")}>
                   {q.options.map((o, i) => {
                     const right = key === "inline" && q.correct.includes(i);
@@ -113,6 +119,7 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
                     );
                   })}
                 </ul>
+                )}
               </li>
             );
           })}
@@ -126,8 +133,8 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
               {draft.questions.map((q, n) =>
                 q.type === "poll" ? null : (
                   <li key={q.key}>
-                    <span className="font-semibold">{n + 1}.</span> {q.correct.map((i) => `${LETTERS[i]}) ${optionLabel(q.options[i])}`).join(", ")}
-                    {q.correct.length > 1 && <span className="text-[12px] text-neutral-600">{q.selectAll ? " (të gjitha)" : " (njëra)"}</span>}
+                    <span className="font-semibold">{n + 1}.</span> {q.type === "short_answer" ? q.options.join(" / ") : q.correct.map((i) => `${LETTERS[i]}) ${optionLabel(q.options[i])}`).join(", ")}
+                    {q.type !== "short_answer" && q.correct.length > 1 && <span className="text-[12px] text-neutral-600">{q.selectAll ? " (të gjitha)" : " (njëra)"}</span>}
                   </li>
                 ),
               )}

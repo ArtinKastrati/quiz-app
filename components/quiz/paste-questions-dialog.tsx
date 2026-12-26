@@ -85,7 +85,7 @@ export function PasteQuestionsDialog({ onClose, onAdd }: { onClose: () => void; 
                   <p className="text-[14px] font-bold">
                     {i + 1}. {q.text}
                     <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-extrabold text-muted">
-                      {q.type === "true_false" ? "V / G" : q.type === "poll" ? "Sondazh" : q.correct.length > 1 ? (q.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
+                      {q.type === "true_false" ? "V / G" : q.type === "poll" ? "Sondazh" : q.type === "short_answer" ? "Me shkrim" : q.correct.length > 1 ? (q.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
                       {q.points === 2 ? " · x2" : ""}
                     </span>
                   </p>

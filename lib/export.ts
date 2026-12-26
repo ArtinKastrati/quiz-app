@@ -17,7 +17,7 @@ export function quizToJson(draft: QuizDraft) {
       question: q.text,
       type: q.type,
       options: q.options,
-      ...(q.type === "poll" ? {} : { correct_answers: q.correct.map((i) => q.options[i]) }),
+      ...(q.type === "poll" || q.type === "short_answer" ? {} : { correct_answers: q.correct.map((i) => q.options[i]) }),
       ...(q.selectAll && q.correct.length > 1 ? { select_all: true } : {}),
       ...(q.timeLimit ? { time_limit: q.timeLimit } : {}),
       ...(q.points !== 1 && q.type !== "poll" ? { points: POINTS_WORD[q.points] } : {}),
@@ -51,7 +51,7 @@ export function quizToRows(draft: QuizDraft): (string | number)[][] {
     const options = Array.from({ length: 6 }, (_, i) => (q.type === "true_false" ? "" : (q.options[i] ?? "")));
     // True/false answers by name; multiple choice by letter (A;C), which
     // never clashes with commas or other characters in the answer text.
-    const correct = q.type === "true_false" ? (q.options[q.correct[0]] ?? "") : q.correct.map((i) => LETTERS[i]).join(";");
+    const correct = q.type === "true_false" ? (q.options[q.correct[0]] ?? "") : q.type === "short_answer" ? "" : q.correct.map((i) => LETTERS[i]).join(";");
     return [
       q.text,
       q.type,

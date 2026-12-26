@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { PageSpinner } from "@/components/ui/spinner";
 import { optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
+import { PracticeMistakes } from "./practice-mistakes";
 import { gradeLabel, loadAttempt, type Attempt } from "@/lib/attempt";
 import type { QuizResultRow } from "@/lib/types";
 import { Explanation } from "@/components/quiz/explanation";
@@ -127,6 +128,19 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
 
       {attempt && (
         <section>
+          <PracticeMistakes
+            className="mb-8"
+            questions={attempt.items
+              .filter((i) => !i.poll && !i.isCorrect)
+              .map((i) => ({
+                text: i.question,
+                written: Boolean(i.written),
+                options: i.options,
+                correct: i.options.map((o, oi) => (i.written || i.correct.includes(o) ? oi : -1)).filter((x) => x >= 0),
+                selectAll: Boolean(i.selectAll),
+                explanation: i.explanation,
+              }))}
+          />
           <h2 className="mb-3 text-2xl font-bold">Përgjigjet e tua</h2>
           <div className="space-y-3">
             {attempt.items.map((item, i) => (
@@ -155,6 +169,16 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                         </span>
                       )}
                     </div>
+                    {item.written ? (
+                      <div className="mt-3 space-y-1 text-sm">
+                        <p>
+                          <span className="text-muted">Shkruajte:</span> <span className={cn("font-semibold", !item.isCorrect && "text-red-700 dark:text-red-300")}>{item.selected[0] ?? "—"}</span>
+                        </p>
+                        <p>
+                          <span className="text-muted">Pranohet:</span> <span className="font-semibold text-emerald-700 dark:text-emerald-300">{item.correct.join(" / ")}</span>
+                        </p>
+                      </div>
+                    ) : (
                     <ul className="mt-3 space-y-1.5">
                       {item.options.map((option, oi) => {
                         const isCorrect = item.correct.includes(option);
@@ -198,6 +222,7 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                         );
                       })}
                     </ul>
+                    )}
                     <Explanation text={item.explanation} className="mt-3" />
                   </div>
                 </div>

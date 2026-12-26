@@ -1,4 +1,5 @@
 import type { QuestionRow } from "./types";
+import { matchesWritten } from "./written";
 
 export interface AttemptItem {
   question: string;
@@ -11,6 +12,8 @@ export interface AttemptItem {
   selectAll?: boolean;
   /** A poll: not scored. */
   poll?: boolean;
+  /** The player typed the answer; `selected` holds what they wrote. */
+  written?: boolean;
   isCorrect: boolean;
   /** Why the answer is right. */
   explanation?: string | null;
@@ -45,9 +48,21 @@ export function isSelectAll(q: Pick<PlayableQuestion, "correct_answer" | "correc
   return Boolean(q.select_all) && correctAnswers(q).length > 1;
 }
 
-/** Score a finished quiz. `answers[i]` holds the picked option indexes. */
-export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answers: number[][]): Attempt {
+/** Score a finished quiz. `answers[i]` holds the picked option indexes, `texts[i]` a typed answer. */
+export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answers: number[][], texts: string[] = []): Attempt {
   const items = questions.map((q, i): AttemptItem => {
+    if (q.question_type === "short_answer") {
+      const text = (texts[i] ?? "").trim();
+      return {
+        question: q.question_text,
+        options: q.options,
+        selected: text ? [text] : [],
+        correct: q.options,
+        written: true,
+        isCorrect: matchesWritten(text, q.options),
+        explanation: q.explanation ?? null,
+      };
+    }
     const selected = (answers[i] ?? []).map((idx) => q.options[idx]).filter((o): o is string => o !== undefined);
     const poll = q.question_type === "poll";
     const correct = poll ? [] : correctAnswers(q);

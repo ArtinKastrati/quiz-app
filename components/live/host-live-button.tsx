@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, Radio, Shuffle } from "lucide-react";
+import { CalendarClock, GraduationCap, Radio, Shuffle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
@@ -39,6 +39,7 @@ export function HostLiveButton({
   const [deadline, setDeadline] = useState("");
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleAnswers, setShuffleAnswers] = useState(false);
+  const [test, setTest] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -75,6 +76,14 @@ export function HostLiveButton({
         p_shuffle_answers: shuffleAnswers,
       });
       if (error) throw error;
+      if (test) {
+        const { error: testError } = await createClient().rpc("host_set_test_mode", { p_game_id: data as string, p_enabled: true });
+        if (testError) {
+          // Better no game than one that isn't the test the teacher asked for.
+          await createClient().rpc("host_delete_game", { p_game_id: data as string });
+          throw testError;
+        }
+      }
       router.push(`/live/host/${data as string}`);
     } catch (e) {
       setLoading(false);
@@ -162,6 +171,19 @@ export function HostLiveButton({
               <p className="mt-4 text-xs text-muted">Kohën, përzierjen dhe kyçjen e lojës i ndryshon në sallën e pritjes, para fillimit.</p>
             )}
 
+            <label className={cn("mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4", test ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40" : "border-border")}>
+              <input type="checkbox" checked={test} onChange={(e) => setTest(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-indigo-600" />
+              <span>
+                <span className="flex items-center gap-2 font-bold">
+                  <GraduationCap className="h-4 w-4" aria-hidden /> Mënyra test
+                </span>
+                <span className="block text-[13px] text-muted">
+                  Pa renditje dhe pa pikë për shpejtësi.
+                  {mode === "challenge" && " Nxënësit i shohin rezultatet vetëm kur të mbyllet testi."}
+                </span>
+              </span>
+            </label>
+
             {formError && <p className="mt-4 text-sm text-red-600 dark:text-red-400">{formError}</p>}
 
             <div className="mt-6 flex justify-end gap-2">
@@ -169,7 +191,7 @@ export function HostLiveButton({
                 Anulo
               </Button>
               <Button onClick={start} loading={loading}>
-                {mode === "live" ? "Hap lojën" : "Krijo sfidën"}
+                {test ? "Krijo testin" : mode === "live" ? "Hap lojën" : "Krijo sfidën"}
               </Button>
             </div>
           </div>

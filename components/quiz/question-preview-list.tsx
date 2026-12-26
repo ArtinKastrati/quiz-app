@@ -17,7 +17,7 @@ export function QuestionPreviewList({ questions }: { questions: QuestionDraft[] 
                 {i + 1}. <QuestionText text={q.text} />
               </p>
               <p className="text-[13px] font-bold text-muted">
-                {q.type === "true_false" ? "E vërtetë / E gabuar" : q.type === "poll" ? "Sondazh" : q.correct.length > 1 ? (q.selectAll ? "Duhen të gjitha" : "Disa të sakta") : "Zgjedhje e shumëfishtë"}
+                {q.type === "true_false" ? "E vërtetë / E gabuar" : q.type === "poll" ? "Sondazh" : q.type === "short_answer" ? "Përgjigje me shkrim" : q.correct.length > 1 ? (q.selectAll ? "Duhen të gjitha" : "Disa të sakta") : "Zgjedhje e shumëfishtë"}
                 {q.points === 2 && " · pikë të dyfishta"}
               </p>
               <ul className="mt-2 flex flex-wrap gap-1.5">
