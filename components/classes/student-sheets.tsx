@@ -8,7 +8,7 @@ import { cn } from "@/lib/cn";
 import { buildGradebook, gradebookBetween, type GradebookData } from "@/lib/gradebook";
 import { DEFAULT_LIMITS, gradeFor, loadLimits, type GradeLimits } from "@/lib/grades";
 
-const STATE_TEXT = { missed: "Mungoi", new: "Ende jo në klasë", open: "Ende i hapur", played: "" };
+const STATE_TEXT = { missed: "Mungoi", excused: "Mungoi me arsye", new: "Ende jo në klasë", open: "Ende i hapur", played: "" };
 
 /** A printable page per student with their results, for the student or parents. */
 export function StudentSheets({ data, studentId, from, to }: { data: GradebookData; studentId?: string; from: string; to: string }) {
@@ -74,8 +74,8 @@ export function StudentSheets({ data, studentId, from, to }: { data: GradebookDa
               {[
                 ["Nota mesatare", r.average === null ? "—" : gradeFor(r.average, limits)],
                 ["Përgjigje të sakta", r.average === null ? "—" : `${r.average}%`],
-                ["Kuize të bëra", r.cells.filter((c) => c.state === "played").length],
-                ["Mungesa", r.missed],
+                ["Kuize dhe teste", r.cells.filter((c) => c.state === "played").length],
+                ["Mungesa", r.excused ? `${r.missed} (${r.excused} me arsye)` : r.missed],
               ].map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-[13px] text-neutral-600">{label}</dt>
@@ -87,7 +87,7 @@ export function StudentSheets({ data, studentId, from, to }: { data: GradebookDa
             <table className="mt-6 w-full text-[13px] sm:text-[14.5px] print:text-[14.5px]">
               <thead>
                 <tr className="border-b border-black text-left text-[13px]">
-                  <th className="py-2 pr-3 font-semibold">Kuizi</th>
+                  <th className="py-2 pr-3 font-semibold">Kuizi ose testi</th>
                   <th className="px-1.5 py-2 sm:px-3 print:px-3 font-semibold">Data</th>
                   <th className="px-1.5 py-2 sm:px-3 print:px-3 text-center font-semibold">Nota</th>
                   <th className="px-1.5 py-2 sm:px-3 print:px-3 text-right font-semibold">Të sakta</th>

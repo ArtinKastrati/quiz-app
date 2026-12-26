@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpenCheck, FileSpreadsheet, Pencil, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
+import { BookOpenCheck, FileSpreadsheet, Pencil, Plus, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
 import { GradeLimitsForm } from "@/components/reports/grade-limits";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
@@ -15,10 +15,12 @@ import { LocalTime } from "@/components/ui/local-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
-import { buildGradebook, exportGradebook, gradebookBetween, type GradebookCell, type GradebookData } from "@/lib/gradebook";
+import { buildGradebook, exportGradebook, gradebookBetween, type GradebookCell, type GradebookData, type GradebookGame, type GradebookTest } from "@/lib/gradebook";
 import { DEFAULT_LIMITS, gradeFor, loadLimits, saveLimits, type GradeLimits } from "@/lib/grades";
 import { createClient } from "@/lib/supabase/client";
 import { ClassEditor } from "./class-editor";
+import { MarkDialog } from "./mark-dialog";
+import { TestDialog } from "./test-dialog";
 
 function Grade({ pct, limits }: { pct: number; limits: GradeLimits }) {
   const grade = gradeFor(pct, limits);
@@ -40,7 +42,8 @@ function Grade({ pct, limits }: { pct: number; limits: GradeLimits }) {
 }
 
 const EMPTY_CELL: Record<Exclude<GradebookCell["state"], "played">, { text: string; title: string }> = {
-  missed: { text: "mungoi", title: "Nuk e bëri këtë kuiz" },
+  missed: { text: "mungoi", title: "Mungoi" },
+  excused: { text: "me arsye", title: "Mungoi me arsye" },
   new: { text: "—", title: "U shtua në klasë pas këtij kuizi" },
   open: { text: "…", title: "Kuizi është ende i hapur" },
 };
@@ -55,7 +58,7 @@ export function ClassView({ data }: { data: GradebookData }) {
   const [to, setTo] = useState("");
   const shown = useMemo(() => gradebookBetween(data, from, to), [data, from, to]);
   const book = useMemo(() => buildGradebook(shown), [shown]);
-  const anyGames = data.games.some((g) => g.scored > 0);
+  const anyGames = data.games.some((g) => g.scored > 0) || Boolean(data.tests?.length);
   const printUrl = (student?: string) => {
     const query = new URLSearchParams();
     if (student) query.set("student", student);
@@ -67,6 +70,10 @@ export function ClassView({ data }: { data: GradebookData }) {
   const [limits, setLimits] = useState<GradeLimits>(DEFAULT_LIMITS);
   const [editLimits, setEditLimits] = useState(false);
   const [editing, setEditing] = useState(false);
+  // "new", or the test being changed.
+  const [testDialog, setTestDialog] = useState<"new" | GradebookTest | null>(null);
+  const [marking, setMarking] = useState<{ game: GradebookGame; student: { id: string; name: string }; cell: GradebookCell } | null>(null);
+  const openTest = (id: string) => setTestDialog(data.tests?.find((t) => t.id === id) ?? null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -126,23 +133,37 @@ export function ClassView({ data }: { data: GradebookData }) {
         onCancel={() => setConfirmDelete(false)}
       />
       {editing && <ClassEditor initial={data} onClose={() => setEditing(false)} />}
+      {testDialog && <TestDialog data={data} test={testDialog === "new" ? undefined : testDialog} limits={limits} onClose={() => setTestDialog(null)} />}
+      {marking && <MarkDialog {...marking} limits={limits} onClose={() => setMarking(null)} />}
 
       {!anyGames ? (
         <EmptyState
           icon={BookOpenCheck}
           title="Ende asnjë kuiz me këtë klasë"
-          description="Te Kuizet e mia kliko Nis lojën dhe zgjidh këtë klasë. Notat shfaqen këtu."
-          action={<LinkButton href="/quizzes">Te kuizet e mia</LinkButton>}
+          description="Te Kuizet e mia kliko Nis lojën dhe zgjidh këtë klasë, ose shto rezultatet e një testi me letër. Notat shfaqen këtu."
+          action={
+            <div className="flex flex-wrap justify-center gap-2">
+              <LinkButton href="/quizzes">Te kuizet e mia</LinkButton>
+              <Button variant="secondary" onClick={() => setTestDialog("new")}>
+                <Plus className="h-4 w-4" aria-hidden /> Shto test
+              </Button>
+            </div>
+          }
         />
       ) : (
         <Card className="overflow-hidden">
           <CardHeader
             title="Libri i notave"
-            description="Kliko një kuiz për raportin e tij, ose një nxënës për fletën e tij. Mungesat nuk e ulin mesataren."
+            description="Kliko një notë ose mungesë për ta ndryshuar. Mungesat nuk e ulin mesataren."
             action={
-              <Button variant="secondary" size="sm" onClick={() => setEditLimits((o) => !o)} aria-expanded={editLimits}>
-                <SlidersHorizontal className="h-4 w-4" aria-hidden /> Kufijtë e notave
-              </Button>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button variant="secondary" size="sm" onClick={() => setEditLimits((o) => !o)} aria-expanded={editLimits}>
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden /> Kufijtë e notave
+                </Button>
+                <Button size="sm" onClick={() => setTestDialog("new")} title="Rezultatet e një testi me letër ose me gojë">
+                  <Plus className="h-4 w-4" aria-hidden /> Shto test
+                </Button>
+              </div>
             }
           />
           {editLimits && (
@@ -189,10 +210,17 @@ export function ClassView({ data }: { data: GradebookData }) {
                   <th className="px-3 py-3 text-center font-medium">Mesatarja</th>
                   {book.games.map((g) => (
                     <th key={g.id} className="min-w-28 max-w-40 px-3 py-3 text-center font-medium">
-                      <Link href={`/reports/${g.id}`} className="block hover:text-fg hover:underline" title={g.quiz_title}>
-                        <span className="line-clamp-2 font-bold text-fg">{g.quiz_title}</span>
-                        <LocalTime iso={g.created_at} />
-                      </Link>
+                      {g.mode === "manual" ? (
+                        <button type="button" onClick={() => openTest(g.id)} className="block w-full hover:text-fg hover:underline" title={`Ndrysho: ${g.quiz_title}`}>
+                          <span className="line-clamp-2 font-bold text-fg">{g.quiz_title}</span>
+                          <LocalTime iso={g.created_at} withTime={false} />, me dorë
+                        </button>
+                      ) : (
+                        <Link href={`/reports/${g.id}`} className="block hover:text-fg hover:underline" title={g.quiz_title}>
+                          <span className="line-clamp-2 font-bold text-fg">{g.quiz_title}</span>
+                          <LocalTime iso={g.created_at} />
+                        </Link>
+                      )}
                     </th>
                   ))}
                   <th className="px-5 py-3 text-center font-medium">Mungesa</th>
@@ -216,18 +244,38 @@ export function ClassView({ data }: { data: GradebookData }) {
                         </span>
                       )}
                     </td>
-                    {r.cells.map((c, i) => (
-                      <td key={book.games[i].id} className="px-3 py-2 text-center">
-                        {c.pct !== null ? (
+                    {r.cells.map((c, i) => {
+                      const g = book.games[i];
+                      const empty = c.state === "played" ? null : EMPTY_CELL[c.state];
+                      const content =
+                        c.pct !== null ? (
                           <Grade pct={c.pct} limits={limits} />
                         ) : (
-                          <span className="text-[13px] text-muted" title={EMPTY_CELL[c.state as "missed"].title}>
-                            {EMPTY_CELL[c.state as "missed"].text}
-                          </span>
-                        )}
-                      </td>
-                    ))}
-                    <td className="px-5 py-2 text-center tabular-nums text-muted">{r.missed || "—"}</td>
+                          <span className={cn("text-[13px]", c.state === "missed" ? "font-bold text-amber-700 dark:text-amber-300" : "text-muted")}>{empty?.text}</span>
+                        );
+                      return (
+                        <td key={g.id} className="px-3 py-1 text-center">
+                          {c.state === "open" ? (
+                            <span title={empty?.title}>{content}</span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => (g.mode === "manual" ? openTest(g.id) : setMarking({ game: g, student: { id: r.id, name: r.name }, cell: c }))}
+                              className="relative inline-flex min-h-10 min-w-12 items-center justify-center rounded-xl px-1.5 hover:bg-surface-2"
+                              aria-label={`${r.name}, ${g.quiz_title}: ${c.pct !== null ? `nota ${gradeFor(c.pct, limits)}` : empty?.title}. Ndrysho`}
+                              title={c.pct !== null ? `${c.pct}% të sakta${c.mark ? ", shënuar me dorë" : ""}` : empty?.title}
+                            >
+                              {content}
+                              {c.mark && c.pct !== null && g.mode !== "manual" && <span className="absolute right-0.5 top-1 text-[15px] font-bold leading-none text-muted" aria-hidden>*</span>}
+                            </button>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="px-5 py-2 text-center tabular-nums text-muted">
+                      {r.missed || "—"}
+                      {r.excused > 0 && <span className="block text-[12px]">{r.excused} me arsye</span>}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -246,6 +294,9 @@ export function ClassView({ data }: { data: GradebookData }) {
                 </tr>
               </tfoot>
             </table>
+            {book.rows.some((r) => r.cells.some((c, i) => c.mark && c.pct !== null && book.games[i].mode !== "manual")) && (
+              <p className="border-t border-border px-5 py-3 text-[13px] text-muted">* Notë e shënuar me dorë, në vend të rezultatit të kuizit.</p>
+            )}
           </div>
           )}
         </Card>

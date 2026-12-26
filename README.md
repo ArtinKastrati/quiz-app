@@ -83,7 +83,7 @@ The interface is in Albanian. This document is in English.
 - **Challenges.** Assign a quiz with a deadline. Students play at their own pace while the teacher follows their progress.
 - **Practising mistakes (*Ushtro gabimet*).** After a quiz, students can go over the questions they got wrong until every one is right.
 - **Reports.** A leaderboard, a breakdown of each question and every student's answers, with Excel and CSV export.
-- **Classes and gradebook (*Klasat*).** Teachers keep a list of names per class (paste it from Word or Excel). Students in a class game pick their name instead of typing one, the teacher sees who hasn't joined, and the gradebook collects every student's grade, average and absences, with Excel export. It can show one period of the school year, and prints a results sheet per student for parents.
+- **Classes and gradebook (*Klasat*).** Teachers keep a list of names per class (paste it from Word or Excel). Students in a class game pick their name instead of typing one, the teacher sees who hasn't joined, and the gradebook collects every student's grade, average and absences, with Excel export. Teachers can also enter paper or oral tests by hand, a make-up result for a student who missed a quiz, and excused absences. It can show one period of the school year, and prints a results sheet per student for parents.
 - **Grades.** Each student gets a grade from 1 to 5, from their share of right answers. Teachers set their own limits.
 - **Revision quizzes.** One click turns the questions the class found hard (under 60% right) into a new quiz.
 - **Solo practice.** Teachers can try any of their quizzes and review the result.
@@ -221,6 +221,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 14 | [`0014_more_characters.sql`](supabase/migrations/0014_more_characters.sql) | Eight more characters |
 | 15 | [`0015_written_answers_and_tests.sql`](supabase/migrations/0015_written_answers_and_tests.sql) | Written answers and test mode |
 | 16 | [`0016_classes.sql`](supabase/migrations/0016_classes.sql) | Classes, student lists and the gradebook |
+| 17 | [`0017_class_marks.sql`](supabase/migrations/0017_class_marks.sql) | Paper tests, make-up results and excused absences in the gradebook |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -372,7 +373,7 @@ lib/
   library.ts               Subjects, levels and filters of the public library
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0016)
+supabase/migrations/       SQL schema, policies and functions (0001–0017)
 public/templates/          Downloadable import templates
 docs/images/               Pictures used in this document
 scripts/                   Test suites

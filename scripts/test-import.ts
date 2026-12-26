@@ -13,7 +13,7 @@ import { BACKGROUNDS, ITEMS, SLOTS, canWear, drawGift, earnsGift, encodeLook, it
 import { answerKey, groupWritten, matchesWritten } from "../lib/written";
 import { DEFAULT_LIMITS, gradeFor, limitsOk } from "../lib/grades";
 import { hardQuestions, reportTables, snapshotToPayload, type GameReport } from "../lib/report";
-import { buildGradebook, gradebookBetween, gradebookTable, parseNames, type GradebookData } from "../lib/gradebook";
+import { buildGradebook, gradebookBetween, gradebookTable, parseNames, parsePoints, type GradebookData } from "../lib/gradebook";
 import { makeVersion } from "../lib/versions";
 import { scoreAttempt } from "../lib/attempt";
 import { changeQuestionType, emptyQuestion } from "../lib/quiz";
@@ -393,7 +393,22 @@ Përgjigja: a, c`);
     const ids = (from: string, to: string) => gradebookBetween(data, from, to).games.map((g) => g.id).join();
     check("filter by dates includes both days", ids("2026-01-05", "2026-01-10") === "g1,g2" && ids("2026-01-10", "") === "g2,poll,now" && ids("", "") === "g1,g2,poll,now");
     const table = gradebookTable(data);
-    check("spreadsheet", table.length === 4 && table[1].join() === "Ana,5,2,,75,4,0" && table[3].join() === "Dea,mungoi,mungoi,,,,2", table);
+    check("spreadsheet", table.length === 4 && table[1].join() === "Ana,5,2,,75,4,0,0" && table[3].join() === "Dea,mungoi,mungoi,,,,2,0", table);
+    const mark = (student_id: string, where: { game_id?: string; test_id?: string }, points: number | null, max_points: number | null = null, excused = false) => ({ student_id, game_id: null, test_id: null, points, max_points, excused, ...where });
+    const marked: GradebookData = {
+      ...data,
+      tests: [{ id: "t1", title: "Me letër", held_on: "2026-01-07", max_points: 20 }],
+      marks: [mark("d", { game_id: "g1" }, 7.5, 10), mark("d", { game_id: "g2" }, null, null, true), mark("a", { game_id: "g2" }, 9, 10), mark("a", { test_id: "t1" }, 10), mark("d", { test_id: "t1" }, null)],
+    };
+    const mb = buildGradebook(marked);
+    check("paper tests sit among the quizzes by date", mb.games.map((g) => g.id).join() === "g1,t1,g2,now", mb.games);
+    check("a make-up counts, also over the quiz's own result", mb.rows[2].cells[0].pct === 75 && mb.rows[0].cells.map((c) => c.pct).join() === "100,50,90,", mb.rows);
+    check("excused and plain absences are told apart", mb.rows[2].cells.map((c) => c.state).join() === "played,missed,excused,open" && mb.rows[2].missed === 2 && mb.rows[2].excused === 1, mb.rows[2]);
+    check("no mark in a paper test is not an absence", mb.rows[1].cells[1].state === "new" && mb.rows[1].missed === 0, mb.rows[1]);
+    check("dates filter paper tests too", gradebookBetween(marked, "2026-01-08", "").tests?.length === 0 && gradebookBetween(marked, "2026-01-07", "2026-01-07").tests?.length === 1);
+    check("excused in the spreadsheet", gradebookTable(marked)[3].join() === "Dea,4,mungoi,me arsye,,75,4,2,1", gradebookTable(marked)[3]);
+    check("points as teachers write them", [" 7,5 ", "7.25", "0", "", "abc", "-1", "1e3"].map((x) => String(parsePoints(x))).join() === "7.5,7.25,0,null,NaN,NaN,NaN");
+    check("missing 0017 is explained", ["save_class_test(p_class_id)", "delete_class_test(p_test_id)", "set_class_mark(p_game_id)"].every((fn) => /0017/.test(friendlyError({ message: `Could not find the function public.${fn} in the schema cache` }, "x"))));
     check("missing 0016 is explained", ["Could not find the table 'public.classes' in the schema cache", "Could not find the function public.save_class(p_class_id, p_name, p_students) in the schema cache"].every((message) => /0016/.test(friendlyError({ message }, "x"))));
   }
 

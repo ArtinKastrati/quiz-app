@@ -840,8 +840,32 @@ if (files.some((f) => f.startsWith("0016"))) {
   bk = await book(); ok("polls and unplayed questions do not count", !bk.games[0].open && bk.games[0].scored === 1, bk);
   ok("results per student", bk.results.length === 2 && bk.results.find((x) => x.student_id === st[0].id).correct === 1, bk);
   ok("others cannot read the gradebook", !!(await as(B, "select class_gradebook($1)", [cls])).error && !!(await as(null, "select class_gradebook($1)", [cls])).error);
+  // ---------- Marks entered by hand (0017) ----------
+  if (files.some((x) => x.startsWith("0017"))) {
+    const [ana1, arb1, beni1] = st.map((x) => x.id);
+    const mark = (uid, student, pts, max, exc) => as(uid, "select set_class_mark($1,$2,$3,$4,$5)", [g, student, pts, max, exc]);
+    r = await mark(A, beni1, 7.5, 10, false); ok("make-up result saved", !r.error, r);
+    bk = await book(); ok("gradebook gets the make-up", bk.marks.length === 1 && bk.marks[0].points === 7.5 && bk.marks[0].game_id === g && bk.tests.length === 0, bk.marks);
+    r = await mark(A, beni1, null, null, true); bk = await book(); ok("excusing replaces it", bk.marks.length === 1 && bk.marks[0].excused && bk.marks[0].points === null, bk.marks);
+    ok("too many points refused", /between 0/.test((await mark(A, beni1, 11, 10, false)).error ?? ""));
+    ok("points need a maximum", /maximum/.test((await mark(A, beni1, 1, null, false)).error ?? ""));
+    ok("others cannot mark", !!(await mark(B, beni1, 1, 1, false)).error && !!(await mark(null, beni1, 1, 1, false)).error);
+    ok("nor a student of another class", !!(await mark(A, zed, 1, 1, false)).error);
+    await mark(A, beni1, null, null, false); ok("mark removed", (await book()).marks.length === 0);
+    const test = (uid, id, marks, title = "Test me shkrim", max = 20) => as(uid, "select save_class_test($1,$2,$3,'2026-01-15',$4,$5::jsonb) as id", [cls, id, title, max, JSON.stringify(marks)]);
+    r = await test(A, null, [{ student_id: ana1, points: 18.5 }, { student_id: arb1, points: null, excused: true }, { student_id: beni1, points: null }, { student_id: zed, points: 3 }]);
+    const tid = r.rows?.[0]?.id; ok("paper test saved", !!tid, r);
+    bk = await book(); ok("test and marks in the gradebook", bk.tests.length === 1 && bk.tests[0].held_on === "2026-01-15" && bk.marks.length === 3 && bk.marks.filter((m) => m.excused).length === 1, bk);
+    r = await test(A, tid, [{ student_id: ana1, points: 0 }], "Tjetër"); bk = await book();
+    ok("changing a test replaces its marks", !r.error && bk.tests[0].title === "Tjetër" && bk.marks.length === 1 && bk.marks[0].points === 0, bk);
+    ok("test checks", !!(await test(A, null, [], " ")).error && !!(await test(A, null, [], "x", 0)).error && !!(await test(A, null, [{ student_id: ana1, points: 21 }])).error);
+    ok("others cannot touch tests", !!(await test(B, tid, [])).error && !!(await as(B, "select delete_class_test($1)", [tid])).error && !!(await as(null, "select delete_class_test($1)", [tid])).error);
+    ok("tables are closed", !!(await as(A, "select * from class_marks")).error && !!(await as(null, "select * from class_tests")).error);
+    r = await as(A, "select delete_class_test($1)", [tid]); bk = await book(); ok("test deleted with its marks", !r.error && bk.tests.length === 0 && bk.marks.length === 0, bk);
+    await mark(A, beni1, 1, 2, false); // removed with the student below
+  }
   await save(A, cls, "8/2", [{ id: st[0].id, name: "Ana K." }, { id: zed, name: "New" }]);
-  bk = await book(); ok("renaming keeps results, removing keeps the game", bk.name === "8/2" && bk.students.length === 2 && bk.results.length === 1 && bk.results[0].student_id === st[0].id, bk);
+  bk = await book(); ok("renaming keeps results, removing keeps the game", bk.name === "8/2" && bk.students.length === 2 && bk.results.length === 1 && bk.results[0].student_id === st[0].id && !bk.marks?.length, bk);
   ok("the other class is untouched", (await as(B, "select name from class_students")).rows[0].name === "Zed");
   r = await as(A, "delete from classes where id=$1 returning id", [cls]); ok("class deleted", r.rows?.length === 1, r);
   r = await as(A, "select host_game_report($1) as r", [g]); ok("its reports stay", r.rows?.[0]?.r.players.length === 2, r);
