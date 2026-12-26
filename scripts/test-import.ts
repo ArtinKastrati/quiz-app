@@ -13,7 +13,8 @@ import { BACKGROUNDS, ITEMS, SLOTS, canWear, drawGift, earnsGift, encodeLook, it
 import { answerKey, groupWritten, matchesWritten } from "../lib/written";
 import { DEFAULT_LIMITS, gradeFor, limitsOk } from "../lib/grades";
 import { hardQuestions, reportTables, snapshotToPayload, type GameReport } from "../lib/report";
-import { buildGradebook, gradebookTable, parseNames, type GradebookData } from "../lib/gradebook";
+import { buildGradebook, gradebookBetween, gradebookTable, parseNames, type GradebookData } from "../lib/gradebook";
+import { makeVersion } from "../lib/versions";
 import { scoreAttempt } from "../lib/attempt";
 import { changeQuestionType, emptyQuestion } from "../lib/quiz";
 import { friendlyError } from "../lib/errors";
@@ -389,9 +390,30 @@ Përgjigja: a, c`);
     check("average skips absences and open quizzes", book.rows.map((r) => r.average).join() === "75,100,", book.rows);
     check("absent, added later and open are told apart", book.rows[1].cells.map((c) => c.state).join() === "new,played,open" && book.rows[2].missed === 2, book.rows);
     check("class averages", book.gameAverages.join() === "100,75," && book.average === 88, book);
+    const ids = (from: string, to: string) => gradebookBetween(data, from, to).games.map((g) => g.id).join();
+    check("filter by dates includes both days", ids("2026-01-05", "2026-01-10") === "g1,g2" && ids("2026-01-10", "") === "g2,poll,now" && ids("", "") === "g1,g2,poll,now");
     const table = gradebookTable(data);
     check("spreadsheet", table.length === 4 && table[1].join() === "Ana,5,2,,75,4,0" && table[3].join() === "Dea,mungoi,mungoi,,,,2", table);
     check("missing 0016 is explained", ["Could not find the table 'public.classes' in the schema cache", "Could not find the function public.save_class(p_class_id, p_name, p_students) in the schema cache"].every((message) => /0016/.test(friendlyError({ message }, "x"))));
+  }
+
+  console.log("Printed versions");
+  {
+    const make = () => {
+      const qs = Array.from({ length: 8 }, (_, i) => ({ ...emptyQuestion("multiple_choice"), text: `q${i}`, options: ["a", "b", "c", "d"].map((o) => o + i), correct: [i % 4, (i + 1) % 4].slice(0, 1 + (i % 2)) }));
+      const fixed = { ...emptyQuestion("multiple_choice"), text: "fixed", options: ["x", "y", "Të gjitha më sipër"], correct: [2] };
+      const tf = { ...emptyQuestion("true_false"), text: "tf", correct: [1] };
+      return { title: "T", description: "", questions: [...qs, fixed, tf] };
+    };
+    const quiz = make();
+    const right = (d: ReturnType<typeof make>) => d.questions.map((q) => `${q.text}:${q.correct.map((i) => q.options[i]).sort().join("+")}`).sort().join("|");
+    const shape = (d: ReturnType<typeof make>) => d.questions.map((q) => q.text + q.options.join("")).join("|");
+    const v = [0, 1, 2, 3].map((n) => makeVersion(quiz, n));
+    check("version A is the quiz as written", shape(v[0]) === shape(quiz));
+    check("all versions differ", new Set(v.map(shape)).size === 4);
+    check("the right answers move along", v.every((d) => right(d) === right(quiz)), v.map(right));
+    check("printing again gives the same versions", v.every((d, n) => shape(d) === shape(makeVersion(make(), n))));
+    check("'all of the above' and true/false stay in place", v.every((d) => d.questions.find((q) => q.text === "fixed")!.options[2].startsWith("Të gjitha") && d.questions.find((q) => q.text === "tf")!.options.join() === quiz.questions[9].options.join()));
   }
 
   console.log(failed ? `\n${failed} FAILED` : "\nAll import tests passed");

@@ -1,11 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Printer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import type { QuizDraft } from "@/lib/types";
+import { makeVersion, VERSION_LETTERS } from "@/lib/versions";
 import { QuestionText } from "@/components/quiz/question-text";
 
 const LETTERS = "abcdef";
@@ -18,7 +19,8 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
   const [key, setKey] = useState<"none" | "page" | "inline">("page");
   const [nameLine, setNameLine] = useState(true);
   const [images, setImages] = useState(true);
-  const scored = draft.questions.filter((q) => q.type !== "poll");
+  const [count, setCount] = useState(1);
+  const versions = useMemo(() => VERSION_LETTERS.slice(0, count).map((letter, i) => ({ letter, draft: makeVersion(draft, i) })), [draft, count]);
 
   return (
     <div className="min-h-screen bg-neutral-100 text-black print:bg-white">
@@ -32,6 +34,15 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
               <option value="page">Në faqe të veçantë në fund</option>
               <option value="inline">Të shënuara te pyetjet</option>
               <option value="none">Pa përgjigje</option>
+            </select>
+          </label>
+          <label className="flex items-center gap-2" title="Të njëjtat pyetje në renditje tjetër, që nxënësit pranë njëri-tjetrit të mos kopjojnë">
+            Versionet:
+            <select value={count} onChange={(e) => setCount(Number(e.target.value))} className="h-9 rounded-lg border border-neutral-300 bg-white px-2">
+              <option value={1}>Një</option>
+              <option value={2}>A dhe B</option>
+              <option value={3}>A, B dhe C</option>
+              <option value={4}>A, B, C dhe D</option>
             </select>
           </label>
           <label className="flex items-center gap-2">
@@ -51,10 +62,52 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
         </div>
       </div>
 
-      {/* Sheet */}
-      <article className="mx-auto my-6 max-w-[52rem] bg-white px-10 py-10 shadow-sm print:my-0 print:max-w-none print:px-0 print:py-0 print:shadow-none">
+      {versions.map(({ letter, draft: version }, i) => (
+        <article key={letter} className={cn(PAGE, i > 0 && "print:break-before-page")}>
+          <Sheet draft={version} letter={count > 1 ? letter : null} inlineKey={key === "inline"} nameLine={nameLine} images={images} />
+          {/* A single version keeps its answers on the same sheet of paper on screen. */}
+          {count === 1 && key === "page" && <AnswerKey draft={version} letter={null} />}
+        </article>
+      ))}
+      {count > 1 && key === "page" && (
+        <article className={cn(PAGE, "print:break-before-page")}>
+          {versions.map(({ letter, draft: version }, i) => (
+            <AnswerKey key={letter} draft={version} letter={letter} first={i === 0} />
+          ))}
+        </article>
+      )}
+    </div>
+  );
+}
+
+const PAGE =
+  "mx-auto my-6 max-w-[52rem] bg-white px-10 py-10 shadow-sm print:my-0 print:max-w-none print:px-0 print:py-0 print:shadow-none";
+
+function Sheet({
+  draft,
+  letter,
+  inlineKey,
+  nameLine,
+  images,
+}: {
+  draft: QuizDraft;
+  letter: string | null;
+  inlineKey: boolean;
+  nameLine: boolean;
+  images: boolean;
+}) {
+  const scored = draft.questions.filter((q) => q.type !== "poll");
+  return (
+    <>
         <header className="border-b-2 border-black pb-4">
-          <h1 className="text-3xl font-bold text-black">{draft.title}</h1>
+          <div className="flex items-start justify-between gap-6">
+            <h1 className="text-3xl font-bold text-black">{draft.title}</h1>
+            {letter && (
+              <span className="shrink-0 border-2 border-black px-3 py-1 text-xl font-bold" aria-label={`Versioni ${letter}`}>
+                {letter}
+              </span>
+            )}
+          </div>
           {draft.description && <p className="mt-1 text-[15px] text-neutral-700">{draft.description}</p>}
           <p className="mt-1 text-[13px] text-neutral-600">
             {draft.questions.length} pyetje
@@ -93,13 +146,13 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
                 )}
                 {q.type === "short_answer" && (
                   <p className="mt-6 max-w-xl border-b border-black text-[15px] font-bold" aria-label="Vendi për përgjigjen">
-                    {key === "inline" ? q.options.join(" / ") : "\u00a0"}
+                    {inlineKey ? q.options.join(" / ") : "\u00a0"}
                   </p>
                 )}
                 {q.type !== "short_answer" && (
                 <ul className={cn("mt-2 grid gap-x-8 gap-y-1.5 pl-5", q.options.length > 2 && q.options.every((o) => o.length < 40) ? "grid-cols-2" : "grid-cols-1")}>
                   {q.options.map((o, i) => {
-                    const right = key === "inline" && q.correct.includes(i);
+                    const right = inlineKey && q.correct.includes(i);
                     return (
                       <li key={i} className="flex items-baseline gap-2 text-[15px]">
                         <span
@@ -124,10 +177,21 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
             );
           })}
         </ol>
+    </>
+  );
+}
 
-        {key === "page" && scored.length > 0 && (
-          <section className="mt-10 border-t-2 border-dashed border-neutral-400 pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0">
-            <h2 className="text-2xl font-bold text-black">Përgjigjet e sakta</h2>
+function AnswerKey({ draft, letter, first = true }: { draft: QuizDraft; letter: string | null; first?: boolean }) {
+  if (!draft.questions.some((q) => q.type !== "poll")) return null;
+  return (
+          <section
+      className={cn(
+        letter
+          ? cn("break-inside-avoid", !first && "mt-10 border-t-2 border-dashed border-neutral-400 pt-6")
+          : "mt-10 border-t-2 border-dashed border-neutral-400 pt-6 print:mt-0 print:break-before-page print:border-0 print:pt-0",
+      )}
+    >
+            <h2 className="text-2xl font-bold text-black">Përgjigjet e sakta{letter && `: versioni ${letter}`}</h2>
             <p className="text-[13px] text-neutral-600">{draft.title}</p>
             <ol className="mt-4 grid grid-cols-2 gap-x-10 gap-y-1.5 text-[15px] sm:grid-cols-3">
               {draft.questions.map((q, n) =>
@@ -154,8 +218,5 @@ export function PrintableQuiz({ draft }: { draft: QuizDraft }) {
               </>
             )}
           </section>
-        )}
-      </article>
-    </div>
   );
 }

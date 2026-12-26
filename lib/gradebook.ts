@@ -70,6 +70,13 @@ export function buildGradebook(data: GradebookData) {
   return { games, rows, gameAverages, average: mean(rows.flatMap((r) => (r.average === null ? [] : [r.average]))) };
 }
 
+/** Only the quizzes played from one day to another ("yyyy-mm-dd", either may be empty). */
+export function gradebookBetween(data: GradebookData, from: string, to: string): GradebookData {
+  const start = from ? new Date(`${from}T00:00:00`).getTime() : -Infinity;
+  const end = to ? new Date(`${to}T23:59:59.999`).getTime() : Infinity;
+  return { ...data, games: data.games.filter((g) => Date.parse(g.created_at) >= start && Date.parse(g.created_at) <= end) };
+}
+
 /** Rows for a spreadsheet: a grade per quiz, then the average. */
 export function gradebookTable(data: GradebookData, limits: GradeLimits = DEFAULT_LIMITS): (string | number)[][] {
   const { games, rows } = buildGradebook(data);

@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { BookOpenCheck, FileSpreadsheet, Pencil, SlidersHorizontal, Trash2 } from "lucide-react";
+import { BookOpenCheck, FileSpreadsheet, Pencil, Printer, SlidersHorizontal, Trash2 } from "lucide-react";
 import { GradeLimitsForm } from "@/components/reports/grade-limits";
 import { Alert } from "@/components/ui/alert";
 import { BackLink } from "@/components/ui/back-link";
-import { Button, LinkButton } from "@/components/ui/button";
+import { Button, buttonClasses, LinkButton } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -15,7 +15,7 @@ import { LocalTime } from "@/components/ui/local-time";
 import { PageHeader } from "@/components/ui/page-header";
 import { cn } from "@/lib/cn";
 import { friendlyError } from "@/lib/errors";
-import { buildGradebook, exportGradebook, type GradebookCell, type GradebookData } from "@/lib/gradebook";
+import { buildGradebook, exportGradebook, gradebookBetween, type GradebookCell, type GradebookData } from "@/lib/gradebook";
 import { DEFAULT_LIMITS, gradeFor, loadLimits, saveLimits, type GradeLimits } from "@/lib/grades";
 import { createClient } from "@/lib/supabase/client";
 import { ClassEditor } from "./class-editor";
@@ -45,10 +45,25 @@ const EMPTY_CELL: Record<Exclude<GradebookCell["state"], "played">, { text: stri
   open: { text: "…", title: "Kuizi është ende i hapur" },
 };
 
+const DATE_INPUT = "mt-1 block h-10 rounded-xl border-2 border-border bg-surface px-3 text-[14px] font-semibold text-fg focus:border-indigo-500 focus:outline-none";
+
 /** One class: every student's grade in every quiz. */
 export function ClassView({ data }: { data: GradebookData }) {
   const router = useRouter();
-  const book = useMemo(() => buildGradebook(data), [data]);
+  // Shows only a period, such as one half of the school year.
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const shown = useMemo(() => gradebookBetween(data, from, to), [data, from, to]);
+  const book = useMemo(() => buildGradebook(shown), [shown]);
+  const anyGames = data.games.some((g) => g.scored > 0);
+  const printUrl = (student?: string) => {
+    const query = new URLSearchParams();
+    if (student) query.set("student", student);
+    if (from) query.set("from", from);
+    if (to) query.set("to", to);
+    const text = query.toString();
+    return `/print/class/${data.id}${text ? `?${text}` : ""}`;
+  };
   const [limits, setLimits] = useState<GradeLimits>(DEFAULT_LIMITS);
   const [editLimits, setEditLimits] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -82,7 +97,12 @@ export function ClassView({ data }: { data: GradebookData }) {
             <Button variant="secondary" onClick={() => setEditing(true)}>
               <Pencil className="h-4 w-4" aria-hidden /> Ndrysho nxënësit
             </Button>
-            <Button onClick={() => exportGradebook(data, limits)} disabled={book.games.length === 0}>
+            {book.games.length > 0 && (
+              <a href={printUrl()} target="_blank" rel="noreferrer" className={buttonClasses("secondary", "md")} title="Një fletë për çdo nxënës, për prindërit">
+                <Printer className="h-4 w-4" aria-hidden /> Fletët e nxënësve
+              </a>
+            )}
+            <Button onClick={() => exportGradebook(shown, limits)} disabled={book.games.length === 0}>
               <FileSpreadsheet className="h-4 w-4" aria-hidden /> Excel
             </Button>
             <Button variant="secondary" onClick={() => setConfirmDelete(true)} aria-label="Fshi klasën" title="Fshi klasën" className="text-red-600 hover:text-red-700 dark:text-red-400">
@@ -107,7 +127,7 @@ export function ClassView({ data }: { data: GradebookData }) {
       />
       {editing && <ClassEditor initial={data} onClose={() => setEditing(false)} />}
 
-      {book.games.length === 0 ? (
+      {!anyGames ? (
         <EmptyState
           icon={BookOpenCheck}
           title="Ende asnjë kuiz me këtë klasë"
@@ -118,7 +138,7 @@ export function ClassView({ data }: { data: GradebookData }) {
         <Card className="overflow-hidden">
           <CardHeader
             title="Libri i notave"
-            description="Kliko një kuiz për raportin e tij. Mungesat nuk e ulin mesataren."
+            description="Kliko një kuiz për raportin e tij, ose një nxënës për fletën e tij. Mungesat nuk e ulin mesataren."
             action={
               <Button variant="secondary" size="sm" onClick={() => setEditLimits((o) => !o)} aria-expanded={editLimits}>
                 <SlidersHorizontal className="h-4 w-4" aria-hidden /> Kufijtë e notave
@@ -136,6 +156,31 @@ export function ClassView({ data }: { data: GradebookData }) {
               }}
             />
           )}
+          <div className="flex flex-wrap items-end gap-3 border-b border-border px-5 py-3 text-[13px] font-bold text-muted">
+            <label>
+              Nga data
+              <input type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} className={DATE_INPUT} />
+            </label>
+            <label>
+              Deri më
+              <input type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} className={DATE_INPUT} />
+            </label>
+            {(from || to) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFrom("");
+                  setTo("");
+                }}
+              >
+                Shfaq të gjitha
+              </Button>
+            )}
+          </div>
+          {book.games.length === 0 ? (
+            <p className="px-5 py-10 text-center text-muted">Asnjë kuiz në këtë periudhë.</p>
+          ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -157,7 +202,9 @@ export function ClassView({ data }: { data: GradebookData }) {
                 {book.rows.map((r) => (
                   <tr key={r.id}>
                     <th scope="row" className="sticky left-0 z-10 max-w-48 truncate bg-surface px-5 py-2 text-left font-bold">
-                      {r.name}
+                      <a href={printUrl(r.id)} target="_blank" rel="noreferrer" className="hover:underline" title={`Fleta e ${r.name}`}>
+                        {r.name}
+                      </a>
                     </th>
                     <td className="whitespace-nowrap px-3 py-2 text-center">
                       {r.average === null ? (
@@ -200,6 +247,7 @@ export function ClassView({ data }: { data: GradebookData }) {
               </tfoot>
             </table>
           </div>
+          )}
         </Card>
       )}
     </>

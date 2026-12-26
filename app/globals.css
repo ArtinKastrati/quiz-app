@@ -414,3 +414,12 @@ h3 {
   .confetti-piece { display: none; }
   .timer-ring-drain { animation: none !important; }
 }
+
+/* Paper is white, also when the app is in dark mode. */
+@media print {
+  html,
+  body {
+    color-scheme: light;
+    background: #fff !important;
+  }
+}

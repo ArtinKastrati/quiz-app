@@ -49,7 +49,7 @@ The interface is in Albanian. This document is in English.
 | **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted or linked). |
 | **Productivity tools** | Undo and redo, duplicating questions, pasting many at once as plain text, copying from other quizzes, and keyboard shortcuts (press `?`). |
 | **Autosave** | Unsaved work is kept in the browser and offered back after a crash, a closed tab or a reload. |
-| **Import, export and print** | JSON, CSV and Excel import with an editable preview, JSON and Excel export, and a printable test sheet with an optional answer key. |
+| **Import, export and print** | JSON, CSV and Excel import with an editable preview, JSON and Excel export, and a printable test sheet with an optional answer key, in up to four versions (A–D) with the questions and answers in a different order. |
 
 ### Finding and sharing quizzes
 
@@ -83,7 +83,7 @@ The interface is in Albanian. This document is in English.
 - **Challenges.** Assign a quiz with a deadline. Students play at their own pace while the teacher follows their progress.
 - **Practising mistakes (*Ushtro gabimet*).** After a quiz, students can go over the questions they got wrong until every one is right.
 - **Reports.** A leaderboard, a breakdown of each question and every student's answers, with Excel and CSV export.
-- **Classes and gradebook (*Klasat*).** Teachers keep a list of names per class (paste it from Word or Excel). Students in a class game pick their name instead of typing one, the teacher sees who hasn't joined, and the gradebook collects every student's grade, average and absences, with Excel export.
+- **Classes and gradebook (*Klasat*).** Teachers keep a list of names per class (paste it from Word or Excel). Students in a class game pick their name instead of typing one, the teacher sees who hasn't joined, and the gradebook collects every student's grade, average and absences, with Excel export. It can show one period of the school year, and prints a results sheet per student for parents.
 - **Grades.** Each student gets a grade from 1 to 5, from their share of right answers. Teachers set their own limits.
 - **Revision quizzes.** One click turns the questions the class found hard (under 60% right) into a new quiz.
 - **Solo practice.** Teachers can try any of their quizzes and review the result.
@@ -330,7 +330,7 @@ npm test
 
 | Suite | What it covers |
 | --- | --- |
-| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for written answers, grades, revision quizzes, the gradebook, class awards, outfits and the holiday season |
+| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for written answers, grades, revision quizzes, the gradebook, printed test versions, class awards, outfits and the holiday season |
 | `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, written answers, test mode, classes, challenges, outfits, sharing, the public library and the migration safety checks. |
 
 No Supabase project is needed to run the tests.
