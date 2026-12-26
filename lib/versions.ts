@@ -28,6 +28,24 @@ function shuffled<T>(items: T[], random: () => number): T[] {
   return out;
 }
 
+/** Indexes of `count` items in a mixed order that is never the original one. */
+export function mixedOrder(count: number, seed: string): number[] {
+  const random = seeded(seed);
+  const start = Array.from({ length: count }, (_, i) => i);
+  if (count < 2) return start;
+  for (;;) {
+    const order = shuffled(start, random);
+    if (order.some((x, i) => x !== i)) return order;
+  }
+}
+
+/** An ordering question as students see it: mixed, with `correct` as the right order. */
+function mixOrdering(q: QuestionDraft, seed: string): QuestionDraft {
+  if (q.type !== "ordering") return q;
+  const order = mixedOrder(q.options.length, `${seed}|${q.text}|${q.options.join("|")}`);
+  return { ...q, options: order.map((i) => q.options[i]), correct: q.options.map((_, i) => order.indexOf(i)) };
+}
+
 /** "Të gjitha më sipër", "Asnjëra", "A dhe B": these only make sense where they are. */
 const FIXED_OPTION = /^\s*(të gjitha|te gjitha|asnj[ëe]|all of|none of|both|të dyja|te dyja|[a-f]\s*(dhe|and|,|&)\s*[a-f]\b)/i;
 
@@ -37,9 +55,9 @@ function shuffleOptions(q: QuestionDraft, random: () => number): QuestionDraft {
   return { ...q, options: order.map((i) => q.options[i]), correct: q.correct.map((i) => order.indexOf(i)).sort((a, b) => a - b) };
 }
 
-/** Version 0 (A) is the quiz as written. */
+/** Version 0 (A) is the quiz as written; only ordering questions are mixed. */
 export function makeVersion(draft: QuizDraft, version: number): QuizDraft {
-  if (version === 0) return draft;
+  if (version === 0) return { ...draft, questions: draft.questions.map((q) => mixOrdering(q, "0")) };
   const random = seeded(`${version}|${draft.questions.map((q) => `${q.text}|${q.options.join("|")}`).join("\n")}`);
-  return { ...draft, questions: shuffled(draft.questions, random).map((q) => shuffleOptions(q, random)) };
+  return { ...draft, questions: shuffled(draft.questions, random).map((q) => (q.type === "ordering" ? mixOrdering(q, String(version)) : shuffleOptions(q, random))) };
 }

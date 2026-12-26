@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { PageSpinner } from "@/components/ui/spinner";
 import { optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
+import { OrderResult } from "./order-picker";
 import { PracticeMistakes } from "./practice-mistakes";
 import { gradeLabel, loadAttempt, type Attempt } from "@/lib/attempt";
 import type { QuizResultRow } from "@/lib/types";
@@ -136,7 +137,8 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                 text: i.question,
                 written: Boolean(i.written),
                 options: i.options,
-                correct: i.options.map((o, oi) => (i.written || i.correct.includes(o) ? oi : -1)).filter((x) => x >= 0),
+                ordering: i.ordering,
+                correct: i.ordering ? i.correct.map((c) => i.options.indexOf(c)) : i.options.map((o, oi) => (i.written || i.correct.includes(o) ? oi : -1)).filter((x) => x >= 0),
                 selectAll: Boolean(i.selectAll),
                 explanation: i.explanation,
               }))}
@@ -178,6 +180,8 @@ export function ResultsView({ quizId, title, history }: { quizId: string; title:
                           <span className="text-muted">Pranohet:</span> <span className="font-semibold text-emerald-700 dark:text-emerald-300">{item.correct.join(" / ")}</span>
                         </p>
                       </div>
+                    ) : item.ordering ? (
+                      <OrderResult correct={item.correct} mine={item.selected} className="mt-3" />
                     ) : (
                     <ul className="mt-3 space-y-1.5">
                       {item.options.map((option, oi) => {

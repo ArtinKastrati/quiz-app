@@ -198,6 +198,7 @@ export function CopyQuestionsDialog({
                             }
                           >
                             {q.correct.includes(oi) && <Check className="h-3 w-3" strokeWidth={3} aria-hidden />}
+                            {q.type === "ordering" && `${oi + 1}. `}
                             {optionLabel(o)}
                           </span>
                         ))}

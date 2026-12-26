@@ -3,8 +3,10 @@ import type { Publication } from "./library";
 /**
  * "poll" (Sondazh): players give their opinion; no correct answer and no points.
  * "short_answer": players type the answer; `options` are the accepted answers.
+ * "ordering" (Renditje): players put the options in order; `options` are kept
+ * in the right order and mixed when shown.
  */
-export type QuestionType = "multiple_choice" | "true_false" | "poll" | "short_answer";
+export type QuestionType = "multiple_choice" | "true_false" | "poll" | "short_answer" | "ordering";
 
 export const MIN_OPTIONS = 2;
 export const MAX_OPTIONS = 6;

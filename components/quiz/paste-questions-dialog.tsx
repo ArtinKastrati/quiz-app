@@ -56,6 +56,9 @@ export function PasteQuestionsDialog({ onClose, onAdd }: { onClose: () => void; 
             <li>
               <code className="rounded bg-surface-2 px-1">[sondazh]</code> pa përgjigje të saktë
             </li>
+            <li>
+              <code className="rounded bg-surface-2 px-1">[rendit]</code> nxënësit i vendosin me radhë (shkruaji në radhën e saktë)
+            </li>
             <li>Vetëm &quot;E vërtetë&quot; dhe &quot;E gabuar&quot; bëhet pyetje V/G</li>
           </ul>
           <button type="button" onClick={() => setText(TEXT_IMPORT_EXAMPLE)} className="font-bold text-indigo-600 hover:underline dark:text-indigo-400">
@@ -85,7 +88,7 @@ export function PasteQuestionsDialog({ onClose, onAdd }: { onClose: () => void; 
                   <p className="text-[14px] font-bold">
                     {i + 1}. {q.text}
                     <span className="ml-2 rounded-full bg-surface-2 px-2 py-0.5 text-[11px] font-extrabold text-muted">
-                      {q.type === "true_false" ? "V / G" : q.type === "poll" ? "Sondazh" : q.type === "short_answer" ? "Me shkrim" : q.correct.length > 1 ? (q.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
+                      {q.type === "true_false" ? "V / G" : q.type === "poll" ? "Sondazh" : q.type === "short_answer" ? "Me shkrim" : q.type === "ordering" ? "Renditje" : q.correct.length > 1 ? (q.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
                       {q.points === 2 ? " · x2" : ""}
                     </span>
                   </p>
@@ -100,6 +103,7 @@ export function PasteQuestionsDialog({ onClose, onAdd }: { onClose: () => void; 
                         }
                       >
                         {q.correct.includes(oi) && <Check className="h-3.5 w-3.5" strokeWidth={3} aria-label="E saktë" />}
+                        {q.type === "ordering" && `${oi + 1}. `}
                         {optionLabel(o)}
                       </li>
                     ))}

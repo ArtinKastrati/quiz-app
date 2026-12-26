@@ -5,6 +5,7 @@ import { LinkButton } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { QuizPlayer } from "@/components/quiz/quiz-player";
 import { getQuizWithQuestions } from "@/lib/data";
+import { mixedOrder } from "@/lib/versions";
 import { getCurrentUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Provo kuizin" };
@@ -34,14 +35,15 @@ export default async function PlayQuizPage({ params }: { params: Promise<{ id: s
       quizId={quiz.id}
       title={quiz.title}
       userId={user.id}
-      questions={questions.map(({ id, question_text, question_type, options, correct_answer, correct_answers, select_all, image_url }) => ({
+      questions={questions.map(({ id, question_text, question_type, options, correct_answer, correct_answers, select_all, image_url, explanation }) => ({
         id,
         correct_answers: correct_answers ?? null,
         select_all: select_all ?? false,
         image_url: image_url ?? null,
+        explanation: explanation ?? null,
         question_text,
         question_type,
-        options,
+        options: question_type === "ordering" ? mixedOrder(options.length, crypto.randomUUID()).map((i) => options[i]) : options,
         correct_answer,
       }))}
     />

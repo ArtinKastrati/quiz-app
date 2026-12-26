@@ -14,6 +14,8 @@ export interface AttemptItem {
   poll?: boolean;
   /** The player typed the answer; `selected` holds what they wrote. */
   written?: boolean;
+  /** `selected` is the order the player chose and `correct` the right one. */
+  ordering?: boolean;
   isCorrect: boolean;
   /** Why the answer is right. */
   explanation?: string | null;
@@ -64,6 +66,18 @@ export function scoreAttempt(quizId: string, questions: PlayableQuestion[], answ
       };
     }
     const selected = (answers[i] ?? []).map((idx) => q.options[idx]).filter((o): o is string => o !== undefined);
+    if (q.question_type === "ordering") {
+      const correct = correctAnswers(q);
+      return {
+        question: q.question_text,
+        options: q.options,
+        selected,
+        correct,
+        ordering: true,
+        isCorrect: selected.length === correct.length && correct.every((c, n) => c === selected[n]),
+        explanation: q.explanation ?? null,
+      };
+    }
     const poll = q.question_type === "poll";
     const correct = poll ? [] : correctAnswers(q);
     const selectAll = isSelectAll(q);

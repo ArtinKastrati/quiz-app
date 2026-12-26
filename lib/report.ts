@@ -1,6 +1,6 @@
 import { optionLabel } from "./answers";
 import { DEFAULT_LIMITS, gradeFor, type GradeLimits } from "./grades";
-import type { GameMode, LiveQuestion, LiveStatus } from "./live";
+import type { FirstVotes, GameMode, LiveQuestion, LiveStatus } from "./live";
 import type { QuestionPayload, QuestionType } from "./types";
 import { groupWritten } from "./written";
 
@@ -44,6 +44,8 @@ export interface GameReport {
     /** Every correct option (reports made before this existed only have `correct`). */
     corrects?: string[];
     select_all?: boolean;
+    /** The votes before the class talked it over and voted again. */
+    first_votes?: FirstVotes | null;
   }[];
   players: { id: string; nickname: string; score: number; rank: number; correct: number; answered: number; avg_ms: number | null }[];
   answers: {
@@ -82,6 +84,8 @@ export function questionStats(report: GameReport) {
     const counts = q.options.map((_, i) => answers.filter((a) => pickedOptions(a).includes(i)).length);
     const correct = answers.filter((a) => a.is_correct).length;
     const corrects = reportCorrects(q);
+    const ordering = q.type === "ordering";
+    const order = ordering ? corrects.map((c) => q.options.indexOf(c)) : [];
     return {
       ...q,
       counts,
@@ -89,6 +93,9 @@ export function questionStats(report: GameReport) {
       correctCount: correct,
       poll: q.type === "poll",
       written: q.type === "short_answer",
+      ordering,
+      /** Ordering: how many put the right item in each place. */
+      inPlace: order.map((option, place) => answers.filter((a) => pickedOptions(a)[place] === option).length),
       groups: q.type === "short_answer" ? groupWritten(answers) : [],
       correctIndexes: q.options.map((o, i) => (corrects.includes(o) ? i : -1)).filter((i) => i >= 0),
       pctCorrect: report.players.length ? Math.round((correct / report.players.length) * 100) : 0,
@@ -115,7 +122,8 @@ export function snapshotToPayload(questions: LiveQuestion[], indexes: number[]):
       return {
         question_text: q.text,
         question_type: q.type as QuestionType,
-        options: q.options.slice(0, 6),
+        // A quiz keeps an ordering question in the right order; a game mixes it.
+        options: (q.type === "ordering" ? corrects : q.options).slice(0, 6),
         correct_answer: corrects[0] ?? null,
         correct_answers: corrects.slice(0, 6),
         select_all: Boolean(q.select_all),
@@ -165,7 +173,7 @@ export function reportTables(report: GameReport, limits: GradeLimits = DEFAULT_L
         const a = byPlayer.get(p.id)?.get(q.index);
         if (!a) return "—";
         if (q.type === "short_answer") return `${a.text ?? ""} ${a.is_correct ? "✓" : "✗"}`.trim();
-        const picked = pickedOptions(a).map((i) => `${i + 1}. ${optionLabel(q.options[i] ?? "")}`).join(" + ");
+        const picked = pickedOptions(a).map((i) => `${i + 1}. ${optionLabel(q.options[i] ?? "")}`).join(q.type === "ordering" ? " → " : " + ");
         return q.type === "poll" ? picked : `${picked} ${a.is_correct ? "✓" : "✗"}`;
       }),
       p.score,
@@ -179,7 +187,7 @@ export function reportTables(report: GameReport, limits: GradeLimits = DEFAULT_L
       q.text,
       q.poll
         ? `Sondazh: ${q.options.map((o, i) => `${optionLabel(o)} (${q.counts[i]})`).join(", ")}`
-        : reportCorrects(q).map(optionLabel).join(q.select_all ? " + " : " / "),
+        : reportCorrects(q).map(optionLabel).join(q.type === "ordering" ? " → " : q.select_all ? " + " : " / "),
       q.answered,
       q.poll ? "" : q.correctCount,
       q.poll ? "" : q.pctCorrect,

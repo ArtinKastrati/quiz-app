@@ -124,6 +124,7 @@ function Sheet({
 
         <ol className="mt-6 space-y-6">
           {draft.questions.map((q, n) => {
+            const ordering = q.type === "ordering";
             const many = q.type === "multiple_choice" && q.correct.length > 1;
             return (
               <li key={q.key} className="break-inside-avoid">
@@ -132,6 +133,8 @@ function Sheet({
                   <span className="ml-2 text-[12.5px] font-normal italic text-neutral-600">
                     {q.type === "poll"
                       ? "(sondazh: thuaj mendimin tënd)"
+                      : ordering
+                        ? "(shkruaj numrat 1, 2, 3… sipas radhës së duhur)"
                       : many && q.selectAll
                         ? "(zgjidh të gjitha përgjigjet e sakta)"
                         : many
@@ -150,9 +153,16 @@ function Sheet({
                   </p>
                 )}
                 {q.type !== "short_answer" && (
-                <ul className={cn("mt-2 grid gap-x-8 gap-y-1.5 pl-5", q.options.length > 2 && q.options.every((o) => o.length < 40) ? "grid-cols-2" : "grid-cols-1")}>
+                <ul className={cn("mt-2 grid gap-x-8 gap-y-1.5 pl-5", !ordering && q.options.length > 2 && q.options.every((o) => o.length < 40) ? "grid-cols-2" : "grid-cols-1")}>
                   {q.options.map((o, i) => {
-                    const right = inlineKey && q.correct.includes(i);
+                    const right = inlineKey && !ordering && q.correct.includes(i);
+                    if (ordering)
+                      return (
+                        <li key={i} className="flex items-center gap-2.5 text-[15px]">
+                          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center border border-black font-bold">{inlineKey ? q.correct.indexOf(i) + 1 : ""}</span>
+                          <span className="whitespace-pre-wrap">{o}</span>
+                        </li>
+                      );
                     return (
                       <li key={i} className="flex items-baseline gap-2 text-[15px]">
                         <span
@@ -197,8 +207,9 @@ function AnswerKey({ draft, letter, first = true }: { draft: QuizDraft; letter: 
               {draft.questions.map((q, n) =>
                 q.type === "poll" ? null : (
                   <li key={q.key}>
-                    <span className="font-semibold">{n + 1}.</span> {q.type === "short_answer" ? q.options.join(" / ") : q.correct.map((i) => `${LETTERS[i]}) ${optionLabel(q.options[i])}`).join(", ")}
-                    {q.type !== "short_answer" && q.correct.length > 1 && <span className="text-[12px] text-neutral-600">{q.selectAll ? " (të gjitha)" : " (njëra)"}</span>}
+                    <span className="font-semibold">{n + 1}.</span> {q.type === "short_answer" ? q.options.join(" / ") : q.type === "ordering" ? q.options.map((_, i) => q.correct.indexOf(i) + 1).join(", ") : q.correct.map((i) => `${LETTERS[i]}) ${optionLabel(q.options[i])}`).join(", ")}
+                    {q.type === "ordering" && <span className="text-[12px] text-neutral-600"> (numrat nga lart poshtë)</span>}
+                    {q.type !== "short_answer" && q.type !== "ordering" && q.correct.length > 1 && <span className="text-[12px] text-neutral-600">{q.selectAll ? " (të gjitha)" : " (njëra)"}</span>}
                   </li>
                 ),
               )}

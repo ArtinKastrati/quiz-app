@@ -70,6 +70,14 @@ const TYPE_ALIASES: Record<string, QuestionType> = {
   meshkrim: "short_answer",
   pergjigjeeshkruar: "short_answer",
   plotesim: "short_answer",
+  ordering: "ordering",
+  order: "ordering",
+  sequence: "ordering",
+  sort: "ordering",
+  renditje: "ordering",
+  rendit: "ordering",
+  radhit: "ordering",
+  radhitje: "ordering",
   boolean: "true_false",
   bool: "true_false",
   yesno: "true_false",
@@ -245,6 +253,7 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
         options = [""];
       }
     } else {
+      if (type === "ordering") options = orderedOptions(r, options);
       if (options.length > MAX_OPTIONS) {
         warnings.push(`${r.label}: ka ${options.length} përgjigje; u mbajtën vetëm ${MAX_OPTIONS} të parat.`);
         options = options.slice(0, MAX_OPTIONS);
@@ -253,7 +262,7 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
         warnings.push(`${r.label}: duhen të paktën 2 përgjigje.`);
         while (options.length < 2) options.push("");
       }
-      const lower = options.map((o) => o.toLowerCase()).filter(Boolean);
+      const lower = options.map((o) => (type === "ordering" ? o : o.toLowerCase())).filter(Boolean);
       if (new Set(lower).size !== lower.length) warnings.push(`${r.label}: ka përgjigje të përsëritura.`);
 
       if (indexList.length && !hasCorrect) {
@@ -263,8 +272,8 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
       }
     }
 
-    if (type === "poll") correct = [];
-    if (correct.length === 0 && type !== "poll" && type !== "short_answer") {
+    if (type === "poll" || type === "ordering") correct = [];
+    if (correct.length === 0 && type !== "poll" && type !== "ordering" && type !== "short_answer") {
       const given = Array.isArray(r.correct) ? r.correct.map(cellToString).join("; ") : cellToString(r.correct);
       warnings.push(
         given
@@ -288,6 +297,19 @@ export function normalizeQuestions(raw: RawQuestion[]): { questions: QuestionDra
   });
 
   return { questions, warnings };
+}
+
+/**
+ * The options of an ordering question in the right order: as listed, unless
+ * the correct answer names another order ("C;A;B"). Indentation is kept.
+ */
+function orderedOptions(r: RawQuestion, trimmed: string[]): string[] {
+  const parts = (Array.isArray(r.correct) ? r.correct.map(cellToString) : cellToString(r.correct).split(/[;|]/)).filter((p) => p.trim());
+  if (!trimmed.length) return parts.map((p) => p.trim());
+  const listed = r.options.filter((o) => cellToString(o) !== "").map((o) => String(o).trimEnd());
+  const order = parts.map((p) => resolveCorrectIndex(p, trimmed, "ordering"));
+  const complete = order.length === listed.length && new Set(order).size === listed.length && !order.includes(null);
+  return complete ? order.map((i) => listed[i!]) : listed;
 }
 
 function normalizeExplanation(value: unknown, label: string, warnings: string[]): string {

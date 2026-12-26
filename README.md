@@ -42,9 +42,10 @@ The interface is in Albanian. This document is in English.
 | Feature | Details |
 | --- | --- |
 | **Slide editor** | A full-screen builder with a slide rail you can drag to reorder, a large question canvas and per-question settings. |
-| **Question types** | Multiple choice (2–6 options), true/false, written answers (*Përgjigje me shkrim*), and polls (*Sondazh*) with no correct answer and no points. |
+| **Question types** | Multiple choice (2–6 options), true/false, written answers (*Përgjigje me shkrim*), putting items in order (*Renditje*), and polls (*Sondazh*) with no correct answer and no points. |
 | **Several correct answers** | Any one of them scores, or students must pick all of them. |
 | **Written answers** | Students type the answer. Capitals, extra spaces, a final full stop and *ë*/*ç* make no difference, up to six answers can be accepted, and the teacher can accept another one after the question. |
+| **Ordering** | Write the items in the right order, such as events by year, steps of a task or lines of a program. Students always see them mixed. |
 | **Explanations** | An optional short text saying why the answer is right, shown only after the reveal. |
 | **Per-question settings** | Time limit (5–240 s), standard, double or no points, and an image (uploaded, dragged in, pasted or linked). |
 | **Productivity tools** | Undo and redo, duplicating questions, pasting many at once as plain text, copying from other quizzes, and keyboard shortcuts (press `?`). |
@@ -64,6 +65,7 @@ The interface is in Albanian. This document is in English.
 - **No accounts for students.** They scan a QR code or type a 6-digit code, and can rejoin from the same device if they close the tab.
 - **A synced big screen.** Each question has a countdown, a timer, an answer chart and a scoreboard shown as a race or a list. Double-points questions get their own dramatic opening.
 - **Control for the teacher.** Lock the lobby, remove players, shuffle, play only some of the questions, give everyone a random nickname, add 10 seconds, reveal early, or see who hasn't answered.
+- **Discuss and vote again (*Diskuto dhe voto përsëri*).** When fewer than 70% get a multiple-choice or true/false question right, the class sees how it voted, but not the answer. Students talk it over and vote once more, and only the second vote counts. The report keeps both. It can be turned off in the lobby settings.
 - **Feedback on every phone.** Points, rank, streaks and explanations after each question, and a review of all answers at the end.
 - **Test mode (*Mënyra test*).** For a graded test: speed doesn't matter, and there is no ranking, podium or music. In a homework test, students see their results only once it closes.
 - **A fair finish.** After the podium, the class awards (*Çmimet e klasës*) also celebrate the most accurate student, the fastest, the longest streak, the biggest comeback, and whoever cracked the hardest question.
@@ -222,6 +224,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 15 | [`0015_written_answers_and_tests.sql`](supabase/migrations/0015_written_answers_and_tests.sql) | Written answers and test mode |
 | 16 | [`0016_classes.sql`](supabase/migrations/0016_classes.sql) | Classes, student lists and the gradebook |
 | 17 | [`0017_class_marks.sql`](supabase/migrations/0017_class_marks.sql) | Paper tests, make-up results and excused absences in the gradebook |
+| 18 | [`0018_ordering_and_revote.sql`](supabase/migrations/0018_ordering_and_revote.sql) | Ordering questions and voting again after a discussion |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -296,6 +299,7 @@ Open **Importo kuiz**, choose a file, review the preview and save. Templates for
   - `correct_index` (0-based)
 - Options may be objects, such as `{ "text": "Paris", "correct": true }`.
 - For `short_answer`, `options` holds the answers that are accepted.
+- For `ordering`, `options` lists the items in the right order.
 - Optional keys on each question: `time_limit`, `points` (`standard`, `double`, `none`), `image_url` and `explanation` (also `shpjegimi`, up to 500 characters).
 
 ### CSV and Excel
@@ -373,7 +377,7 @@ lib/
   library.ts               Subjects, levels and filters of the public library
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0017)
+supabase/migrations/       SQL schema, policies and functions (0001–0018)
 public/templates/          Downloadable import templates
 docs/images/               Pictures used in this document
 scripts/                   Test suites

@@ -16,7 +16,7 @@ import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_LIMITS, gradeFor, loadLimits, saveLimits, type GradeLimits } from "@/lib/grades";
 import type { LiveQuestion } from "@/lib/live";
-import { exportReportCsv, exportReportXlsx, HARD_BELOW, hardQuestions, pickedOptions, playerPct, questionStats, scoredPlayed, snapshotToPayload, type GameReport } from "@/lib/report";
+import { exportReportCsv, exportReportXlsx, HARD_BELOW, hardQuestions, pickedOptions, playerPct, questionStats, reportCorrects, scoredPlayed, snapshotToPayload, type GameReport } from "@/lib/report";
 import { MissingStudents } from "@/components/classes/missing-students";
 import { WrittenAnswers } from "@/components/live/written-answers";
 import { GradeLimitsForm } from "./grade-limits";
@@ -317,7 +317,7 @@ export function ReportView({ report, classId = null }: { report: GameReport; cla
                   <p className="text-[13.5px] font-medium leading-5">
                     <span className="text-muted">{q.index + 1}. </span>
                     <QuestionText text={q.text} />
-                    {q.correctIndexes.length > 1 && !q.written && (
+                    {q.correctIndexes.length > 1 && !q.written && !q.ordering && (
                       <span className="ml-1.5 text-xs font-bold text-muted">
                         ({q.select_all ? "duheshin të gjitha" : `${q.correctIndexes.length} të sakta`})
                       </span>
@@ -349,6 +349,18 @@ export function ReportView({ report, classId = null }: { report: GameReport; cla
                       Pranohet: <span className="font-semibold">{q.options.join(" / ")}</span>
                     </p>
                   </div>
+                ) : q.ordering ? (
+                  <ol className="mt-3 space-y-1.5" aria-label="Radha e saktë">
+                    {reportCorrects(q).map((option, i) => (
+                      <li key={i} className="flex items-center gap-3 text-[13px]">
+                        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface-2 font-bold">{i + 1}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap break-words font-bold">{option}</span>
+                        <span className="shrink-0 tabular-nums text-muted">
+                          {q.inPlace[i]} nga {q.answered} në vend
+                        </span>
+                      </li>
+                    ))}
+                  </ol>
                 ) : (
                 <div className="mt-3 space-y-1.5">
                   {q.options.map((option, i) => {
@@ -373,6 +385,11 @@ export function ReportView({ report, classId = null }: { report: GameReport; cla
                     );
                   })}
                 </div>
+                )}
+                {q.first_votes && (
+                  <p className="mt-2 text-xs font-semibold text-muted">
+                    Klasa votoi dy herë: para diskutimit {q.first_votes.right} nga {q.first_votes.answered} të sakta, pastaj {q.correctCount} nga {q.answered}.
+                  </p>
                 )}
                 {q.answered < players.length && (
                   <p className="mt-2 text-xs text-muted">{players.length - q.answered} nuk u përgjigjën</p>
@@ -411,7 +428,7 @@ export function ReportView({ report, classId = null }: { report: GameReport; cla
                         <td key={q.index} className="px-2 py-2 text-center">
                           {a ? (
                             <span
-                              title={`${a.text ?? pickedOptions(a).map((i) => optionLabel(q.options[i] ?? "")).join(" + ")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
+                              title={`${a.text ?? pickedOptions(a).map((i) => optionLabel(q.options[i] ?? "")).join(q.ordering ? " → " : " + ")} · ${(a.response_ms / 1000).toFixed(1)}s · +${a.points}`}
                               className={cn(
                                 "inline-flex h-6 min-w-6 items-center justify-center gap-0.5 rounded-md px-1 text-[11px] font-semibold",
                                 q.poll
@@ -421,7 +438,7 @@ export function ReportView({ report, classId = null }: { report: GameReport; cla
                                     : "bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300",
                               )}
                             >
-                              {q.written ? null : pickedOptions(a).map((i) => i + 1).join("+")}
+                              {q.written ? null : pickedOptions(a).map((i) => i + 1).join(q.ordering ? "·" : "+")}
                               {q.poll ? null : a.is_correct ? <Check className="h-3 w-3" strokeWidth={3} /> : <X className="h-3 w-3" strokeWidth={3} />}
                             </span>
                           ) : (

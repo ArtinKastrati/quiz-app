@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, Lightbulb, ListChecks, PenLine, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
+import { AlertTriangle, ArrowLeft, BarChart3, Check, CheckCheck, CircleCheck, ClipboardPaste, Copy, History, Keyboard, Library, Lightbulb, ListChecks, ListOrdered, PenLine, Plus, Redo2, Save, Settings2, Star, Timer, ToggleLeft, Trash2, Undo2, X, ChevronUp, ChevronDown } from "lucide-react";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { BrandMark } from "@/components/brand";
@@ -63,6 +63,7 @@ const TYPE_LABEL: Record<QuestionType, string> = {
   multiple_choice: "Zgjedhje e shumëfishtë",
   true_false: "E vërtetë / E gabuar",
   short_answer: "Përgjigje me shkrim",
+  ordering: "Renditje",
   poll: "Sondazh",
 };
 
@@ -484,7 +485,7 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   >
                     <span className="flex items-center justify-between text-[12px] font-extrabold text-muted">
                       <span>
-                        {i + 1}. {item.type === "true_false" ? "V / G" : item.type === "poll" ? "Sondazh" : item.type === "short_answer" ? "Me shkrim" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
+                        {i + 1}. {item.type === "true_false" ? "V / G" : item.type === "poll" ? "Sondazh" : item.type === "short_answer" ? "Me shkrim" : item.type === "ordering" ? "Renditje" : item.correct.length > 1 ? (item.selectAll ? "Të gjitha" : "Disa të sakta") : "Kuiz"}
                       </span>
                       {hasError ? (
                         <AlertTriangle className="h-3.5 w-3.5 text-red-500" aria-label="Ka gabime" />
@@ -562,6 +563,19 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   <span>
                     <span className="block font-bold">Përgjigje me shkrim</span>
                     <span className="block text-[13px] text-muted">Nxënësi e shkruan vetë përgjigjen</span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => addQuestion("ordering")}
+                  className="flex w-full items-center gap-3 rounded-xl p-2.5 text-left hover:bg-surface-2"
+                >
+                  <span className="rounded-lg bg-rose-100 p-2 text-rose-800 dark:bg-rose-950 dark:text-rose-300">
+                    <ListOrdered className="h-4 w-4" />
+                  </span>
+                  <span>
+                    <span className="block font-bold">Renditje</span>
+                    <span className="block text-[13px] text-muted">Nxënësi i vendos përgjigjet me radhë</span>
                   </span>
                 </button>
                 <button
@@ -691,6 +705,22 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                 onAdd={() => setQuestion((old) => ({ ...old, options: [...old.options, ""] }))}
                 onRemove={(i) => removeOption(i)}
               />
+            ) : q.type === "ordering" ? (
+              <OrderingEditor
+                key={q.key}
+                options={q.options}
+                onChange={setOption}
+                onAdd={() => setQuestion((old) => ({ ...old, options: [...old.options, ""] }))}
+                onRemove={(i) => removeOption(i)}
+                onMove={(from, to) =>
+                  setQuestion((old) => {
+                    const options = [...old.options];
+                    const [item] = options.splice(from, 1);
+                    options.splice(to, 0, item);
+                    return { ...old, options };
+                  })
+                }
+              />
             ) : (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {q.options.map((option, i) => {
@@ -812,6 +842,8 @@ export function QuizEditor({ initial, quizId, saveLabel = "Ruaj kuizin", validat
                   ? "Sondazh: nuk ka përgjigje të saktë dhe nuk jep pikë. Klasa sheh se çfarë mendojnë të tjerët."
                   : written
                     ? "Shkronjat e mëdha, ë/e, ç/c dhe pika në fund nuk ndikojnë. Edhe pas lojës mund të pranosh një përgjigje tjetër."
+                    : q.type === "ordering"
+                    ? "Nxënësit i shohin përgjigjet të përziera. Merr pikë vetëm kush i vendos të gjitha në radhën e saktë."
                     : q.type === "true_false"
                     ? "Kliko rrethin te përgjigja e saktë."
                     : "Kliko katrorin te përgjigja e saktë. Mund të shënosh më shumë se një."}
@@ -969,6 +1001,61 @@ function SelectAllToggle({ value, onChange, full = false }: { value: boolean; on
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** The steps of an ordering question, written in the right order. */
+function OrderingEditor({
+  options,
+  onChange,
+  onAdd,
+  onRemove,
+  onMove,
+}: {
+  options: string[];
+  onChange: (index: number, value: string) => void;
+  onAdd: () => void;
+  onRemove: (index: number) => void;
+  onMove: (from: number, to: number) => void;
+}) {
+  return (
+    <div className="rounded-3xl border-2 border-border bg-surface p-4 sm:p-5">
+      <p className="flex items-center gap-2 font-bold">
+        <ListOrdered className="h-4 w-4 text-indigo-600" aria-hidden /> Radha e saktë
+      </p>
+      <p className="mt-0.5 text-[14px] text-muted">Shkruaji në radhën e saktë, p.sh. ngjarjet sipas viteve, hapat e një detyre ose rreshtat e një programi.</p>
+      <ol className="mt-3 space-y-2">
+        {options.map((option, i) => (
+          <li key={i} className="flex items-center gap-1.5 sm:gap-2">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-indigo-600 font-display font-bold text-white">{i + 1}</span>
+            <input
+              value={option}
+              onChange={(e) => onChange(i, e.target.value)}
+              placeholder={i === 0 ? "E para" : `E ${i + 1}-ta`}
+              aria-label={`Vendi ${i + 1}`}
+              maxLength={500}
+              className="h-12 min-w-0 flex-1 rounded-xl border-2 border-border bg-surface-2 px-4 font-display text-lg font-semibold focus:border-indigo-500 focus:bg-surface focus:outline-none"
+            />
+            <button type="button" onClick={() => onMove(i, i - 1)} disabled={i === 0} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30" aria-label={`Ngjite lart vendin ${i + 1}`} title="Lart">
+              <ChevronUp className="h-4 w-4" />
+            </button>
+            <button type="button" onClick={() => onMove(i, i + 1)} disabled={i === options.length - 1} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg disabled:opacity-30" aria-label={`Zbrite poshtë vendin ${i + 1}`} title="Poshtë">
+              <ChevronDown className="h-4 w-4" />
+            </button>
+            {options.length > MIN_OPTIONS && (
+              <button type="button" onClick={() => onRemove(i)} className="rounded-lg p-1.5 text-muted hover:bg-surface-2 hover:text-fg" aria-label={`Hiq vendin ${i + 1}`} title="Hiq">
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </li>
+        ))}
+      </ol>
+      {options.length < MAX_OPTIONS && (
+        <Button variant="secondary" size="sm" className="mt-3" onClick={onAdd}>
+          <Plus className="h-4 w-4" aria-hidden /> Shto një tjetër
+        </Button>
+      )}
     </div>
   );
 }

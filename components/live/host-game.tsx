@@ -18,6 +18,7 @@ import {
   Lock,
   LockOpen,
   Maximize,
+  MessagesSquare,
   Minimize,
   Play,
   RotateCcw,
@@ -80,6 +81,9 @@ import { useWakeLock } from "./use-wake-lock";
 
 const TIME_LIMITS = [5, 10, 20, 30, 45, 60, 90, 120];
 
+/** Below this share of right answers a question is worth talking over. */
+const DISCUSS_BELOW = 0.7;
+
 const QUESTION_COUNTS = [3, 5, 10, 15, 20, 25, 30, 40, 50];
 
 export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
@@ -102,6 +106,21 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const winter = game.theme ? game.theme === "winter" : festive;
   const [confirmEnd, setConfirmEnd] = useState(false);
   const [showOptions, setShowOptions] = useState(false);
+  // When many get a question wrong, stop before the answer is shown so the
+  // class can talk it over and vote again. Remembered on this computer.
+  const [revoteOn, setRevoteOn] = useState(true);
+  useEffect(() => {
+    if (localStorage.getItem("quizzo-revote") === "off") setRevoteOn(false);
+  }, []);
+  const toggleRevote = useCallback(() => {
+    setRevoteOn((on) => {
+      try {
+        localStorage.setItem("quizzo-revote", on ? "off" : "on");
+      } catch {}
+      return !on;
+    });
+  }, []);
+  const [heldFor, setHeldFor] = useState<number | null>(null);
   // Whether taps and reactions from the phones reach this screen.
   const [interactive, setInteractive] = useState(true);
   useEffect(() => {
@@ -182,15 +201,28 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
   const showScoreboard = game.status === "reveal" && scoreboardFor === game.current_index;
   const isLast = game.current_index + 1 >= total;
 
+  // The vote is shown without its solution until the teacher moves on.
+  const discuss = game.status === "question" && heldFor === game.current_index && !!question && !question.first_votes;
+  const worthDiscussing =
+    revoteOn &&
+    !test &&
+    (question?.type === "multiple_choice" || question?.type === "true_false") &&
+    !question.first_votes &&
+    answers.length >= 2 &&
+    answers.filter((a) => a.is_correct).length < answers.length * DISCUSS_BELOW &&
+    // Only databases with migration 0018 can open a question again.
+    answers.some((a) => "streak_before" in a);
+
   // Reveal automatically when time is up, or a moment after every player has
   // answered (so the last answer can land before the screen changes).
   const answeringOpen = game.status === "question" && ready && leadIn === 0;
-  const timeUp = answeringOpen && remaining <= 0;
+  const timeUp = answeringOpen && answersLoaded && remaining <= 0;
   const revealNow = useCallback(() => {
-    if (revealedFor.current === game.current_index) return;
+    if (revealedFor.current === game.current_index || discuss) return;
+    if (worthDiscussing) return setHeldFor(game.current_index);
     revealedFor.current = game.current_index;
     run("host_reveal", { p_game_id: game.id, p_index: game.current_index });
-  }, [game.current_index, game.id, run]);
+  }, [game.current_index, game.id, run, discuss, worthDiscussing]);
   // `run` changes on every render, so the timers below read it from a ref
   // (otherwise each re-render would cancel the pending reveal).
   const revealRef = useRef(revealNow);
@@ -226,7 +258,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     };
   }, [game.status, winter]);
 
-  const answering = game.status === "question" && ready && leadIn === 0;
+  const answering = answeringOpen && !discuss;
   // Quiet music while the class thinks; it makes room for the last ticks.
   const thinking = answering && remaining > 5 && !test;
   useEffect(() => {
@@ -239,7 +271,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       stopMusic();
     };
   }, [thinking, game.current_index]);
-  const isDouble = !test && question?.points === 2 && question?.type !== "poll";
+  const isDouble = !test && question?.points === 2 && question?.type !== "poll" && !question.first_votes;
   useEffect(() => {
     if (game.status === "question" && leadIn > 0 && !isDouble) sounds.tick();
   }, [game.status, leadIn, isDouble]);
@@ -335,7 +367,9 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
 
   const correctSet = useMemo(() => correctIndexes(question), [question]);
   const selectAll = isSelectAllQuestion(question);
+  const firstVotes = question?.first_votes;
   const poll = question?.type === "poll";
+  const ordering = question?.type === "ordering";
   const written = question?.type === "short_answer";
   const groups = useMemo(() => (written ? groupWritten(answers.map((a) => ({ text: a.answer_text, is_correct: a.is_correct }))) : []), [answers, written]);
   const joinUrl = origin ? `${origin.replace(/^https?:\/\//, "")}/join` : "/join";
@@ -357,16 +391,21 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     [run, game.id, game.current_index],
   );
 
+  const revote = useCallback(
+    () => run("host_revote", { p_game_id: game.id, p_index: game.current_index }),
+    [run, game.id, game.current_index],
+  );
+
   // The main button for the current screen (also on Space / Enter / →).
   const primary = useMemo(() => {
     if (game.status === "lobby") return players.length > 0 ? start : null;
-    if (game.status === "question") return leadIn > 0 ? null : reveal;
+    if (game.status === "question") return leadIn > 0 ? null : discuss ? revote : reveal;
     if (game.status === "reveal") {
       if (isLast || showScoreboard || test) return next;
       return () => setScoreboardFor(game.current_index);
     }
     return null;
-  }, [game.status, game.current_index, players.length, leadIn, isLast, showScoreboard, test, start, reveal, next]);
+  }, [game.status, game.current_index, players.length, leadIn, isLast, showScoreboard, test, start, reveal, next, discuss, revote]);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -376,7 +415,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
       if ((e.key === " " || e.key === "Enter" || e.key === "ArrowRight") && primary && !busy) {
         e.preventDefault();
         primary();
-      } else if ((e.key === "t" || e.key === "T") && game.status === "question" && !busy) {
+      } else if ((e.key === "t" || e.key === "T") && game.status === "question" && !discuss && !busy) {
         addTime();
       } else if (e.key === "m" || e.key === "M") {
         setSoundEnabled(!soundEnabled());
@@ -388,7 +427,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [primary, busy, addTime, game.status, showScoreboard, toggleBoardView, toggleInteractive]);
+  }, [primary, busy, addTime, discuss, game.status, showScoreboard, toggleBoardView, toggleInteractive]);
 
   async function hostAgain() {
     if (!game.quiz_id) return;
@@ -612,6 +651,17 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 >
                   <Shuffle className="h-4 w-4" aria-hidden /> Përziej përgjigjet
                 </button>
+                {!test && (
+                  <button
+                    type="button"
+                    className={toggleClass(revoteOn)}
+                    aria-pressed={revoteOn}
+                    onClick={toggleRevote}
+                    title="Kur shumë e kanë gabim, klasa diskuton dhe voton edhe një herë para se të shfaqet përgjigjja"
+                  >
+                    <MessagesSquare className="h-4 w-4" aria-hidden /> Diskuto dhe voto përsëri
+                  </button>
+                )}
                 <button type="button" className={toggleClass(interactive)} aria-pressed={interactive} onClick={toggleInteractive} title="Lëvizjet dhe reagimet nga telefonat (R)">
                   <Smile className="h-4 w-4" aria-hidden /> Lëvizjet dhe reagimet
                 </button>
@@ -640,7 +690,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
         {game.status === "question" && question && (!ready || leadIn > 0) && !isDouble && (
           <div key={`lead-${game.current_index}`} className="flex flex-1 flex-col items-center justify-center text-center">
             <p className="animate-enter font-display text-xl font-semibold text-lime-300">
-              Pyetja {game.current_index + 1} nga {total}
+              {question.first_votes ? "Votoni përsëri" : `Pyetja ${game.current_index + 1} nga ${total}`}
             </p>
             <div className="mt-3 flex animate-enter flex-wrap items-center justify-center gap-2 [animation-delay:120ms]">
               {isLast && total > 1 && (
@@ -670,7 +720,11 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                 </p>
                 <PointsBadge points={question.points} poll={poll} />
               </div>
-              {game.status === "question" ? (
+              {discuss ? (
+                <span className="animate-pop-in rounded-full bg-amber-300 px-4 py-1.5 font-display font-bold text-[#2a1800]">
+                  Mendime të ndryshme · {answers.length} {answers.length === 1 ? "votë" : "vota"}
+                </span>
+              ) : game.status === "question" ? (
                 <div className="flex items-center gap-3">
                   <AnsweredPill
                     answered={answers.length}
@@ -687,17 +741,22 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                       <span className="max-w-40 truncate">⚡ {fastest.nickname}, më i shpejti</span>
                     </span>
                   )}
+                  {firstVotes && answersLoaded && (
+                    <span className="animate-enter rounded-full bg-amber-300 px-3.5 py-1.5 font-display text-sm font-bold text-[#2a1800] [animation-delay:500ms]">
+                      Para diskutimit: {firstVotes.right} nga {firstVotes.answered}
+                    </span>
+                  )}
                   {perfect && !test ? (
                     <span className="animate-pop-in rounded-full bg-gradient-to-b from-[#ffe27a] to-[#f59e0b] px-3.5 py-1.5 font-display text-sm font-bold text-[#2a1800] [animation-delay:500ms]">
                       Të gjithë e qëlluan! 🎉
                     </span>
                   ) : !poll && answersLoaded && (
                     <span className="animate-enter rounded-full bg-ink/70 px-3.5 py-1.5 font-display text-sm font-semibold text-white ring-1 ring-inset ring-white/15 [animation-delay:500ms]">
-                      {rightCount} nga {answers.length} e qëlluan
+                      {firstVotes && "Tani: "}{rightCount} nga {answers.length} e qëlluan
                     </span>
                   )}
                   <span className="animate-pop-in rounded-full bg-lime-300 px-4 py-1.5 font-display font-bold text-ink">
-                    {poll ? "Rezultatet e sondazhit" : correctSet.length > 1 && !written ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
+                    {poll ? "Rezultatet e sondazhit" : ordering ? "Radha e saktë" : correctSet.length > 1 && !written ? "Përgjigjet e sakta" : "Përgjigja e saktë"}
                   </span>
                 </div>
               )}
@@ -713,6 +772,16 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             </h1>
             {game.status === "reveal" && (
               <Explanation variant="stage" text={question.explanation} className="mx-auto mt-3 w-full max-w-3xl animate-enter text-lg" />
+            )}
+            {ordering && game.status === "question" && (
+              <p className="mt-3 animate-enter self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink [animation-delay:150ms]">
+                Vendosini në radhën e duhur
+              </p>
+            )}
+            {discuss && (
+              <p className="mt-3 flex animate-enter items-center gap-3 self-center rounded-2xl bg-amber-300 px-6 py-3 text-center font-display text-2xl font-bold text-[#2a1800]">
+                <MessagesSquare className="h-7 w-7 shrink-0" aria-hidden /> Diskutoni me shokun pranë: pse e zgjodhe atë përgjigje?
+              </p>
             )}
             {selectAll && (
               <p className="mt-3 animate-enter self-center rounded-full bg-lime-300 px-4 py-1 text-center font-display text-lg font-bold text-ink [animation-delay:150ms]">
@@ -737,21 +806,37 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   <p className="animate-pop-in rounded-3xl bg-lime-300 px-8 py-4 text-center font-display text-4xl font-bold text-ink shadow-[0_6px_0_0_#4d7c0f] sm:text-5xl">{question.options[0]}</p>
                   <WrittenAnswers key={game.current_index} stage groups={groups} busy={busy} onMark={(text, right) => run("host_mark_written", { p_game_id: game.id, p_index: game.current_index, p_text: text, p_right: right })} />
                 </div>
-              ) : game.status === "reveal" ? (
+              ) : game.status === "reveal" && ordering ? (
+                <ol className="flex flex-1 flex-col justify-center gap-2.5" aria-label="Radha e saktë">
+                  {correctSet.map((option, place) => (
+                    <li
+                      key={option}
+                      className={cn("flex min-h-14 animate-enter items-center gap-4 rounded-2xl px-4 py-2 font-display text-2xl font-semibold", ANSWER_STYLES[option].tile, ANSWER_STYLES[option].text)}
+                      style={{ animationDelay: `${200 + place * 350}ms` }}
+                    >
+                      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white text-2xl font-bold tabular-nums text-ink">{place + 1}</span>
+                      <span className="min-w-0 flex-1 whitespace-pre-wrap break-words">{question.options[option]}</span>
+                      <span className="shrink-0 rounded-full bg-black/25 px-3 py-1 text-base tabular-nums text-white">
+                        {answers.filter((a) => a.option_indexes?.[place] === option).length} nga {answers.length} në vend
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : game.status === "reveal" || discuss ? (
                 <div className="flex flex-1 items-end justify-center gap-3 sm:gap-5" aria-label="Sa u përgjigjën për secilën">
                   {question.options.map((option, i) => (
                     <div
                       key={i}
                       className={cn(
                         "motion-transition flex w-20 flex-col items-center transition-opacity duration-700 sm:w-24",
-                        !poll && !correctSet.includes(i) && "opacity-40",
+                        !discuss && !poll && !correctSet.includes(i) && "opacity-40",
                       )}
                     >
                       <span
                         className="mb-1.5 flex animate-enter items-center gap-1 font-display text-2xl font-bold tabular-nums text-white"
                         style={{ animationDelay: `${450 + i * 120}ms` }}
                       >
-                        {correctSet.includes(i) && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
+                        {!discuss && correctSet.includes(i) && <Check className="h-6 w-6 text-lime-300" strokeWidth={3.5} aria-label="Përgjigja e saktë" />}
                         {counts[i]}
                       </span>
                       <div
@@ -765,6 +850,9 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                       >
                         <AnswerIcon index={i} className="h-7 w-7 bg-transparent" />
                       </div>
+                      {firstVotes && !discuss && (
+                        <span className="mt-1.5 animate-fade-in whitespace-nowrap text-sm font-semibold tabular-nums text-white/80 [animation-delay:900ms]">më parë {firstVotes.counts[i] ?? 0}</span>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -781,7 +869,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   <PenLine className="h-7 w-7 text-lime-300" aria-hidden /> Shkruajeni përgjigjen në telefon
                 </p>
               )
-            ) : (
+            ) : ordering && game.status === "reveal" ? null : (
             <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               {question.options.map((option, i) => {
                 const isCorrect = correctSet.includes(i);
@@ -800,7 +888,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                     style={{ animationDelay: `${150 + i * 90}ms` }}
                   >
                     <AnswerIcon index={i} className="h-12 w-12" iconClassName="h-7 w-7" />
-                    <span className="min-w-0 flex-1 break-words">{optionLabel(option)}</span>
+                    <span className={cn("min-w-0 flex-1 break-words", ordering && "whitespace-pre-wrap")}>{optionLabel(option)}</span>
                     {revealed && isCorrect && (
                       <span className="flex h-11 w-11 shrink-0 animate-pop-in items-center justify-center rounded-full bg-white text-ink [animation-delay:300ms]">
                         <Check className="h-7 w-7" strokeWidth={3.5} aria-label="Përgjigja e saktë" />
@@ -813,7 +901,16 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
             )}
 
             <div className="mt-4 flex flex-wrap items-center justify-end gap-3">
-              {game.status === "question" ? (
+              {discuss ? (
+                <>
+                  <Button variant="secondary" size="lg" onClick={reveal} disabled={busy}>
+                    <Eye className="h-4 w-4" aria-hidden /> Shfaq përgjigjen
+                  </Button>
+                  <Button variant="accent" size="lg" onClick={revote} loading={busy}>
+                    {!busy && <RotateCcw className="h-5 w-5" strokeWidth={3} aria-hidden />} Votoni përsëri
+                  </Button>
+                </>
+              ) : game.status === "question" ? (
                 <>
                   <Button variant="secondary" onClick={addTime} disabled={busy || remaining <= 0 || remaining >= limit} title="Jepu të gjithëve 10 sekonda më shumë (T)">
                     <Timer className="h-4 w-4" aria-hidden /> +10 sek

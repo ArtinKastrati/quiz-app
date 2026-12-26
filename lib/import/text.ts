@@ -14,7 +14,8 @@ import { MAX_OPTIONS, MIN_OPTIONS, TRUE_FALSE_OPTIONS, type QuestionDraft } from
  * The correct answer is marked with a leading "*" (or "+", a trailing "*",
  * "✓", or "(e saktë)"), or named on a line such as "Përgjigja: b".
  * Extra markers anywhere in the block: [të gjitha] (players must pick every
- * correct answer), [x2] (double points), [sondazh] (a poll, no correct answer).
+ * correct answer), [x2] (double points), [sondazh] (a poll, no correct answer),
+ * [rendit] (students put the answers in order; they are written in the right order).
  * A block with only "E vërtetë" / "E gabuar" answers, or with no answers and
  * "Përgjigja: E vërtetë", becomes a true/false question. With no answers and
  * any other "Përgjigja: Prishtina; Prishtinë" students write the answer.
@@ -78,6 +79,7 @@ export function parseQuestionsText(text: string): TextImportResult {
     selectAll = take(/\[\s*(?:të gjitha|te gjitha|all)\s*\]/gi);
     double = take(/\[\s*x2\s*\]/gi);
     poll = take(/\[\s*(?:sondazh|poll)\s*\]/gi);
+    const ordering = take(/\[\s*(?:rendit(?:je)?|radhit(?:je)?|order)\s*\]/gi);
     if (!lines.length) return;
 
     const questionText = lines[0].replace(QUESTION_PREFIX, "").trim();
@@ -116,7 +118,7 @@ export function parseQuestionsText(text: string): TextImportResult {
     // True / false.
     const tfOptions = options.length === 2 && options.some(isTrue) && options.some(isFalse);
     const tfAnswerOnly = options.length === 0 && answerSpec !== null && (isTrue(answerSpec) || isFalse(answerSpec));
-    if (!poll && (tfOptions || tfAnswerOnly)) {
+    if (!poll && !ordering && (tfOptions || tfAnswerOnly)) {
       const q = emptyQuestion("true_false");
       q.text = questionText;
       q.options = [...TRUE_FALSE_OPTIONS];
@@ -143,7 +145,7 @@ export function parseQuestionsText(text: string): TextImportResult {
 
     // Only "Përgjigja: …": students write it themselves.
     const accepted = options.length === 0 && answerSpec !== null ? uniqueAnswers(answerSpec.split(/[;|]/)).slice(0, MAX_OPTIONS) : [];
-    if (!poll && accepted.length) {
+    if (!poll && !ordering && accepted.length) {
       const q = emptyQuestion("short_answer");
       q.text = questionText;
       q.options = accepted;
@@ -161,11 +163,16 @@ export function parseQuestionsText(text: string): TextImportResult {
       return;
     }
 
-    const q = emptyQuestion(poll ? "poll" : "multiple_choice");
+    const q = emptyQuestion(poll ? "poll" : ordering ? "ordering" : "multiple_choice");
     q.text = questionText;
     q.options = options;
     if (poll) {
       q.points = 0;
+      questions.push(q);
+      return;
+    }
+    if (ordering) {
+      if (double) q.points = 2;
       questions.push(q);
       return;
     }
@@ -197,4 +204,9 @@ Hëna
 *Venusi
 
 4. Si quhet kryeqyteti i Kosovës?
-Përgjigja: Prishtina; Prishtinë`;
+Përgjigja: Prishtina; Prishtinë
+
+5. Rendit planetët nga më i afërti me Diellin. [rendit]
+Merkuri
+Venusi
+Toka`;

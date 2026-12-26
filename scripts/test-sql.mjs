@@ -797,6 +797,53 @@ if (files.some((f) => f.startsWith("0015"))) {
   r = await as(null, "select player_review($1,$2) as v", [h.player_id, h.token]); ok("then the review opens", r.rows?.[0]?.v[0].answer_text === "gabim", r);
 }
 
+// ---------- Ordering and second vote (0018) ----------
+if (files.some((f) => f.startsWith("0018"))) {
+  const steps = ["x = 5", "if x > 3:", "    print(x)", "    x = 0"];
+  r = await as(A, "select save_quiz(null, 'Radha', '', $1::jsonb) as id", [JSON.stringify([
+    { question_text: "Rendit kodin", question_type: "ordering", options: steps, correct_answers: steps },
+    { question_text: "2+2?", question_type: "multiple_choice", options: ["3", "4", "5"], correct_answer: "4" },
+    { question_text: "Shkruaj", question_type: "short_answer", options: ["po"], correct_answer: "po" },
+  ])]);
+  const oq = r.rows?.[0]?.id; ok("ordering question saved in order", !!oq, r);
+  ok("all options are its solution", JSON.stringify((await as(A, "select correct_answers c from questions where quiz_id=$1 and position=0", [oq])).rows[0].c) === JSON.stringify(steps));
+  const g = (await as(A, "select host_create_game($1) as id", [oq])).rows[0].id;
+  let snap = async (id = g) => (await as(A, "select questions q, code from live_games where id=$1", [id])).rows[0];
+  let s0 = await snap(); ok("a game mixes the options", JSON.stringify(s0.q[0].options) !== JSON.stringify(steps) && [...s0.q[0].options].sort().join() === [...steps].sort().join() && s0.q[1].options.join() === "3,4,5", s0.q[0]);
+  const join = async (n) => (await as(null, "select join_game($1,$2) as j", [s0.code, n])).rows[0].j;
+  const p1 = await join("Ana"), p2 = await join("Ben");
+  const state = async (p) => (await as(null, "select player_state($1,$2) as s", [p.player_id, p.token])).rows[0].s;
+  const send = (p, i, list) => as(null, "select submit_answer($1,$2,$3,null,$4) as a", [p.player_id, p.token, i, list]);
+  await as(A, "select host_next($1,-1)", [g]); await skipLead(g);
+  let ps = await state(p1); ok("phones get no hint of the order", ps.question.type === "ordering" && !("correct_indexes" in ps) && ps.revote === false && JSON.stringify(ps.question.options) === JSON.stringify(s0.q[0].options), ps);
+  const right = steps.map((x) => s0.q[0].options.indexOf(x));
+  ok("incomplete or repeated order refused", !!(await send(p1, 0, right.slice(1))).error && !!(await send(p1, 0, [0, 0, 1, 2])).error && !!(await send(p1, 0, [0, 1, 2, 9])).error);
+  await send(p1, 0, right); await send(p2, 0, [...right].reverse());
+  await as(A, "select host_reveal($1,0)", [g]);
+  ps = await state(p1); ok("right order scores", ps.my_answer.is_correct === true && ps.score > 0 && ps.correct_indexes.join() === right.join() && ps.streak === 1, ps);
+  const before = ps.score; ps = await state(p2); ok("wrong order does not, and is kept as given", ps.my_answer.is_correct === false && ps.my_answer.option_indexes.join() === [...right].reverse().join(), ps);
+  ok("no second vote after the answer is shown", !(await as(A, "select host_revote($1,0)", [g])).error && !(await snap()).q[0].first_votes);
+
+  await as(A, "select host_next($1,0)", [g]); await skipLead(g);
+  await send(p1, 1, [0]); await send(p2, 1, [1]);
+  ok("only the host reopens a question", !!(await as(B, "select host_revote($1,1)", [g])).error && !!(await as(null, "select host_revote($1,1)", [g])).error);
+  r = await as(A, "select host_revote($1,1)", [g]); s0 = await snap();
+  ok("first votes kept as numbers", !r.error && JSON.stringify(s0.q[1].first_votes) === JSON.stringify({ right: 1, counts: [1, 1, 0], answered: 2 }), s0.q[1].first_votes ?? r);
+  const row = async (p) => (await as(A, "select score, streak from live_players where id=$1", [p.player_id])).rows[0];
+  ok("points and streaks are put back", (await row(p1)).score === before && (await row(p1)).streak === 1 && (await row(p2)).score === 0 && (await row(p2)).streak === 0, [await row(p1), await row(p2)]);
+  ps = await state(p1); ok("phones may answer again, without the numbers", ps.revote === true && ps.my_answer === null && !JSON.stringify(ps).includes("first_votes"), ps);
+  await skipLead(g); await send(p1, 1, [1]); await as(A, "select host_revote($1,1)", [g]);
+  ok("only one second vote", (await as(A, "select count(*)::int c from live_answers where game_id=$1 and question_index=1", [g])).rows[0].c === 1);
+  await as(A, "select host_reveal($1,1)", [g]); ps = await state(p1); ok("the second answer counts", ps.my_answer.is_correct && ps.streak === 2 && ps.score > before, ps);
+  await as(A, "select host_next($1,1)", [g]); await skipLead(g);
+  ok("not for written answers", /answered twice/.test((await as(A, "select host_revote($1,2)", [g])).error ?? ""));
+  await as(A, "select host_end_game($1)", [g]);
+  r = (await as(A, "select host_game_report($1) as r", [g])).rows[0].r; ok("report has the first votes", r.questions[1].first_votes.right === 1 && r.questions[0].first_votes === null, r.questions);
+  const ch = (await as(A, "select host_create_game($1, 20, 'challenge', null, true, true) as id", [oq])).rows[0].id;
+  ok("homework mixes the options too", (await snap(ch)).q.filter((q) => q.type === "ordering").every((q) => JSON.stringify(q.options) !== JSON.stringify(q.corrects)));
+  await as(A, "select host_end_game($1)", [ch]);
+}
+
 // ---------- Classes (0016) ----------
 if (files.some((f) => f.startsWith("0016"))) {
   const save = (uid, id, name, list) => as(uid, "select save_class($1,$2,$3::jsonb) as id", [id, name, JSON.stringify(list)]);

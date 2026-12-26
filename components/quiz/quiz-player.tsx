@@ -11,6 +11,7 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { isSelectAll, scoreAttempt, storeAttempt, type PlayableQuestion } from "@/lib/attempt";
 import { createClient } from "@/lib/supabase/client";
+import { OrderPicker, toggleOrder } from "./order-picker";
 import { MAX_WRITTEN } from "@/lib/written";
 
 
@@ -20,6 +21,12 @@ interface Props {
   title: string;
   userId: string;
   questions: PlayableQuestion[];
+}
+
+/** An ordering question is answered once every option has its place. */
+function answeredQuestion(q: PlayableQuestion, picked: number[], text: string) {
+  if (q.question_type === "short_answer") return text.trim() !== "";
+  return q.question_type === "ordering" ? picked.length === q.options.length : picked.length > 0;
 }
 
 export function QuizPlayer({ quizId, title, userId, questions }: Props) {
@@ -35,7 +42,8 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
   const picked = answers[index];
   const multi = isSelectAll(question);
   const written = question.question_type === "short_answer";
-  const has = (i: number) => (questions[i].question_type === "short_answer" ? texts[i].trim() !== "" : answers[i].length > 0);
+  const ordering = question.question_type === "ordering";
+  const has = (i: number) => answeredQuestion(questions[i], answers[i], texts[i]);
   const answered = has(index);
   const isLast = index === total - 1;
   const answeredCount = questions.filter((_, i) => has(i)).length;
@@ -46,16 +54,17 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
       setAnswers((prev) =>
         prev.map((a, i) => {
           if (i !== index) return a;
+          if (ordering) return toggleOrder(a, optionIndex);
           if (!multi) return [optionIndex];
           return a.includes(optionIndex) ? a.filter((x) => x !== optionIndex) : [...a, optionIndex].sort((x, y) => x - y);
         }),
       );
     },
-    [index, multi],
+    [index, multi, ordering],
   );
 
   const submit = useCallback(async () => {
-    const firstUnanswered = questions.findIndex((q, i) => (q.question_type === "short_answer" ? !texts[i].trim() : answers[i].length === 0));
+    const firstUnanswered = questions.findIndex((q, i) => !answeredQuestion(q, answers[i], texts[i]));
     if (firstUnanswered >= 0) {
       setError(`Përgjigju pyetjes ${firstUnanswered + 1} përpara se ta dorëzosh.`);
       setIndex(firstUnanswered);
@@ -150,6 +159,8 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
               ? "Sondazh: zgjidh mendimin tënd"
               : written
                 ? "Shkruaj përgjigjen"
+                : ordering
+                  ? "Kliko përgjigjet me radhë, nga e para te e fundit"
               : multi
                 ? "Zgjidh të gjitha përgjigjet e sakta"
                 : "Zgjidh përgjigjen"}
@@ -186,6 +197,10 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
             aria-label="Përgjigja jote"
             className="mt-6 h-16 w-full rounded-2xl border-2 border-border bg-surface-2 px-5 font-display text-2xl font-semibold focus:border-indigo-500 focus:bg-surface focus:outline-none focus:ring-4 focus:ring-indigo-500/15"
           />
+        ) : ordering ? (
+          <div className="mt-6">
+            <OrderPicker options={question.options} order={picked} onToggle={select} disabled={submitting} />
+          </div>
         ) : (
         <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-2" role={multi ? "group" : "radiogroup"} aria-label="Përgjigjet">
           {question.options.map((option, i) => {
@@ -251,7 +266,7 @@ export function QuizPlayer({ quizId, title, userId, questions }: Props) {
       <p className="mt-4 hidden text-center text-[13px] text-muted sm:block">
         {written
           ? "Këshillë: shkronjat e mëdha dhe ë/ç nuk ndikojnë. Shtyp Enter për të vazhduar."
-          : `Këshillë: shtyp 1–${question.options.length} për të ${multi ? "shënuar përgjigjet" : "zgjedhur"} dhe Enter për të vazhduar.`}
+          : `Këshillë: shtyp 1–${question.options.length} për të ${ordering ? "vendosur radhën" : multi ? "shënuar përgjigjet" : "zgjedhur"} dhe Enter për të vazhduar.`}
       </p>
     </div>
   );

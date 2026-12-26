@@ -7,6 +7,7 @@ import { ANSWER_STYLES, AnswerIcon, optionLabel } from "@/lib/answers";
 import { cn } from "@/lib/cn";
 import { MAX_WRITTEN, matchesWritten } from "@/lib/written";
 import { Explanation } from "./explanation";
+import { OrderPicker, OrderResult, toggleOrder } from "./order-picker";
 import { QuestionText } from "./question-text";
 
 export interface PracticeQuestion {
@@ -14,7 +15,9 @@ export interface PracticeQuestion {
   written: boolean;
   /** Options, or the accepted answers of a written question. */
   options: string[];
-  /** Indexes of the right options. */
+  /** The options have to be put in order. */
+  ordering?: boolean;
+  /** Indexes of the right options (ordering: in the right order). */
   correct: number[];
   /** Every right option has to be picked. */
   selectAll: boolean;
@@ -65,14 +68,16 @@ export function PracticeMistakes({ questions, className }: { questions: Practice
   }
 
   const q = questions[queue[0]];
-  const answered = q.written ? text.trim() !== "" : picks.length > 0;
+  const answered = q.written ? text.trim() !== "" : q.ordering ? picks.length === q.options.length : picks.length > 0;
 
   function check(selected: number[] = picks) {
     if (checked !== null) return;
     setChecked(
       q.written
         ? matchesWritten(text, q.options)
-        : q.selectAll
+        : q.ordering
+          ? q.correct.every((option, place) => selected[place] === option)
+          : q.selectAll
           ? selected.length === q.correct.length && q.correct.every((i) => selected.includes(i))
           : q.correct.includes(selected[0]),
     );
@@ -97,6 +102,7 @@ export function PracticeMistakes({ questions, className }: { questions: Practice
         <QuestionText text={q.text} />
       </p>
       {q.selectAll && <p className="mt-1 text-[14px] font-bold text-ink/60">Zgjidh të gjitha përgjigjet e sakta</p>}
+      {q.ordering && <p className="mt-1 text-[14px] font-bold text-ink/60">Prek përgjigjet me radhë, nga e para te e fundit</p>}
       {q.imageUrl && (
         // eslint-disable-next-line @next/next/no-img-element
         <img src={q.imageUrl} alt="" referrerPolicy="no-referrer" className="mt-3 max-h-48 w-full rounded-2xl object-contain" />
@@ -122,6 +128,12 @@ export function PracticeMistakes({ questions, className }: { questions: Practice
             aria-label="Përgjigja jote"
             className="h-14 w-full rounded-2xl border-2 border-ink/20 bg-white px-4 font-display text-xl font-semibold focus:border-indigo-500 focus:outline-none"
           />
+        ) : q.ordering ? (
+          checked === null ? (
+            <OrderPicker options={q.options} order={picks} onToggle={(i) => setPicks((p) => toggleOrder(p, i))} />
+          ) : (
+            <OrderResult correct={q.correct.map((i) => q.options[i])} mine={picks.map((i) => q.options[i])} />
+          )
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             {q.options.map((option, i) => {
@@ -171,7 +183,7 @@ export function PracticeMistakes({ questions, className }: { questions: Practice
               Vazhdo <ArrowRight className="h-4 w-4" aria-hidden />
             </Button>
           ) : (
-            (q.written || q.selectAll) && (
+            (q.written || q.selectAll || q.ordering) && (
               <Button type="submit" disabled={!answered}>
                 Kontrollo
               </Button>

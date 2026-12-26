@@ -50,7 +50,7 @@ export function rowsToDraft(
       .map((q) => {
         let options = Array.isArray(q.options) ? q.options.map(String) : [];
         const answers =
-          q.question_type === "poll" ? [] : Array.isArray(q.correct_answers) && q.correct_answers.length ? q.correct_answers : [q.correct_answer ?? ""];
+          q.question_type === "poll" || q.question_type === "ordering" ? [] : Array.isArray(q.correct_answers) && q.correct_answers.length ? q.correct_answers : [q.correct_answer ?? ""];
         let correct = options.map((o, i) => (answers.includes(o) ? i : -1)).filter((i) => i >= 0);
         // True/false questions are always shown with the Albanian labels.
         if (q.question_type === "true_false" && options.length === 2) {
@@ -78,7 +78,7 @@ export function rowsToDraft(
   };
 }
 
-/** Switch a question between multiple choice, true/false, written answer and poll. */
+/** Switch a question to another type, keeping what still makes sense. */
 export function changeQuestionType(q: QuestionDraft, type: QuestionType): QuestionDraft {
   if (q.type === type) return q;
   // Polls give no points; coming back from a poll restores normal points.
@@ -96,7 +96,7 @@ export function changeQuestionType(q: QuestionDraft, type: QuestionType): Questi
     q = { ...q, type: "multiple_choice", options, correct: accepted.map((_, i) => i) };
     if (type === "multiple_choice") return { ...q, points };
   }
-  if (type === "poll") {
+  if (type === "poll" || type === "ordering") {
     const options = fromTrueFalse ? ["", "", "", ""] : q.options;
     return { ...q, type, options, correct: [], selectAll: false, points };
   }
@@ -115,7 +115,7 @@ export function changeQuestionType(q: QuestionDraft, type: QuestionType): Questi
  * correct answer; multiple choice questions can have several.
  */
 export function toggleCorrect(q: QuestionDraft, index: number): QuestionDraft {
-  if (q.type === "poll" || q.type === "short_answer") return q;
+  if (q.type === "poll" || q.type === "short_answer" || q.type === "ordering") return q;
   if (q.type === "true_false") return { ...q, correct: [index] };
   const correct = q.correct.includes(index) ? q.correct.filter((i) => i !== index) : [...q.correct, index].sort((a, b) => a - b);
   return { ...q, correct, selectAll: correct.length > 1 && q.selectAll };
@@ -160,7 +160,8 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
         errs.push(`Duhen ${MIN_OPTIONS}–${MAX_OPTIONS} përgjigje.`);
       }
       if (q.options.some((o) => !o.trim())) errs.push("Plotëso të gjitha përgjigjet.");
-      const normalized = q.options.map((o) => o.trim().toLowerCase()).filter(Boolean);
+      // The steps of an ordering question may differ only in their indentation (code).
+      const normalized = q.options.filter((o) => o.trim()).map((o) => (q.type === "ordering" ? o.trimEnd() : o.trim().toLowerCase()));
       if (new Set(normalized).size !== normalized.length) errs.push("Përgjigjet duhet të jenë të ndryshme.");
     }
 
@@ -169,8 +170,9 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
     if (q.timeLimit !== null && (q.timeLimit < 5 || q.timeLimit > 240)) errs.push("Koha duhet të jetë 5–240 sekonda.");
     if (q.explanation.trim().length > MAX_EXPLANATION) errs.push(`Shpjegimi mund të ketë deri në ${MAX_EXPLANATION} shkronja.`);
 
-    if (q.type === "poll" || q.type === "short_answer") {
-      // A poll has no correct answer; every answer of a written question is.
+    if (q.type === "poll" || q.type === "short_answer" || q.type === "ordering") {
+      // A poll has no correct answer; every answer of a written question is;
+      // an ordering question is written in the right order.
     } else if (q.correct.length === 0 || q.correct.some((i) => i < 0 || i >= q.options.length)) {
       errs.push("Shëno përgjigjen e saktë.");
     } else if (q.type === "true_false" && q.correct.length > 1) {
@@ -192,9 +194,9 @@ export function validateDraft(draft: QuizDraft): ValidationResult {
 export function draftToPayload(draft: QuizDraft): QuestionPayload[] {
   return draft.questions.map((q) => {
     const written = q.type === "short_answer";
-    const options = written ? uniqueAnswers(q.options) : q.options.map((o) => o.trim());
+    const options = written ? uniqueAnswers(q.options) : q.options.map((o) => (q.type === "ordering" ? o.trimEnd() : o.trim()));
     const poll = q.type === "poll";
-    const correct = poll ? [] : written ? options : [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
+    const correct = poll ? [] : written || q.type === "ordering" ? options : [...new Set(q.correct)].sort((a, b) => a - b).map((i) => options[i]);
     return {
       question_text: q.text.trim(),
       question_type: q.type,

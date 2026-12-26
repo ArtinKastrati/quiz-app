@@ -4,7 +4,7 @@ import * as XLSX from "xlsx";
 import { importCsv, importJson, importXlsx, ImportError } from "../lib/import";
 import Papa from "papaparse";
 import { quizToJson, quizToRows } from "../lib/export";
-import { draftToPayload, validateDraft } from "../lib/quiz";
+import { draftToPayload, rowsToDraft, validateDraft } from "../lib/quiz";
 import { parseQuestionsText, TEXT_IMPORT_EXAMPLE } from "../lib/import/text";
 import { computeAwards, liveBadges } from "../lib/awards";
 import { AVATARS, AVATAR_NAMES, FIRST_AVATARS } from "../lib/avatars";
@@ -12,13 +12,13 @@ import { SPECIES } from "../components/avatar/species";
 import { BACKGROUNDS, ITEMS, SLOTS, canWear, drawGift, earnsGift, encodeLook, itemKey, parseLook, plainLook, randomLook, rareItems } from "../lib/outfits";
 import { answerKey, groupWritten, matchesWritten } from "../lib/written";
 import { DEFAULT_LIMITS, gradeFor, limitsOk } from "../lib/grades";
-import { hardQuestions, reportTables, snapshotToPayload, type GameReport } from "../lib/report";
+import { hardQuestions, questionStats, reportTables, snapshotToPayload, type GameReport } from "../lib/report";
 import { buildGradebook, gradebookBetween, gradebookTable, parseNames, parsePoints, type GradebookData } from "../lib/gradebook";
-import { makeVersion } from "../lib/versions";
+import { makeVersion, mixedOrder } from "../lib/versions";
 import { scoreAttempt } from "../lib/attempt";
 import { changeQuestionType, emptyQuestion } from "../lib/quiz";
 import { friendlyError } from "../lib/errors";
-import type { LiveQuestion } from "../lib/live";
+import { correctIndexes, type LiveQuestion } from "../lib/live";
 import type { QuestionRow } from "../lib/types";
 import { festiveGreeting, isFestiveSeason, newYear } from "../lib/season";
 
@@ -267,7 +267,7 @@ console.log("XLSX");
   console.log("Text paste");
   {
     const ex = parseQuestionsText(TEXT_IMPORT_EXAMPLE);
-    check("example: 4 questions, no errors", ex.questions.length === 4 && ex.questions[3].type === "short_answer" && ex.questions[3].options.join() === "Prishtina,Prishtinë" && ex.errors.length === 0, ex);
+    check("example: 5 questions, no errors", ex.questions.length === 5 && ex.questions[4].type === "ordering" && ex.questions[4].options.join() === "Merkuri,Venusi,Toka" && ex.questions[3].type === "short_answer" && ex.questions[3].options.join() === "Prishtina,Prishtinë" && ex.errors.length === 0, ex);
     check("example q1 options + correct", ex.questions[0].text === "Cili planet quhet Planeti i Kuq?" && ex.questions[0].options.join("|") === "Venusi|Marsi|Jupiteri" && ex.questions[0].correct.join() === "1", ex.questions[0]);
     check("example q2 true/false from answer line", ex.questions[1].type === "true_false" && ex.questions[1].correct.join() === "0", ex.questions[1]);
     check("example q3 pick all", ex.questions[2].correct.join() === "0,2" && ex.questions[2].selectAll === true, ex.questions[2]);
@@ -343,6 +343,47 @@ Përgjigja: a, c`);
     check("switching keeps the right answer", written.options.join() === "B" && again.options[0] === "B" && again.correct.join() === "0" && again.options.length === 4, [written, again]);
     check("switching to true/false", changeQuestionType(written, "true_false").options.length === 2);
     check("missing migration is explained", /0015/.test(friendlyError({ message: 'new row for relation "questions" violates check constraint "questions_question_type_check"' }, "x")) && /0015/.test(friendlyError({ message: "Could not find the function public.host_set_test_mode(p_enabled, p_game_id) in the schema cache" }, "x")));
+  }
+
+  console.log("Ordering questions");
+  {
+    const steps = ["x = 5", "if x > 3:", "    x = 0", "x = 0"];
+    const q = { ...emptyQuestion("ordering"), text: "Rendit", options: [...steps] };
+    const draft = { title: "T", description: "", questions: [q] };
+    check("valid, and steps may differ by indentation", validateDraft(draft).valid, validateDraft(draft));
+    check("the same step twice is refused", !validateDraft({ ...draft, questions: [{ ...q, options: ["a", "a "] }] }).valid);
+    const payload = draftToPayload(draft);
+    check("saved in the right order with indentation", payload[0].correct_answers.join("|") === steps.join("|") && payload[0].options.join("|") === steps.join("|") && !payload[0].select_all, payload);
+    const json = importJson(JSON.stringify(quizToJson(draft)), "a.json");
+    check("json there and back", json.draft.questions[0].type === "ordering" && json.draft.questions[0].options.join("|") === steps.join("|") && json.warnings.length === 0, json);
+    const csv = importCsv("question,type,option_1,option_2,option_3,correct_answer\nRendit,renditje,dy,tre,nje,C;A;B\nRendit,ordering,a,b,c,\nRendit,ordering,,,,x;y;z", "a.csv");
+    check("csv: listed order, or the order the answer names", csv.draft.questions.map((x) => x.options.join("")).join() === "njedytre,abc,xyz" && csv.warnings.length === 0, [csv.draft.questions, csv.warnings]);
+    const row = { ...payload[0], id: "1", position: 0, options: [2, 0, 3, 1].map((i) => steps[i]) } as unknown as QuestionRow;
+    check("solo: right and wrong order", scoreAttempt("q", [row], [[1, 3, 0, 2]]).score === 1 && scoreAttempt("q", [row], [[0, 1, 2, 3]]).score === 0 && scoreAttempt("q", [row], [[1, 3, 0]]).score === 0);
+    let mixed = true;
+    for (let i = 0; i < 200; i++) {
+      const o = mixedOrder(2 + (i % 5), `s${i}`);
+      mixed &&= o.some((x, n) => x !== n) && [...o].sort().every((x, n) => x === n);
+    }
+    check("mixing never gives the answer away", mixed);
+    const printed = [0, 1, 2, 3].map((v) => makeVersion(draft, v).questions[0]);
+    check("printed versions are mixed and the key fits", printed.every((p) => p.options.join("|") !== steps.join("|") && p.correct.map((i) => p.options[i]).join("|") === steps.join("|")), printed);
+    const back = rowsToDraft({ title: "T", description: "" }, [{ ...payload[0], id: "1", position: 0 } as unknown as QuestionRow]);
+    check("opens in the editor in the right order", back.questions[0].options.join("|") === steps.join("|") && back.questions[0].correct.length === 0);
+    const mc = changeQuestionType(q, "multiple_choice");
+    check("switching type keeps the options", mc.options.join("|") === steps.join("|") && mc.correct.length === 0 && changeQuestionType(mc, "ordering").options.length === 4);
+    const live = { text: "Rendit", type: "ordering", options: ["b", "c", "a"], corrects: ["a", "b", "c"], points: 1 } as unknown as LiveQuestion;
+    check("live: the right order as indexes", correctIndexes(live).join() === "2,0,1");
+    check("revision quiz is back in order", snapshotToPayload([live], [0])[0].options.join() === "a,b,c");
+    const report = {
+      game: { questions_played: 1 },
+      questions: [{ index: 0, text: "Rendit", type: "ordering", options: ["b", "c", "a"], correct: "a", corrects: ["a", "b", "c"], select_all: false }],
+      players: [{ id: "p", nickname: "Ana", score: 0, rank: 1, correct: 0, answered: 1, avg_ms: 1 }],
+      answers: [{ player_id: "p", question_index: 0, option_index: 2, option_indexes: [2, 1, 0], is_correct: false, points: 0, response_ms: 1 }],
+    } as unknown as GameReport;
+    check("report: right items per place", questionStats(report)[0].inPlace.join() === "1,0,0", questionStats(report));
+    check("report export shows both orders", JSON.stringify(reportTables(report)).includes("a → b → c") && JSON.stringify(reportTables(report)).includes("3. a → 2. c → 1. b"));
+    check("missing 0018 is explained", /0018/.test(friendlyError({ message: "Could not find the function public.host_revote(p_game_id, p_index) in the schema cache" }, "x")));
   }
 
   console.log("Grades and revision");

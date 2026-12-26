@@ -29,6 +29,7 @@ import { earnsGift, parseLook, saveLook } from "@/lib/outfits";
 import { liveBadges } from "@/lib/awards";
 import { ConnectionNotice, useConnection } from "./connection-notice";
 import { useWakeLock } from "./use-wake-lock";
+import { OrderPicker, OrderResult, toggleOrder } from "@/components/quiz/order-picker";
 import { MAX_WRITTEN } from "@/lib/written";
 
 function Shell({ children, state, screen, lost = false }: { children: React.ReactNode; state?: PlayerState | null; screen?: string; lost?: boolean }) {
@@ -125,7 +126,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   }, [refresh]);
 
   // Clear per-question messages when the question changes.
-  const questionKey = state ? `${state.status}:${state.current_index}` : "";
+  const questionKey = state ? `${state.status}:${state.current_index}${state.revote ? ":2" : ""}` : "";
   useEffect(() => {
     setNotice(null);
     setSubmitting(null);
@@ -143,7 +144,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   // A double-points question shakes the phone as the "×2" lands.
   const doubleBuzzed = useRef("");
   useEffect(() => {
-    if (!state || state.status !== "question" || state.question?.points !== 2 || state.question?.type === "poll" || state.test_mode) return;
+    if (!state || state.status !== "question" || state.question?.points !== 2 || state.question?.type === "poll" || state.test_mode || state.revote) return;
     if (doubleBuzzed.current === questionKey) return;
     doubleBuzzed.current = questionKey;
     window.setTimeout(() => buzz([60, 40, 60, 40, 220]), 550);
@@ -442,6 +443,11 @@ export function PlayerGame({ gameId }: { gameId: string }) {
 
   const q = state.question!;
   const mine = state.my_answer;
+  const ordering = q.type === "ordering";
+  // After the reveal: the right order next to the student's own.
+  const orderResult = ordering && state.correct_indexes?.length ? (
+    <OrderResult correct={state.correct_indexes.map((i) => q.options[i])} mine={mine?.option_indexes?.map((i) => q.options[i])} className="mt-4" />
+  ) : null;
   const header = (
     <div className="mb-4 flex items-center justify-between">
       <span className="rounded-full bg-white/10 px-3 py-1 font-display font-semibold text-white/85">
@@ -482,7 +488,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                   {right ? "E saktë" : mine ? "E gabuar" : "Pa përgjigje"}
                 </p>
                 {!right && mine?.text && <p className="mt-3 text-lg">Shkruajte: <span className="font-bold">{mine.text}</span></p>}
-                {!right && solution.length > 0 && (
+                {!right && orderResult}
+                {!right && !ordering && solution.length > 0 && (
                   <p className="mt-2 text-lg">
                     Përgjigja e saktë: <span className="font-bold">{solution.join(q.type === "short_answer" ? " / " : ", ")}</span>
                   </p>
@@ -604,7 +611,8 @@ export function PlayerGame({ gameId }: { gameId: string }) {
                 Shkruajte: <span className="font-bold">{mine.text}</span>
               </p>
             )}
-            {!correct && correctText && (
+            {!correct && orderResult}
+            {!correct && !ordering && correctText && (
               <p className="mt-2 text-lg opacity-90">
                 {correctList.length > 1 && q.type !== "short_answer" ? "Përgjigjet e sakta" : "Përgjigja e saktë"}: <span className="font-bold">{correctText}</span>
               </p>
@@ -652,7 +660,7 @@ export function PlayerGame({ gameId }: { gameId: string }) {
   }
 
   // ---------------- Get ready ----------------
-  if (!mine && (!ready || leadIn > 0) && q.points === 2 && q.type !== "poll" && !test) {
+  if (!mine && (!ready || leadIn > 0) && q.points === 2 && q.type !== "poll" && !test && !state.revote) {
     return (
       <Shell state={state} lost={lost} screen={`ready-${state.current_index}`}>
         {header}
@@ -690,14 +698,14 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         {header}
         <Centered>
           {state.avatar && !test && <Animal avatar={state.avatar} view="body" mood="happy" className="mb-3 h-32 w-24 animate-pop-in" />}
-          <p className="font-display text-2xl font-semibold text-lime-300">Bëhu gati!</p>
+          <p className="font-display text-2xl font-semibold text-lime-300">{state.revote ? "Votoni përsëri!" : "Bëhu gati!"}</p>
           {state.current_index + 1 === state.total_questions && state.total_questions > 1 && (
             <p className="mt-2 rounded-full bg-[#ff6145] px-4 py-1 font-display text-lg font-bold text-white">Pyetja e fundit!</p>
           )}
           {q.type === "poll" ? (
             <p className="mt-3 -rotate-2 rounded-full bg-amber-300 px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Sondazh: thuaj mendimin tënd</p>
           ) : (
-            q.points === 2 && (
+            q.points === 2 && !state.revote && (
               <p className="mt-3 -rotate-2 rounded-full bg-[#ffbf1f] px-4 py-1 font-display text-lg font-bold text-[#2a1800]">Pikë të dyfishta!</p>
             )
           )}
@@ -785,7 +793,15 @@ export function PlayerGame({ gameId }: { gameId: string }) {
           Zgjidh të gjitha përgjigjet e sakta
         </p>
       )}
-      {q.type === "short_answer" ? (
+      {state.revote && (
+        <p className="mt-4 self-center rounded-full bg-amber-300 px-4 py-1 text-center font-display font-bold text-[#2a1800]">Votimi i dytë: ky vlen</p>
+      )}
+      {ordering ? (
+        <div className="mt-4">
+          <p className="mb-3 text-center font-display font-bold text-white">Preki me radhë, nga e para te e fundit</p>
+          <OrderPicker options={q.options} order={picks} onToggle={(i) => setPicks((p) => toggleOrder(p, i))} disabled={submitting !== null} />
+        </div>
+      ) : q.type === "short_answer" ? (
         <form
           className="mt-5"
           onSubmit={(e) => {
@@ -857,17 +873,17 @@ export function PlayerGame({ gameId }: { gameId: string }) {
         })}
       </div>
       )}
-      {q.select_all && (
+      {(q.select_all || ordering) && (
         <Button
           variant="accent"
           size="lg"
           className="mt-4 h-14 w-full text-xl"
           onClick={() => answer(picks)}
-          disabled={picks.length === 0}
+          disabled={ordering ? picks.length < q.options.length : picks.length === 0}
           loading={submitting === -1}
         >
           {submitting !== -1 && <Send className="h-5 w-5" aria-hidden />}
-          {picks.length === 0 ? "Zgjidh përgjigjet" : `Dërgo (${picks.length})`}
+          {ordering ? (picks.length < q.options.length ? `Vendosur ${picks.length} nga ${q.options.length}` : "Dërgo") : picks.length === 0 ? "Zgjidh përgjigjet" : `Dërgo (${picks.length})`}
         </Button>
       )}
     </Shell>

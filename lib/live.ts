@@ -9,7 +9,7 @@ export type GameMode = "live" | "challenge";
 
 export interface LiveQuestion {
   text: string;
-  type: "multiple_choice" | "true_false" | "poll" | "short_answer";
+  type: "multiple_choice" | "true_false" | "poll" | "short_answer" | "ordering";
   options: string[];
   correct?: string;
   /** Every correct option (snapshots from older games only have `correct`). */
@@ -21,6 +21,15 @@ export interface LiveQuestion {
   image_url?: string | null;
   /** Why the answer is right (migration 0011). */
   explanation?: string | null;
+  /** How the class answered before talking it over and voting again (migration 0018). */
+  first_votes?: FirstVotes | null;
+}
+
+export interface FirstVotes {
+  answered: number;
+  right: number;
+  /** Votes per option. */
+  counts: number[];
 }
 
 export { HOST_GAME_COLUMNS } from "./live-columns";
@@ -30,10 +39,11 @@ export function questionLimit(game: { time_limit: number; questions: LiveQuestio
   return game.questions[index]?.time_limit ?? game.time_limit;
 }
 
-/** Indexes of the correct options of a game question. */
+/** Indexes of the correct options of a game question (of an ordering question: in the right order). */
 export function correctIndexes(q: LiveQuestion | undefined | null): number[] {
   if (!q) return [];
   const answers = q.corrects?.length ? q.corrects : q.correct !== undefined ? [q.correct] : [];
+  if (q.type === "ordering") return answers.map((a) => q.options.indexOf(a)).filter((i) => i >= 0);
   return q.options.map((o, i) => (answers.includes(o) ? i : -1)).filter((i) => i >= 0);
 }
 
@@ -91,6 +101,8 @@ export interface LiveAnswer {
   points: number;
   /** What the player typed (migration 0015). */
   answer_text?: string | null;
+  /** The player's streak before this answer (migration 0018). */
+  streak_before?: number | null;
 }
 
 /** Result of the player_state() database function. */
@@ -122,6 +134,8 @@ export interface PlayerState {
     /** Players pick every correct answer and then send. */
     select_all?: boolean;
   };
+  /** The class talked it over and answers this question again (migration 0018). */
+  revote?: boolean;
   /** After the reveal: why the answer is right (migration 0011). */
   explanation?: string | null;
   /** The animal the player picked (migration 0011). */
