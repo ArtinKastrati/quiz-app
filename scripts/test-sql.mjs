@@ -797,5 +797,55 @@ if (files.some((f) => f.startsWith("0015"))) {
   r = await as(null, "select player_review($1,$2) as v", [h.player_id, h.token]); ok("then the review opens", r.rows?.[0]?.v[0].answer_text === "gabim", r);
 }
 
+// ---------- Classes (0016) ----------
+if (files.some((f) => f.startsWith("0016"))) {
+  const save = (uid, id, name, list) => as(uid, "select save_class($1,$2,$3::jsonb) as id", [id, name, JSON.stringify(list)]);
+  r = await save(A, null, "7/2", [{ name: " Ana   Krasniqi " }, { name: "Beni Hoxha" }, { name: "Arbnora Krasniqi-Berisha" }, { name: "" }]);
+  const cls = r.rows?.[0]?.id; ok("class saved", !!cls, r);
+  const students = async () => (await as(A, "select id, name from class_students where class_id=$1 order by name", [cls])).rows;
+  let st = await students(); ok("names tidied, blanks dropped", st.map((x) => x.name).join() === "Ana Krasniqi,Arbnora Krasniqi-Berisha,Beni Hoxha", st);
+  ok("others see no classes", (await as(B, "select * from classes")).rows.length === 0 && (await as(B, "select * from class_students")).rows.length === 0);
+  ok("anon cannot read classes", !!(await as(null, "select * from class_students")).error);
+  ok("no writing around save_class", !!(await as(A, "insert into class_students(class_id,name) values ($1,'x')", [cls])).error);
+  ok("others cannot change it", !!(await save(B, cls, "x", [{ name: "y" }])).error);
+  ok("same name twice refused", /same name/.test((await save(A, null, "x", [{ name: "Ana" }, { name: "ana" }])).error ?? ""));
+  ok("empty class refused", !!(await save(A, null, "x", [])).error);
+  const other = (await save(B, null, "B class", [{ name: "Zed" }])).rows[0].id;
+
+  const cq = (await as(A, "select save_quiz(null, 'Klasa', '', $1::jsonb) as id", [JSON.stringify([
+    { question_text: "a", question_type: "multiple_choice", options: ["1", "2"], correct_answer: "1" },
+    { question_text: "p", question_type: "poll", options: ["1", "2"] },
+    { question_text: "b", question_type: "multiple_choice", options: ["1", "2"], correct_answer: "1" }])])).rows[0].id;
+  const g = (await as(A, "select host_create_game($1, 20) as id", [cq])).rows[0].id;
+  ok("someone else's class refused", !!(await as(A, "select host_set_class($1,$2)", [g, other])).error);
+  r = await as(A, "select host_set_class($1,$2)", [g, cls]); ok("class chosen", !r.error, r);
+  const code = (await as(A, "select code from live_games where id=$1", [g])).rows[0].code;
+  const find = async () => (await as(null, "select find_game($1) as f", [code])).rows[0].f;
+  let f = await find(); ok("join screen gets the names", f.class_name === "7/2" && f.students.length === 3 && !f.students[0].taken, f);
+  r = await as(null, "select join_game($1,'Hacker')", [code]); ok("no made-up names", /class list/.test(r.error ?? ""), r);
+  const zed = (await as(B, "select id from class_students")).rows[0].id;
+  ok("nor a student of another class", !!(await as(null, "select join_class_game($1,$2)", [code, zed])).error);
+  const joinAs = (n) => as(null, "select join_class_game($1,$2,'🦊') as j", [code, st.find((x) => x.name.startsWith(n)).id]);
+  r = await joinAs("Arbnora"); const arb = r.rows?.[0]?.j; ok("joins with the full name", arb?.nickname === "Arbnora Krasniqi-Berisha", r);
+  ok("a name can only be used once", /already joined/.test((await joinAs("Arbnora")).error ?? ""));
+  const ana = (await joinAs("Ana")).rows[0].j;
+  f = await find(); ok("used names are marked", f.students.filter((x) => x.taken).length === 2, f);
+  ok("class fixed once someone joined", !!(await as(A, "select host_set_class($1,null)", [g])).error);
+  await as(A, "select host_next($1,-1)", [g]); await skipLead(g);
+  await as(null, "select submit_answer($1,$2,0,0)", [ana.player_id, ana.token]);
+  await as(null, "select submit_answer($1,$2,0,1)", [arb.player_id, arb.token]);
+  const book = async () => (await as(A, "select class_gradebook($1) as b", [cls])).rows[0].b;
+  let bk = await book(); ok("a running game is marked open", bk.games.length === 1 && bk.games[0].open === true && bk.games[0].scored === 1, bk);
+  await as(A, "select host_reveal($1,0)", [g]); await as(A, "select host_next($1,0)", [g]); await as(A, "select host_end_game($1)", [g]);
+  bk = await book(); ok("polls and unplayed questions do not count", !bk.games[0].open && bk.games[0].scored === 1, bk);
+  ok("results per student", bk.results.length === 2 && bk.results.find((x) => x.student_id === st[0].id).correct === 1, bk);
+  ok("others cannot read the gradebook", !!(await as(B, "select class_gradebook($1)", [cls])).error && !!(await as(null, "select class_gradebook($1)", [cls])).error);
+  await save(A, cls, "8/2", [{ id: st[0].id, name: "Ana K." }, { id: zed, name: "New" }]);
+  bk = await book(); ok("renaming keeps results, removing keeps the game", bk.name === "8/2" && bk.students.length === 2 && bk.results.length === 1 && bk.results[0].student_id === st[0].id, bk);
+  ok("the other class is untouched", (await as(B, "select name from class_students")).rows[0].name === "Zed");
+  r = await as(A, "delete from classes where id=$1 returning id", [cls]); ok("class deleted", r.rows?.length === 1, r);
+  r = await as(A, "select host_game_report($1) as r", [g]); ok("its reports stay", r.rows?.[0]?.r.players.length === 2, r);
+}
+
 console.log(fail ? `${fail} FAILED` : "All SQL tests passed");
 process.exit(fail ? 1 : 0);

@@ -13,6 +13,7 @@ import { BACKGROUNDS, ITEMS, SLOTS, canWear, drawGift, earnsGift, encodeLook, it
 import { answerKey, groupWritten, matchesWritten } from "../lib/written";
 import { DEFAULT_LIMITS, gradeFor, limitsOk } from "../lib/grades";
 import { hardQuestions, reportTables, snapshotToPayload, type GameReport } from "../lib/report";
+import { buildGradebook, gradebookTable, parseNames, type GradebookData } from "../lib/gradebook";
 import { scoreAttempt } from "../lib/attempt";
 import { changeQuestionType, emptyQuestion } from "../lib/quiz";
 import { friendlyError } from "../lib/errors";
@@ -368,6 +369,29 @@ Përgjigja: a, c`);
     check("export has the grade and the written text", flat.includes("Nota") && flat.includes("z ✗"), tables);
     const revision = snapshotToPayload([{ text: "written", type: "short_answer", options: ["a", "b"], correct: "a", corrects: ["a", "b"], points: 2, time_limit: 30 }] as unknown as LiveQuestion[], [0]);
     check("revision quiz keeps the question", revision.length === 1 && revision[0].correct_answers?.length === 2 && revision[0].points === 2 && revision[0].time_limit === 30, revision);
+  }
+
+  console.log("Classes");
+  {
+    check("pasted names", parseNames("1. Ana Krasniqi\r\n2)  Beni   Hoxha\n\n3\tCufi\nDea").join("|") === "Ana Krasniqi|Beni Hoxha|Cufi|Dea", parseNames("3\tCufi"));
+    const game = (id: string, day: string, scored: number, open = false) => ({ id, quiz_title: id, created_at: `2026-01-${day}T10:00:00Z`, mode: "live" as const, open, scored });
+    const data: GradebookData = {
+      id: "c", name: "7/2",
+      students: [{ id: "a", name: "Ana", created_at: "2026-01-01T00:00:00Z" }, { id: "b", name: "Beni", created_at: "2026-01-06T00:00:00Z" }, { id: "d", name: "Dea", created_at: "2026-01-01T00:00:00Z" }],
+      games: [game("g1", "05", 4), game("g2", "10", 2), game("poll", "11", 0), game("now", "12", 3, true)],
+      results: [
+        { student_id: "a", game_id: "g1", correct: 4, finished: true }, { student_id: "a", game_id: "g2", correct: 1, finished: true },
+        { student_id: "b", game_id: "g2", correct: 2, finished: true }, { student_id: "a", game_id: "now", correct: 0, finished: false },
+      ],
+    };
+    const book = buildGradebook(data);
+    check("quizzes without a result are left out", book.games.map((g) => g.id).join() === "g1,g2,now", book.games);
+    check("average skips absences and open quizzes", book.rows.map((r) => r.average).join() === "75,100,", book.rows);
+    check("absent, added later and open are told apart", book.rows[1].cells.map((c) => c.state).join() === "new,played,open" && book.rows[2].missed === 2, book.rows);
+    check("class averages", book.gameAverages.join() === "100,75," && book.average === 88, book);
+    const table = gradebookTable(data);
+    check("spreadsheet", table.length === 4 && table[1].join() === "Ana,5,2,,75,4,0" && table[3].join() === "Dea,mungoi,mungoi,,,,2", table);
+    check("missing 0016 is explained", ["Could not find the table 'public.classes' in the schema cache", "Could not find the function public.save_class(p_class_id, p_name, p_students) in the schema cache"].every((message) => /0016/.test(friendlyError({ message }, "x"))));
   }
 
   console.log(failed ? `\n${failed} FAILED` : "\nAll import tests passed");

@@ -83,6 +83,7 @@ The interface is in Albanian. This document is in English.
 - **Challenges.** Assign a quiz with a deadline. Students play at their own pace while the teacher follows their progress.
 - **Practising mistakes (*Ushtro gabimet*).** After a quiz, students can go over the questions they got wrong until every one is right.
 - **Reports.** A leaderboard, a breakdown of each question and every student's answers, with Excel and CSV export.
+- **Classes and gradebook (*Klasat*).** Teachers keep a list of names per class (paste it from Word or Excel). Students in a class game pick their name instead of typing one, the teacher sees who hasn't joined, and the gradebook collects every student's grade, average and absences, with Excel export.
 - **Grades.** Each student gets a grade from 1 to 5, from their share of right answers. Teachers set their own limits.
 - **Revision quizzes.** One click turns the questions the class found hard (under 60% right) into a new quiz.
 - **Solo practice.** Teachers can try any of their quizzes and review the result.
@@ -102,6 +103,8 @@ The interface is in Albanian. This document is in English.
 **Host shortcuts:** `Space` / `→` next, `T` +10 seconds, `G` race or list, `R` moves and reactions on or off, `F` full screen, `M` mute.
 
 **Challenges (homework):** choose **Sfidë me afat** instead of **Lojë live**, set a deadline and share the code or link. Students start whenever they like. **Mbyll sfidën** ends the challenge early.
+
+**Classes:** create the class once under **Klasat**, then choose it in the **Nis lojën** dialog. Anyone with the code of an open class game can see the names in the list, so first names with an initial are enough.
 
 **Test mode:** switch on **Mënyra test** when you start the game, or in **Cilësimet** in the lobby. Every correct answer is then worth 1000 points at any speed.
 
@@ -217,6 +220,7 @@ In the Supabase dashboard, open **SQL Editor → New query**. For each file, pas
 | 13 | [`0013_public_library.sql`](supabase/migrations/0013_public_library.sql) | Public library, copies and reports |
 | 14 | [`0014_more_characters.sql`](supabase/migrations/0014_more_characters.sql) | Eight more characters |
 | 15 | [`0015_written_answers_and_tests.sql`](supabase/migrations/0015_written_answers_and_tests.sql) | Written answers and test mode |
+| 16 | [`0016_classes.sql`](supabase/migrations/0016_classes.sql) | Classes, student lists and the gradebook |
 
 When updating an existing database, run only the files you haven't run yet.
 
@@ -326,8 +330,8 @@ npm test
 
 | Suite | What it covers |
 | --- | --- |
-| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for written answers, grades, revision quizzes, class awards, outfits and the holiday season |
-| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, written answers, test mode, challenges, outfits, sharing, the public library and the migration safety checks. |
+| `test:import` | The JSON, CSV, Excel and plain-text parsers, plus the rules for written answers, grades, revision quizzes, the gradebook, class awards, outfits and the holiday season |
+| `test:sql` | All migrations on an in-memory Postgres ([PGlite](https://pglite.dev)). It covers Row Level Security, `save_quiz`, the full live-game flow, scoring, written answers, test mode, classes, challenges, outfits, sharing, the public library and the migration safety checks. |
 
 No Supabase project is needed to run the tests.
 
@@ -340,6 +344,7 @@ app/
   (auth)/                  Sign in, register, forgot password
   (app)/dashboard          Overview and recent quizzes
   (app)/quizzes            My quizzes: create, import, edit, play, results
+  (app)/classes            Classes and gradebooks
   (app)/reports            Game history and reports
   (app)/share/[token]      Preview and copy a shared quiz
   (app)/library            Public library: browse, preview, play or copy
@@ -367,7 +372,7 @@ lib/
   library.ts               Subjects, levels and filters of the public library
   errors.ts                Database errors translated into Albanian
 proxy.ts                   Session refresh and route protection
-supabase/migrations/       SQL schema, policies and functions (0001–0015)
+supabase/migrations/       SQL schema, policies and functions (0001–0016)
 public/templates/          Downloadable import templates
 docs/images/               Pictures used in this document
 scripts/                   Test suites

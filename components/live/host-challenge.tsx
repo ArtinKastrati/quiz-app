@@ -15,6 +15,7 @@ import { friendlyError } from "@/lib/errors";
 import { HOST_GAME_COLUMNS, useLiveSync, type HostGame as HostGameRow, type LivePlayer } from "@/lib/live";
 import { createClient } from "@/lib/supabase/client";
 import { fetchPlayers } from "@/lib/avatars";
+import { MissingStudents } from "@/components/classes/missing-students";
 import { PlayerAvatar } from "./avatar";
 
 function timeLeft(endsAt: string, now: number) {
@@ -194,6 +195,9 @@ export function HostChallenge({ initialGame }: { initialGame: HostGameRow }) {
           <h2 className="mb-3 flex items-center gap-2 text-sm font-semibold text-muted">
             <Users className="h-4 w-4" aria-hidden /> Përparimi
           </h2>
+          {game.class_id && (
+            <MissingStudents gameId={game.id} classId={game.class_id} joined={players.length} label={closed ? "Nuk hynë" : "Ende pa hyrë"} className="mb-4 rounded-2xl bg-white/[0.04] px-5 py-3 text-white/85" />
+          )}
           {players.length === 0 ? (
             <p className="rounded-2xl border border-dashed border-white/10 px-6 py-10 text-center text-muted">
               Ende s'ka hyrë askush. Faqja përditësohet vetë.

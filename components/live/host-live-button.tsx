@@ -2,9 +2,10 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, GraduationCap, Radio, Shuffle } from "lucide-react";
+import { CalendarClock, GraduationCap, Radio, Shuffle, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
+import type { ClassRow } from "@/lib/gradebook";
 import { friendlyError } from "@/lib/errors";
 import { createClient } from "@/lib/supabase/client";
 
@@ -40,6 +41,8 @@ export function HostLiveButton({
   const [shuffleQuestions, setShuffleQuestions] = useState(false);
   const [shuffleAnswers, setShuffleAnswers] = useState(false);
   const [test, setTest] = useState(false);
+  const [classes, setClasses] = useState<ClassRow[]>([]);
+  const [classId, setClassId] = useState("");
   const [formError, setFormError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -53,6 +56,12 @@ export function HostLiveButton({
     setDeadline(toLocalInput(new Date(Date.now() + 7 * 24 * 3600 * 1000)));
     setFormError(null);
     setOpen(true);
+    // Without migration 0016 there are no classes to choose from.
+    createClient()
+      .from("classes")
+      .select("id, name")
+      .order("name")
+      .then(({ data }) => setClasses(data ?? []));
   }
 
   async function start() {
@@ -76,12 +85,16 @@ export function HostLiveButton({
         p_shuffle_answers: shuffleAnswers,
       });
       if (error) throw error;
-      if (test) {
-        const { error: testError } = await createClient().rpc("host_set_test_mode", { p_game_id: data as string, p_enabled: true });
-        if (testError) {
-          // Better no game than one that isn't the test the teacher asked for.
+      for (const step of [
+        test && (() => createClient().rpc("host_set_test_mode", { p_game_id: data as string, p_enabled: true })),
+        classId && (() => createClient().rpc("host_set_class", { p_game_id: data as string, p_class_id: classId })),
+      ]) {
+        if (!step) continue;
+        const { error: stepError } = await step();
+        if (stepError) {
+          // Better no game than one that isn't what the teacher asked for.
           await createClient().rpc("host_delete_game", { p_game_id: data as string });
-          throw testError;
+          throw stepError;
         }
       }
       router.push(`/live/host/${data as string}`);
@@ -169,6 +182,27 @@ export function HostLiveButton({
             )}
             {mode === "live" && (
               <p className="mt-4 text-xs text-muted">Kohën, përzierjen dhe kyçjen e lojës i ndryshon në sallën e pritjes, para fillimit.</p>
+            )}
+
+            {classes.length > 0 && (
+              <label className="mt-5 block">
+                <span className="mb-1.5 flex items-center gap-1.5 text-[14px] font-bold">
+                  <Users className="h-4 w-4" aria-hidden /> Klasa
+                </span>
+                <select
+                  value={classId}
+                  onChange={(e) => setClassId(e.target.value)}
+                  className="h-11 w-full rounded-xl border-2 border-border bg-surface px-3 font-bold focus:border-indigo-500 focus:outline-none"
+                >
+                  <option value="">Pa klasë (secili shkruan një emër)</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                {classId && <span className="mt-1 block text-[13px] text-muted">Nxënësit zgjedhin emrin nga lista dhe nota shkon te libri i notave.</span>}
+              </label>
             )}
 
             <label className={cn("mt-5 flex cursor-pointer items-start gap-3 rounded-2xl border-2 p-4", test ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950/40" : "border-border")}>

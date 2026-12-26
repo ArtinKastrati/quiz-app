@@ -72,6 +72,7 @@ import { useFestive } from "@/components/festive/use-festive";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { CheerLayer } from "./cheers";
 import { Playground } from "./playground";
+import { MissingStudents } from "@/components/classes/missing-students";
 import { WrittenAnswers } from "./written-answers";
 import { groupWritten } from "@/lib/written";
 import { ConnectionNotice, useConnection } from "./connection-notice";
@@ -395,6 +396,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
     const { data, error } = await createClient().rpc("host_create_game", { p_quiz_id: game.quiz_id, p_time_limit: game.time_limit });
     if (!error && game.theme) await createClient().rpc("host_set_theme", { p_game_id: data as string, p_theme: game.theme });
     if (!error && test) await createClient().rpc("host_set_test_mode", { p_game_id: data as string, p_enabled: true });
+    if (!error && game.class_id) await createClient().rpc("host_set_class", { p_game_id: data as string, p_class_id: game.class_id });
     setBusy(false);
     if (error) return setError(friendlyError(error));
     router.push(`/live/host/${data as string}`);
@@ -586,7 +588,7 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
                   type="button"
                   className={toggleClass(!!game.random_names)}
                   aria-pressed={!!game.random_names}
-                  disabled={busy}
+                  disabled={busy || !!game.class_id}
                   onClick={() => run("host_set_random_names", { p_game_id: game.id, p_enabled: !game.random_names })}
                   title="Lojtarët marrin një emër të rastësishëm në vend që ta shkruajnë vetë"
                 >
@@ -616,6 +618,10 @@ export function HostGame({ initialGame }: { initialGame: HostGameRow }) {
               </div>
               )}
             </section>
+
+            {game.class_id && (
+              <MissingStudents gameId={game.id} classId={game.class_id} joined={players.length} label="Ende pa hyrë" className="rounded-2xl bg-ink/50 px-5 py-3 text-white/85" />
+            )}
 
             <Playground gameId={game.id} players={players} interactive={interactive && !test} onKick={(id) => run("host_kick_player", { p_player_id: id })} />
           </div>

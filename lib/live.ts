@@ -64,6 +64,8 @@ export interface HostGame {
   random_names?: boolean;
   /** Same points at any speed and no ranking (migration 0015). */
   test_mode?: boolean;
+  /** The class that plays: students pick their name from its list (migration 0016). */
+  class_id?: string | null;
   /** Look of the game; null follows the season (migration 0012). */
   theme?: "classic" | "winter" | null;
 }

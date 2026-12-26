@@ -17,6 +17,7 @@ import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_LIMITS, gradeFor, loadLimits, saveLimits, type GradeLimits } from "@/lib/grades";
 import type { LiveQuestion } from "@/lib/live";
 import { exportReportCsv, exportReportXlsx, HARD_BELOW, hardQuestions, pickedOptions, playerPct, questionStats, scoredPlayed, snapshotToPayload, type GameReport } from "@/lib/report";
+import { MissingStudents } from "@/components/classes/missing-students";
 import { WrittenAnswers } from "@/components/live/written-answers";
 import { GradeLimitsForm } from "./grade-limits";
 import { StatusBadge } from "./status-badge";
@@ -32,7 +33,7 @@ function Stat({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export function ReportView({ report }: { report: GameReport }) {
+export function ReportView({ report, classId = null }: { report: GameReport; classId?: string | null }) {
   const router = useRouter();
   const [exporting, setExporting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -139,6 +140,11 @@ export function ReportView({ report }: { report: GameReport }) {
         }
         actions={
           <>
+            {classId && (
+              <LinkButton href={`/classes/${classId}`} variant="secondary">
+                <Users className="h-4 w-4" aria-hidden /> Libri i notave
+              </LinkButton>
+            )}
             {report.game.status !== "finished" && (
               <LinkButton href={`/live/host/${report.game.id}`} variant="secondary">
                 <Radio className="h-4 w-4" aria-hidden /> Hap lojën
@@ -193,6 +199,17 @@ export function ReportView({ report }: { report: GameReport }) {
         onConfirm={deleteReport}
         onCancel={() => setConfirmDelete(false)}
       />
+
+      {classId && (
+        <MissingStudents
+          gameId={report.game.id}
+          classId={classId}
+          joined={players.length}
+          playedAt={report.game.created_at}
+          label="Mungonin"
+          className="mb-4 rounded-2xl border-2 border-border bg-surface px-4 py-3"
+        />
+      )}
 
       {hard.length > 0 && (
         <div className="mb-4 flex flex-col gap-3 rounded-2xl border-2 border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900 dark:bg-amber-950/30">

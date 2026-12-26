@@ -17,5 +17,7 @@ export default async function GameReportPage({ params }: { params: Promise<{ gam
     throw new Error(`Raporti nuk u ngarkua: ${error.message}`);
   }
 
-  return <ReportView report={data as GameReport} />;
+  // The class is only known from migration 0016 on; without it this is empty.
+  const { data: game } = await supabase.from("live_games").select("class_id").eq("id", gameId).maybeSingle();
+  return <ReportView report={data as GameReport} classId={game?.class_id ?? null} />;
 }

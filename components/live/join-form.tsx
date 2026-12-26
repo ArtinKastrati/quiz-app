@@ -24,6 +24,9 @@ interface FoundGame {
   mode: GameMode;
   locked: boolean;
   random_names?: boolean;
+  /** Set when the game belongs to a class (migration 0016). */
+  class_name?: string | null;
+  students?: { id: string; name: string; taken: boolean }[] | null;
 }
 
 /** Tell the host screen straight away that something changed. */
@@ -44,6 +47,7 @@ export function JoinForm() {
   const [code, setCode] = useState(initialCode);
   const [found, setFound] = useState<FoundGame | null>(null);
   const [nickname, setNickname] = useState("");
+  const [studentId, setStudentId] = useState("");
   const festive = useFestive();
   const [look, setLook] = useState<Look>(() => plainLook("🦊"));
   const [won, setWon] = useState<string[]>([]);
@@ -91,6 +95,7 @@ export function JoinForm() {
           return setError("Mësuesi e ka kyçur lojën. Kërkoji ta hapë.");
         }
         setFound(game);
+        setStudentId("");
         setLoading(false);
       } catch (err) {
         setError(friendlyError(err));
@@ -111,13 +116,16 @@ export function JoinForm() {
   async function join(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!found?.random_names && !nickname.trim()) return setError("Shkruaj një emër.");
+    if (found?.students && !studentId) return setError("Zgjidh emrin tënd nga lista.");
+    if (!found?.students && !found?.random_names && !nickname.trim()) return setError("Shkruaj një emër.");
     setLoading(true);
     try {
       const supabase = createClient();
-      let res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim(), p_avatar: look.animal });
+      let res = found?.students
+        ? await supabase.rpc("join_class_game", { p_code: code, p_student_id: studentId, p_avatar: look.animal })
+        : await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim(), p_avatar: look.animal });
       // Databases without migration 0011 have no avatars: join without one.
-      if (res.error && /join_game|p_avatar/i.test(res.error.message) && /could not find|does not exist/i.test(res.error.message)) {
+      if (res.error && !found?.students && /join_game|p_avatar/i.test(res.error.message) && /could not find|does not exist/i.test(res.error.message)) {
         res = await supabase.rpc("join_game", { p_code: code, p_nickname: nickname.trim() });
       }
       if (res.error) throw res.error;
@@ -133,6 +141,11 @@ export function JoinForm() {
     } catch (err) {
       setError(friendlyError(err));
       setLoading(false);
+      // Someone may have taken the name meanwhile: read the list again.
+      if (found?.students) {
+        const { data } = await createClient().rpc("find_game", { p_code: code });
+        if (data) setFound(data as FoundGame);
+      }
     }
   }
 
@@ -198,7 +211,30 @@ export function JoinForm() {
               )}
             </div>
             {error && <Alert tone="error">{error}</Alert>}
-            {found.random_names ? (
+            {found.students ? (
+              <div>
+                <label htmlFor="student" className="mb-1.5 block text-center font-display text-lg font-semibold text-ink">
+                  Kush je ti? <span className="text-indigo-600">({found.class_name})</span>
+                </label>
+                <select
+                  id="student"
+                  value={studentId}
+                  onChange={(e) => {
+                    setStudentId(e.target.value);
+                    setError(null);
+                  }}
+                  className={`${inputClass} !px-3 !text-lg`}
+                >
+                  <option value="">Zgjidh emrin tënd</option>
+                  {found.students.map((s) => (
+                    <option key={s.id} value={s.id} disabled={s.taken}>
+                      {s.name}
+                      {s.taken ? " (ka hyrë)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            ) : found.random_names ? (
               <p className="rounded-2xl bg-indigo-50 p-4 text-center text-[15px] font-semibold text-indigo-900">
                 <Dices className="mx-auto mb-1 h-6 w-6 text-indigo-600" aria-hidden />
                 Në këtë lojë mësuesi të jep një emër të rastësishëm. Kliko më poshtë për ta zbuluar!
